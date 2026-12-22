@@ -5,7 +5,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Deployment.WindowsInstaller;
 
-namespace LPC2148Installer
+namespace BopCoreInstaller
 {
     public class CustomActions
     {
@@ -99,7 +99,7 @@ namespace LPC2148Installer
                     uint FOS_PICKFOLDERS = 0x20;
                     uint FOS_FORCEFILESYSTEM = 0x40;
                     dialog.SetOptions(FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
-                    dialog.SetTitle("Select the folder to install LPC2148 uVision Simulator");
+                    dialog.SetTitle("Select the folder to install BopCore");
 
                     string currentProp = session["WIXUI_INSTALLDIR"];
                     if (string.IsNullOrEmpty(currentProp)) currentProp = "INSTALLFOLDER";
@@ -135,7 +135,7 @@ namespace LPC2148Installer
                     session.Log("IFileOpenDialog failed, falling back to FolderBrowserDialog: " + ex.Message);
                     using (var dialog = new FolderBrowserDialog())
                     {
-                        dialog.Description = "Select the folder to install LPC2148 uVision Simulator";
+                        dialog.Description = "Select the folder to install BopCore";
                         string currentProp = session["WIXUI_INSTALLDIR"];
                         if (string.IsNullOrEmpty(currentProp)) currentProp = "INSTALLFOLDER";
                         string current = session[currentProp];
@@ -167,44 +167,44 @@ namespace LPC2148Installer
         [CustomAction]
         public static ActionResult CleanupOnUninstall(Session session)
         {
-            session.Log("LPC2148uVision: CleanupOnUninstall starting...");
+            session.Log("BopCore: CleanupOnUninstall starting...");
             try
             {
-                // 1. Delete Roaming AppData preferences (%APPDATA%\bopcello\LPC2148_uVision)
+                // 1. Delete Roaming AppData preferences (%APPDATA%\bopcello\BopCore)
                 try
                 {
                     string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-                    string appDir = Path.Combine(appData, "bopcello", "LPC2148_uVision");
+                    string appDir = Path.Combine(appData, "bopcello", "BopCore");
                     if (Directory.Exists(appDir))
                     {
                         Directory.Delete(appDir, true);
-                        session.Log("LPC2148uVision: Cleaned AppData: " + appDir);
+                        session.Log("BopCore: Cleaned AppData: " + appDir);
                     }
                 }
                 catch (Exception ex)
                 {
-                    session.Log("LPC2148uVision: Failed to clean AppData: " + ex.Message);
+                    session.Log("BopCore: Failed to clean AppData: " + ex.Message);
                 }
 
-                // 2. Delete Local AppData (%LOCALAPPDATA%\bopcello\LPC2148_uVision)
+                // 2. Delete Local AppData (%LOCALAPPDATA%\bopcello\BopCore)
                 try
                 {
                     string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                    string localDir = Path.Combine(localAppData, "bopcello", "LPC2148_uVision");
+                    string localDir = Path.Combine(localAppData, "bopcello", "BopCore");
                     if (Directory.Exists(localDir))
                     {
                         Directory.Delete(localDir, true);
-                        session.Log("LPC2148uVision: Cleaned LocalAppData: " + localDir);
+                        session.Log("BopCore: Cleaned LocalAppData: " + localDir);
                     }
                 }
                 catch (Exception ex)
                 {
-                    session.Log("LPC2148uVision: Failed to clean LocalAppData: " + ex.Message);
+                    session.Log("BopCore: Failed to clean LocalAppData: " + ex.Message);
                 }
             }
             catch (Exception ex)
             {
-                session.Log("LPC2148uVision: CleanupOnUninstall error: " + ex.Message);
+                session.Log("BopCore: CleanupOnUninstall error: " + ex.Message);
             }
 
             return ActionResult.Success;

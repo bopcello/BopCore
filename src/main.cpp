@@ -11,9 +11,19 @@
 #include <unordered_set>
 #include <vector>
 
+#include <dbt.h>
+#include <memory>
+#include <unordered_map>
 #include "arm_asm.h"
 #include "arm_cpu.h"
+#include "bridge/bridge_manager.h"
+#include "core/catalog.h"
+#include "core/lang_handler.h"
+#include "core/mcu_engine.h"
+#include "engines/universal_engine.h"
 #include "samples.h"
+#include "ui/library_dialog.h"
+#include "ui/sensor_panel.h"
 
 #include "ILexer.h"
 #include "Lexilla.h"
@@ -58,6 +68,22 @@ enum {
   ID_PERIPH_SRAM,
   ID_PERIPH_FLASH,
   ID_PERIPH_TIMER0,
+  ID_PERIPH_BRIDGE_MMIO,
+  ID_PERIPH_SENSORS,
+  ID_PERIPH_DRIVERS,
+
+  ID_TX_TARGET_ASM = 1430,
+  ID_TX_ARM_ASM,
+  ID_TX_8051_ASM,
+  ID_TX_AVR_ASM,
+  ID_TX_Z80_ASM,
+  ID_TX_RISCV_ASM,
+  ID_TX_C,
+  ID_TX_INO,
+  ID_TX_PY,
+  ID_TX_RUST,
+  ID_TX_SPIN,
+  ID_TX_TOOLCHAINS,
 
   ID_LANG_ASM = 1450,
   ID_LANG_C,
@@ -65,6 +91,7 @@ enum {
   ID_LANG_TEXT,
 
   ID_HELP_ABOUT = 1501,
+  ID_TOOLS_LIBRARY = 1502,
 
   ID_CTRL_EDITOR = 2001,
   ID_CTRL_OUTPUT,
@@ -78,7 +105,18 @@ enum {
   TIMER_RUN = 3001
 };
 
-enum EditorLang { LANG_ASM = 0, LANG_C = 1, LANG_MAKEFILE = 2, LANG_TEXT = 3 };
+enum EditorLang {
+  LANG_ASM = 0,
+  LANG_C = 1,
+  LANG_PYTHON = 2,
+  LANG_RUST = 3,
+  LANG_MAKEFILE = 4,
+  LANG_XML = 5,
+  LANG_JSON = 6,
+  LANG_TEXT = 7
+};
+
+static std::string g_activeMcuId = "lpc2148";
 
 static constexpr int MARK_BREAKPOINT = 0;
 static constexpr int MARK_PC_ARROW = 1;
@@ -109,8 +147,11 @@ static HFONT g_fontUi = nullptr;
 static HFONT g_fontUiBold = nullptr;
 static HFONT g_fontMono = nullptr;
 
-static ArmCpu g_cpu;
-static AsmResult g_asm;
+static std::unique_ptr<bopcore::IMcuEngine> g_engine;
+static bopcore::BridgeManager g_bridge;
+static bopcore::AssembleOutput g_asmOut;
+static std::unordered_map<uint32_t, int> g_addrToLineMap;
+static std::unordered_map<int, uint32_t> g_lineToAddrMap;
 static std::unordered_set<uint32_t> g_breakpoints;
 static std::string g_currentFile;
 static bool g_dirty = false;
@@ -341,8 +382,56 @@ static void applyEditorLanguage(EditorLang lang) {
     sciSetStyle(SCE_C_WORD2, RGB(0, 115, 125), RGB(255, 255, 255), true, false);
     sciSetStyle(SCE_C_OPERATOR, RGB(40, 40, 40), RGB(255, 255, 255), false,
                 false);
+  } else if (lang == LANG_PYTHON) {
+    sci(SCI_SETILEXER, 0, reinterpret_cast<LPARAM>(g_createLexer("python")));
+    static const char *kPyWords =
+        "and as assert break class continue def del elif else except False "
+        "finally for from global if import in is lambda None nonlocal not or "
+        "pass raise return True try while with yield async await";
+    static const char *kPyMcu =
+        "machine Pin ADC PWM SPI I2C UART Timer RTC WDT utime time network "
+        "bluetooth ubluetooth micropython const bytearray";
+    sci(SCI_SETKEYWORDS, 0, reinterpret_cast<LPARAM>(kPyWords));
+    sci(SCI_SETKEYWORDS, 1, reinterpret_cast<LPARAM>(kPyMcu));
+    sciSetStyle(SCE_P_COMMENTLINE, RGB(0, 128, 0), RGB(255, 255, 255), false,
+                true);
+    sciSetStyle(SCE_P_NUMBER, RGB(180, 75, 0));
+    sciSetStyle(SCE_P_STRING, RGB(163, 21, 21));
+    sciSetStyle(SCE_P_CHARACTER, RGB(163, 21, 21));
+    sciSetStyle(SCE_P_WORD, RGB(0, 0, 205), RGB(255, 255, 255), true);
+    sciSetStyle(SCE_P_WORD2, RGB(0, 115, 125), RGB(255, 255, 255), true);
+    sciSetStyle(SCE_P_DEFNAME, RGB(121, 94, 38), RGB(255, 255, 255), true);
+    sciSetStyle(SCE_P_CLASSNAME, RGB(38, 127, 153), RGB(255, 255, 255), true);
+  } else if (lang == LANG_RUST) {
+    sci(SCI_SETILEXER, 0, reinterpret_cast<LPARAM>(g_createLexer("rust")));
+    static const char *kRsWords =
+        "as async await break const continue crate dyn else enum extern false "
+        "fn for if impl in let loop match mod move mut pub ref return Self "
+        "self static struct super trait true type unsafe use where while";
+    sci(SCI_SETKEYWORDS, 0, reinterpret_cast<LPARAM>(kRsWords));
+    sciSetStyle(SCE_RUST_COMMENTLINE, RGB(0, 128, 0), RGB(255, 255, 255), false,
+                true);
+    sciSetStyle(SCE_RUST_COMMENTBLOCK, RGB(0, 128, 0), RGB(255, 255, 255),
+                false, true);
+    sciSetStyle(SCE_RUST_NUMBER, RGB(180, 75, 0));
+    sciSetStyle(SCE_RUST_STRING, RGB(163, 21, 21));
+    sciSetStyle(SCE_RUST_WORD, RGB(0, 0, 205), RGB(255, 255, 255), true);
+    sciSetStyle(SCE_RUST_WORD2, RGB(0, 115, 125), RGB(255, 255, 255), true);
   } else if (lang == LANG_MAKEFILE) {
     sci(SCI_SETILEXER, 0, reinterpret_cast<LPARAM>(g_createLexer("makefile")));
+  } else if (lang == LANG_XML) {
+    sci(SCI_SETILEXER, 0, reinterpret_cast<LPARAM>(g_createLexer("xml")));
+    sciSetStyle(SCE_H_TAG, RGB(0, 0, 180), RGB(255, 255, 255), true);
+    sciSetStyle(SCE_H_ATTRIBUTE, RGB(180, 0, 0));
+    sciSetStyle(SCE_H_DOUBLESTRING, RGB(163, 21, 21));
+    sciSetStyle(SCE_H_COMMENT, RGB(0, 128, 0), RGB(255, 255, 255), false, true);
+  } else if (lang == LANG_JSON) {
+    sci(SCI_SETILEXER, 0, reinterpret_cast<LPARAM>(g_createLexer("json")));
+    sciSetStyle(SCE_JSON_PROPERTYNAME, RGB(0, 75, 160), RGB(255, 255, 255),
+                true);
+    sciSetStyle(SCE_JSON_STRING, RGB(163, 21, 21));
+    sciSetStyle(SCE_JSON_NUMBER, RGB(180, 75, 0));
+    sciSetStyle(SCE_JSON_KEYWORD, RGB(128, 0, 128), RGB(255, 255, 255), true);
   } else {
     sci(SCI_SETILEXER, 0, 0);
   }
@@ -357,9 +446,19 @@ static EditorLang detectLanguageFromPath(const std::string &path) {
     for (char &c : ext)
       c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
   }
-  if (ext == "c" || ext == "h" || ext == "cpp" || ext == "hpp" || ext == "cc")
+  if (ext == "c" || ext == "h" || ext == "cpp" || ext == "hpp" || ext == "cc" ||
+      ext == "ino")
     return LANG_C;
-  if (ext == "s" || ext == "asm" || ext == "inc" || ext == "a51")
+  if (ext == "py")
+    return LANG_PYTHON;
+  if (ext == "rs")
+    return LANG_RUST;
+  if (ext == "xml" || ext == "svd")
+    return LANG_XML;
+  if (ext == "json")
+    return LANG_JSON;
+  if (ext == "s" || ext == "asm" || ext == "inc" || ext == "a51" ||
+      ext == "spin" || ext == "spin2")
     return LANG_ASM;
   if (ext == "mk" || ext == "ld" || ext == "sct" ||
       path.find("Makefile") != std::string::npos)
@@ -367,22 +466,38 @@ static EditorLang detectLanguageFromPath(const std::string &path) {
   return LANG_ASM;
 }
 
+static bopcore::SourceLang editorLangToSourceLang(EditorLang el,
+                                                  const std::string &code) {
+  if (el == LANG_PYTHON)
+    return bopcore::SourceLang::Python;
+  if (el == LANG_RUST)
+    return bopcore::SourceLang::Rust;
+  if (el == LANG_C) {
+    return (code.find("void setup(") != std::string::npos)
+               ? bopcore::SourceLang::ArduinoIno
+               : bopcore::SourceLang::C;
+  }
+  if (el == LANG_ASM)
+    return bopcore::LangHandler::detectLanguage(code, g_currentFile);
+  return bopcore::LangHandler::detectLanguage(code, g_currentFile);
+}
+
 static void syncEditorMarkers() {
-  if (!g_hwndEditor)
+  if (!g_hwndEditor || !g_engine)
     return;
   sci(SCI_MARKERDELETEALL, MARK_BREAKPOINT, 0);
   sci(SCI_MARKERDELETEALL, MARK_PC_ARROW, 0);
   sci(SCI_MARKERDELETEALL, MARK_PC_LINE, 0);
 
   for (uint32_t addr : g_breakpoints) {
-    auto it = g_asm.addrToLine.find(addr);
-    if (it != g_asm.addrToLine.end()) {
+    auto it = g_addrToLineMap.find(addr);
+    if (it != g_addrToLineMap.end()) {
       sci(SCI_MARKERADD, it->second - 1, MARK_BREAKPOINT);
     }
   }
-  if (!g_cpu.state.halted) {
-    auto it = g_asm.addrToLine.find(g_cpu.state.r[15]);
-    if (it != g_asm.addrToLine.end()) {
+  if (!g_engine->isHalted()) {
+    auto it = g_addrToLineMap.find(g_engine->getPC());
+    if (it != g_addrToLineMap.end()) {
       int ln0 = it->second - 1;
       sci(SCI_MARKERADD, ln0, MARK_PC_ARROW);
       sci(SCI_MARKERADD, ln0, MARK_PC_LINE);
@@ -430,26 +545,28 @@ static int getEditorCurrentLine() {
 }
 
 static void updateStatusBar() {
-  if (!g_hwndStatus)
+  if (!g_hwndStatus || !g_engine)
     return;
+  std::string haltStr = g_engine->haltReason();
   const char *stateStr =
-      g_running
-          ? "Running..."
-          : (g_cpu.state.halted ? g_cpu.state.haltReason.c_str() : "Ready");
+      g_running ? "Running..."
+                : (g_engine->isHalted() ? haltStr.c_str() : "Ready");
   SendMessageA(g_hwndStatus, SB_SETTEXTA, 0,
                reinterpret_cast<LPARAM>(stateStr));
+  std::string arch = g_engine->archSummary();
   SendMessageA(g_hwndStatus, SB_SETTEXTA, 1,
-               reinterpret_cast<LPARAM>("LPC2148 (ARM7TDMI-S)"));
+               reinterpret_cast<LPARAM>(arch.c_str()));
 
   char buf[64];
-  std::snprintf(buf, sizeof(buf), "PC: 0x%08X", g_cpu.state.r[15]);
+  std::snprintf(buf, sizeof(buf), "PC: 0x%08X", g_engine->getPC());
   SendMessageA(g_hwndStatus, SB_SETTEXTA, 2, reinterpret_cast<LPARAM>(buf));
 
   std::snprintf(buf, sizeof(buf), "States: %llu",
-                static_cast<unsigned long long>(g_cpu.state.cycles));
+                static_cast<unsigned long long>(g_engine->cycles()));
   SendMessageA(g_hwndStatus, SB_SETTEXTA, 3, reinterpret_cast<LPARAM>(buf));
 
-  double sec = static_cast<double>(g_cpu.state.cycles) / 60000000.0;
+  double hz = static_cast<double>(std::max(1, g_engine->clockHz()));
+  double sec = static_cast<double>(g_engine->cycles()) / hz;
   std::snprintf(buf, sizeof(buf), "t1: %.6f sec", sec);
   SendMessageA(g_hwndStatus, SB_SETTEXTA, 4, reinterpret_cast<LPARAM>(buf));
 
@@ -464,12 +581,12 @@ static void updateStatusBar() {
 }
 
 static void refreshAllDebugViews(bool ensurePcVisible = true) {
-  if (ensurePcVisible && !g_asm.codeAddrs.empty()) {
-    uint32_t pc = g_cpu.state.r[15];
+  if (ensurePcVisible && !g_asmOut.codeAddrs.empty() && g_engine) {
+    uint32_t pc = g_engine->getPC();
     auto it =
-        std::lower_bound(g_asm.codeAddrs.begin(), g_asm.codeAddrs.end(), pc);
-    if (it != g_asm.codeAddrs.end()) {
-      int idx = static_cast<int>(it - g_asm.codeAddrs.begin());
+        std::lower_bound(g_asmOut.codeAddrs.begin(), g_asmOut.codeAddrs.end(), pc);
+    if (it != g_asmOut.codeAddrs.end()) {
+      int idx = static_cast<int>(it - g_asmOut.codeAddrs.begin());
       RECT rc;
       GetClientRect(g_hwndDisasm, &rc);
       int visRows = std::max(1, static_cast<int>((rc.bottom - S(22)) / S(18)));
@@ -489,21 +606,40 @@ static void refreshAllDebugViews(bool ensurePcVisible = true) {
 // Assembler & Debugger Actions
 // ============================================================================
 static void doAssemble() {
+  if (!g_engine)
+    return;
   if (g_running) {
     KillTimer(g_hwndMain, TIMER_RUN);
     g_running = false;
   }
   std::string src = getEditorText();
-  g_asm = ArmAssembler::assemble(src, g_cpu.mem);
-  g_cpu.state.reset();
-  g_cpu.state.r[15] = g_asm.entryPoint;
-  g_cpu.state.prev_r[15] = g_asm.entryPoint;
+  bopcore::SourceLang sl = editorLangToSourceLang(g_currentLang, src);
+  std::string buildSrc = src;
+  std::string out = "Build target '" + g_engine->archSummary() +
+                    "' via " + g_engine->engineName() + "\r\n";
 
-  std::string out = "Build target 'LPC2148'\r\nassembling main.s...\r\n";
+  if (sl != bopcore::SourceLang::Asm) {
+    bopcore::TranspileResult tx =
+        bopcore::LangHandler::prepareForExecution(src, sl, g_activeMcuId);
+    buildSrc = tx.code;
+    out += std::string("Auto-translated ") + bopcore::LangHandler::langName(sl) +
+           " -> " + bopcore::LangHandler::archName(tx.targetArch) + " ASM\r\n";
+  }
+
+  g_asmOut = g_engine->assemble(buildSrc);
+  g_addrToLineMap.clear();
+  g_lineToAddrMap.clear();
+  if (sl == bopcore::SourceLang::Asm) {
+    for (const auto &kv : g_asmOut.addrToLine)
+      g_addrToLineMap[kv.first] = kv.second;
+    for (const auto &kv : g_asmOut.lineToAddr)
+      g_lineToAddrMap[kv.first] = kv.second;
+  }
+
   int errs = 0, warns = 0;
-  for (const auto &m : g_asm.messages) {
+  for (const auto &m : g_asmOut.messages) {
     char lineBuf[512];
-    std::snprintf(lineBuf, sizeof(lineBuf), "main.s(%d): %s: %s\r\n", m.line,
+    std::snprintf(lineBuf, sizeof(lineBuf), "source(%d): %s: %s\r\n", m.line,
                   m.isError ? "error" : "warning", m.text.c_str());
     out += lineBuf;
     if (m.isError)
@@ -513,9 +649,10 @@ static void doAssemble() {
   }
   char summary[256];
   std::snprintf(summary, sizeof(summary),
-                "\"LPC2148\" - %d Error(s), %d Warning(s). Code: %u bytes, "
+                "\"%s\" - %d Error(s), %d Warning(s). Code: %u bytes, "
                 "Data: %u bytes, Entry: 0x%08X\r\n",
-                errs, warns, g_asm.codeSize, g_asm.dataSize, g_asm.entryPoint);
+                g_activeMcuId.c_str(), errs, warns, g_asmOut.codeSize,
+                g_asmOut.dataSize, g_asmOut.entryPoint);
   out += summary;
   setOutputText(out);
 
@@ -524,50 +661,56 @@ static void doAssemble() {
 }
 
 static void doReset() {
+  if (!g_engine)
+    return;
   if (g_running) {
     KillTimer(g_hwndMain, TIMER_RUN);
     g_running = false;
   }
-  g_cpu.reset();
-  g_cpu.state.r[15] = g_asm.entryPoint;
-  g_cpu.state.prev_r[15] = g_asm.entryPoint;
-  appendOutput("CPU Reset (PC = 0x00000000, SP = 0x40008000).\r\n");
+  g_engine->reset();
+  char buf[128];
+  std::snprintf(buf, sizeof(buf), "CPU Reset (PC = 0x%08X).\r\n",
+                g_engine->getPC());
+  appendOutput(buf);
   refreshAllDebugViews(true);
 }
 
 static void doStepInto() {
-  if (g_running || !g_asm.success)
+  if (!g_engine || g_running || !g_asmOut.success)
     return;
-  if (g_cpu.state.halted) {
+  if (g_engine->isHalted()) {
     appendOutput("CPU is halted. Press Reset (Ctrl+F5) to restart.\r\n");
     return;
   }
-  std::string prevUart = g_cpu.mem.uartOutput;
-  g_cpu.step();
-  if (g_cpu.mem.uartOutput.size() > prevUart.size()) {
-    appendOutput("UART0: " + g_cpu.mem.uartOutput.substr(prevUart.size()) +
-                 "\r\n");
+  g_bridge.tick(0.01);
+  g_engine->step();
+  std::string u = g_engine->takeUartOutput();
+  if (!u.empty()) {
+    appendOutput("UART: " + u + "\r\n");
   }
-  if (g_cpu.state.halted) {
-    appendOutput(g_cpu.state.haltReason + "\r\n");
+  if (g_engine->isHalted()) {
+    appendOutput(g_engine->haltReason() + "\r\n");
   }
   refreshAllDebugViews(true);
 }
 
 static void doStepOver() {
-  if (g_running || !g_asm.success || g_cpu.state.halted)
+  if (!g_engine || g_running || !g_asmOut.success || g_engine->isHalted())
     return;
-  uint32_t pc = g_cpu.state.r[15];
-  uint32_t instr = g_cpu.mem.read32(pc);
-  // If BL instruction, run until PC == pc + 4
-  if ((instr & 0x0F000000u) == 0x0B000000u) {
+  uint32_t pc = g_engine->getPC();
+  std::string dis = g_engine->disassembleAt(pc);
+  if (dis.rfind("BL ", 0) == 0 || dis.rfind("CALL ", 0) == 0 ||
+      dis.rfind("LCALL ", 0) == 0 || dis.rfind("RCALL ", 0) == 0) {
     uint32_t retAddr = pc + 4;
-    for (int i = 0; i < 200000 && !g_cpu.state.halted; ++i) {
-      g_cpu.step();
-      if (g_cpu.state.r[15] == retAddr ||
-          g_breakpoints.count(g_cpu.state.r[15]))
+    for (int i = 0; i < 200000 && !g_engine->isHalted(); ++i) {
+      g_engine->step();
+      if (g_engine->getPC() == retAddr ||
+          g_breakpoints.count(g_engine->getPC()))
         break;
     }
+    std::string u = g_engine->takeUartOutput();
+    if (!u.empty())
+      appendOutput("UART: " + u + "\r\n");
     refreshAllDebugViews(true);
   } else {
     doStepInto();
@@ -575,37 +718,39 @@ static void doStepOver() {
 }
 
 static void doStepOut() {
-  if (g_running || !g_asm.success || g_cpu.state.halted)
+  if (!g_engine || g_running || !g_asmOut.success || g_engine->isHalted())
     return;
-  uint32_t targetLr = g_cpu.state.r[14];
-  for (int i = 0; i < 200000 && !g_cpu.state.halted; ++i) {
-    g_cpu.step();
-    if (g_cpu.state.r[15] == targetLr || g_breakpoints.count(g_cpu.state.r[15]))
+  for (int i = 0; i < 5000 && !g_engine->isHalted(); ++i) {
+    g_engine->step();
+    if (g_breakpoints.count(g_engine->getPC()))
       break;
   }
+  std::string u = g_engine->takeUartOutput();
+  if (!u.empty())
+    appendOutput("UART: " + u + "\r\n");
   refreshAllDebugViews(true);
 }
 
 static void doRunToCursor() {
-  if (g_running || !g_asm.success || g_cpu.state.halted)
+  if (!g_engine || g_running || !g_asmOut.success || g_engine->isHalted())
     return;
   int line = getEditorCurrentLine();
-  auto it = g_asm.lineToAddr.find(line);
-  if (it == g_asm.lineToAddr.end())
+  auto it = g_lineToAddrMap.find(line);
+  if (it == g_lineToAddrMap.end())
     return;
   uint32_t target = it->second;
-  for (int i = 0; i < 500000 && !g_cpu.state.halted; ++i) {
-    g_cpu.step();
-    if (g_cpu.state.r[15] == target || g_breakpoints.count(g_cpu.state.r[15]))
+  for (int i = 0; i < 500000 && !g_engine->isHalted(); ++i) {
+    g_engine->step();
+    if (g_engine->getPC() == target || g_breakpoints.count(g_engine->getPC()))
       break;
   }
   refreshAllDebugViews(true);
 }
 
 static void doRun() {
-  if (g_running || !g_asm.success)
+  if (!g_engine || g_running || !g_asmOut.success)
     return;
-  if (g_cpu.state.halted) {
+  if (g_engine->isHalted()) {
     doReset();
   }
   g_running = true;
@@ -633,8 +778,8 @@ static void toggleBreakpointAtAddr(uint32_t addr) {
 
 static void toggleBreakpointAtCurrentLine() {
   int line = getEditorCurrentLine();
-  auto it = g_asm.lineToAddr.find(line);
-  if (it != g_asm.lineToAddr.end()) {
+  auto it = g_lineToAddrMap.find(line);
+  if (it != g_lineToAddrMap.end()) {
     toggleBreakpointAtAddr(it->second);
   }
 }
@@ -842,47 +987,35 @@ static LRESULT CALLBACK RegViewProc(HWND hwnd, UINT msg, WPARAM wParam,
 
     // Core node
     drawRow(g_coreExpanded ? "[-] Core" : "[+] Core", "", false, 0);
-    if (g_coreExpanded) {
-      const char *regNames[16] = {
-          "R0", "R1", "R2",  "R3",  "R4",  "R5",       "R6",       "R7",
-          "R8", "R9", "R10", "R11", "R12", "R13 (SP)", "R14 (LR)", "R15 (PC)"};
-      for (int i = 0; i < 16; ++i) {
+    if (g_coreExpanded && g_engine) {
+      auto regs = g_engine->getRegisters();
+      for (const auto &rv : regs) {
         char vbuf[32];
-        std::snprintf(vbuf, sizeof(vbuf), "0x%08X", g_cpu.state.r[i]);
-        bool chg = (g_cpu.state.r[i] != g_cpu.state.prev_r[i]);
-        drawRow(regNames[i], vbuf, chg, S(14));
+        if (rv.bitWidth <= 8)
+          std::snprintf(vbuf, sizeof(vbuf), "0x%02X", rv.value & 0xFFu);
+        else if (rv.bitWidth <= 16)
+          std::snprintf(vbuf, sizeof(vbuf), "0x%04X", rv.value & 0xFFFFu);
+        else
+          std::snprintf(vbuf, sizeof(vbuf), "0x%08X", rv.value);
+        drawRow(rv.name.c_str(), vbuf, rv.value != rv.prevValue, S(14));
       }
-      char cbuf[32];
-      std::snprintf(cbuf, sizeof(cbuf), "0x%08X", g_cpu.state.cpsr);
-      bool cpsrChg = (g_cpu.state.cpsr != g_cpu.state.prev_cpsr);
-      drawRow(g_cpsrExpanded ? "[-] CPSR" : "[+] CPSR", cbuf, cpsrChg, S(14));
 
-      if (g_cpsrExpanded) {
-        auto flagBit = [&](const char *fn, int bit) {
-          uint32_t cur = (g_cpu.state.cpsr >> bit) & 1;
-          uint32_t prv = (g_cpu.state.prev_cpsr >> bit) & 1;
-          char fb[8];
-          std::snprintf(fb, sizeof(fb), "%u", cur);
-          drawRow(fn, fb, cur != prv, S(28));
-        };
-        flagBit("N", 31);
-        flagBit("Z", 30);
-        flagBit("C", 29);
-        flagBit("V", 28);
-        flagBit("Q", 27);
-        flagBit("I", 7);
-        flagBit("F", 6);
-        flagBit("T", 5);
-
-        char mb[32];
-        uint32_t m = g_cpu.state.mode();
-        const char *mname = (m == 0x10)   ? "0x10 (User)"
-                            : (m == 0x13) ? "0x13 (SVC)"
-                                          : "0x1F (Sys)";
-        std::snprintf(mb, sizeof(mb), "%s", mname);
-        drawRow("Mode", mb,
-                (g_cpu.state.cpsr & 0x1F) != (g_cpu.state.prev_cpsr & 0x1F),
-                28);
+      auto flags = g_engine->getStatusFlags();
+      if (!flags.empty()) {
+        char cbuf[32];
+        std::snprintf(cbuf, sizeof(cbuf), "0x%08X", flags[0].value);
+        std::string hdrName =
+            std::string(g_cpsrExpanded ? "[-] " : "[+] ") + flags[0].name;
+        drawRow(hdrName.c_str(), cbuf, flags[0].value != flags[0].prevValue,
+                S(14));
+        if (g_cpsrExpanded) {
+          for (size_t fi = 1; fi < flags.size(); ++fi) {
+            char fb[16];
+            std::snprintf(fb, sizeof(fb), "%u", flags[fi].value);
+            drawRow(flags[fi].name.c_str(), fb,
+                    flags[fi].value != flags[fi].prevValue, S(28));
+          }
+        }
       }
     }
 
@@ -919,8 +1052,8 @@ static LRESULT CALLBACK DisasmViewProc(HWND hwnd, UINT msg, WPARAM wParam,
     int hdrH = S(22), rowH = S(18);
     if (y >= hdrH && x <= S(28)) {
       int row = (y - hdrH) / rowH + g_disasmScroll;
-      if (row >= 0 && row < static_cast<int>(g_asm.codeAddrs.size())) {
-        toggleBreakpointAtAddr(g_asm.codeAddrs[static_cast<size_t>(row)]);
+      if (row >= 0 && row < static_cast<int>(g_asmOut.codeAddrs.size())) {
+        toggleBreakpointAtAddr(g_asmOut.codeAddrs[static_cast<size_t>(row)]);
       }
     }
     return 0;
@@ -953,17 +1086,17 @@ static LRESULT CALLBACK DisasmViewProc(HWND hwnd, UINT msg, WPARAM wParam,
     HFONT oldF = static_cast<HFONT>(SelectObject(memDC, g_fontMono));
 
     int visRows = (rc.bottom - hdrH) / rowH + 1;
-    int total = static_cast<int>(g_asm.codeAddrs.size());
+    int total = static_cast<int>(g_asmOut.codeAddrs.size());
 
-    for (int i = 0; i < visRows; ++i) {
+    for (int i = 0; i < visRows && g_engine; ++i) {
       int idx = g_disasmScroll + i;
       if (idx >= total)
         break;
-      uint32_t addr = g_asm.codeAddrs[static_cast<size_t>(idx)];
-      uint32_t word = g_cpu.mem.read32(addr);
+      uint32_t addr = g_asmOut.codeAddrs[static_cast<size_t>(idx)];
+      uint32_t word = g_engine->readMem32(addr);
       int y = hdrH + i * rowH;
 
-      bool isPc = (addr == g_cpu.state.r[15] && !g_cpu.state.halted);
+      bool isPc = (addr == g_engine->getPC() && !g_engine->isHalted());
       bool isBp = (g_breakpoints.count(addr) > 0);
 
       if (isPc) {
@@ -979,7 +1112,7 @@ static LRESULT CALLBACK DisasmViewProc(HWND hwnd, UINT msg, WPARAM wParam,
         drawPcArrow(memDC, S(6), y + rowH / 2);
       }
 
-      std::string dis = ArmCpu::disassemble(addr, word);
+      std::string dis = g_engine->disassembleAt(addr);
 
       SetTextColor(memDC, RGB(110, 110, 110));
       RECT ar = {gutW + S(4), y, gutW + S(96), y + rowH};
@@ -1072,15 +1205,10 @@ static LRESULT CALLBACK MemViewProc(HWND hwnd, UINT msg, WPARAM wParam,
       int x = S(104);
       for (int c = 0; c < 16; ++c) {
         uint32_t a = addr + static_cast<uint32_t>(c);
-        uint8_t val = g_cpu.mem.read8(a);
-        bool changed = false;
-        if (a >= Lpc2148Memory::SRAM_BASE &&
-            a < Lpc2148Memory::SRAM_BASE + Lpc2148Memory::SRAM_SIZE) {
-          changed = (val != g_cpu.mem.prevSram[a - Lpc2148Memory::SRAM_BASE]);
-        }
+        uint8_t val = g_engine ? g_engine->readMem8(a) : 0;
         char bb[4];
         std::snprintf(bb, sizeof(bb), "%02X", val);
-        SetTextColor(memDC, changed ? RGB(200, 0, 0) : RGB(0, 0, 0));
+        SetTextColor(memDC, RGB(0, 0, 0));
         RECT br = {x, y, x + S(22), y + rowH};
         DrawTextA(memDC, bb, -1, &br, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
         x += (c % 4 == 3) ? S(28) : S(21);
@@ -1256,6 +1384,11 @@ static void createMenuBar(HWND hwnd) {
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hDbg), "&Debug");
 
   HMENU hPer = CreatePopupMenu();
+  AppendMenuA(hPer, MF_STRING, ID_PERIPH_SENSORS,
+              "Virtual &Sensors && Host Hardware Bridge...\tCtrl+Shift+S");
+  AppendMenuA(hPer, MF_STRING, ID_PERIPH_DRIVERS,
+              "USB &Driver Hub && COM Ports...\tCtrl+Shift+D");
+  AppendMenuA(hPer, MF_SEPARATOR, 0, nullptr);
   AppendMenuA(hPer, MF_STRING, ID_PERIPH_SRAM,
               "Memory: On-Chip &SRAM (0x40000000)");
   AppendMenuA(hPer, MF_STRING, ID_PERIPH_FLASH,
@@ -1263,11 +1396,37 @@ static void createMenuBar(HWND hwnd) {
   AppendMenuA(hPer, MF_STRING, ID_PERIPH_GPIO, "Memory: &GPIO0/1 (0xE0028000)");
   AppendMenuA(hPer, MF_STRING, ID_PERIPH_TIMER0,
               "Memory: &Timer 0 (0xE0004000)");
+  AppendMenuA(hPer, MF_STRING, ID_PERIPH_BRIDGE_MMIO,
+              "Memory: &BopBridge Sensors (0xE0100000)");
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hPer),
               "&Peripherals");
 
+  HMENU hTx = CreatePopupMenu();
+  AppendMenuA(hTx, MF_STRING, ID_TX_TARGET_ASM,
+              "Translate to Active MCU &Assembly");
+  AppendMenuA(hTx, MF_SEPARATOR, 0, nullptr);
+  AppendMenuA(hTx, MF_STRING, ID_TX_ARM_ASM, "Translate -> ARMv4T ASM (.s)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_8051_ASM, "Translate -> Intel 8051 ASM (.asm)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_AVR_ASM, "Translate -> AVR8 ASM (.asm)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_Z80_ASM, "Translate -> Zilog Z80 ASM (.asm)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_RISCV_ASM, "Translate -> RISC-V RV32 ASM (.s)");
+  AppendMenuA(hTx, MF_SEPARATOR, 0, nullptr);
+  AppendMenuA(hTx, MF_STRING, ID_TX_C, "Translate -> Embedded &C (.c)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_INO, "Translate -> &Arduino (.ino)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_PY, "Translate -> Micro&Python (.py)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_RUST, "Translate -> Embedded &Rust (.rs)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_SPIN, "Translate -> Propeller &Spin2 (.spin2)");
+  AppendMenuA(hTx, MF_SEPARATOR, 0, nullptr);
+  AppendMenuA(hTx, MF_STRING, ID_TX_TOOLCHAINS, "Probe Installed &Toolchains...");
+  AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hTx), "&Translate");
+
+  HMENU hLib = CreatePopupMenu();
+  AppendMenuA(hLib, MF_STRING, ID_TOOLS_LIBRARY,
+              "&Browse MCU Library...\tCtrl+Shift+L");
+  AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hLib), "&Library");
+
   HMENU hHelp = CreatePopupMenu();
-  AppendMenuA(hHelp, MF_STRING, ID_HELP_ABOUT, "&About LPC2148 uVision...");
+  AppendMenuA(hHelp, MF_STRING, ID_HELP_ABOUT, "&About BopCore...");
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hHelp), "&Help");
 
   SetMenu(hwnd, hMenu);
@@ -1296,16 +1455,24 @@ static void createTopToolbar(HWND hwnd) {
 
   g_hwndLangCombo = CreateWindowA(
       "COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
-      S(868), S(5), S(118), S(140), hwnd,
+      S(868), S(5), S(132), S(200), hwnd,
       reinterpret_cast<HMENU>(ID_CTRL_LANG_COMBO), g_hInst, nullptr);
   SendMessageA(g_hwndLangCombo, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi),
                TRUE);
   SendMessageA(g_hwndLangCombo, CB_ADDSTRING, 0,
-               reinterpret_cast<LPARAM>("ARM ASM (.s)"));
+               reinterpret_cast<LPARAM>("ASM (.s / .asm)"));
   SendMessageA(g_hwndLangCombo, CB_ADDSTRING, 0,
-               reinterpret_cast<LPARAM>("C / C++ (.c)"));
+               reinterpret_cast<LPARAM>("C / C++ / .ino"));
+  SendMessageA(g_hwndLangCombo, CB_ADDSTRING, 0,
+               reinterpret_cast<LPARAM>("MicroPython (.py)"));
+  SendMessageA(g_hwndLangCombo, CB_ADDSTRING, 0,
+               reinterpret_cast<LPARAM>("Rust (.rs)"));
   SendMessageA(g_hwndLangCombo, CB_ADDSTRING, 0,
                reinterpret_cast<LPARAM>("Linker / Make"));
+  SendMessageA(g_hwndLangCombo, CB_ADDSTRING, 0,
+               reinterpret_cast<LPARAM>("SVD / XML"));
+  SendMessageA(g_hwndLangCombo, CB_ADDSTRING, 0,
+               reinterpret_cast<LPARAM>("JSON Config"));
   SendMessageA(g_hwndLangCombo, CB_ADDSTRING, 0,
                reinterpret_cast<LPARAM>("Plain Text"));
   SendMessageA(g_hwndLangCombo, CB_SETCURSEL, 0, 0);
@@ -1397,6 +1564,9 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     SendMessageA(g_hwndMemGo, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi),
                  TRUE);
 
+    g_engine = bopcore::createEngineForMcu(g_activeMcuId);
+    g_engine->attachBridge(&g_bridge);
+
     setEditorText(SAMPLES[0].code);
     doAssemble();
     return 0;
@@ -1468,29 +1638,37 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     return 0;
   }
 
+  case WM_DEVICECHANGE:
+    if (wParam == DBT_DEVICEARRIVAL || wParam == DBT_DEVICEREMOVECOMPLETE) {
+      appendOutput(wParam == DBT_DEVICEARRIVAL
+                       ? "[USB] Device connected - open Peripherals -> USB Driver Hub to inspect.\r\n"
+                       : "[USB] Device disconnected.\r\n");
+    }
+    return 0;
+
   case WM_TIMER:
-    if (wParam == TIMER_RUN && g_running) {
-      std::string prevUart = g_cpu.mem.uartOutput;
+    if (wParam == TIMER_RUN && g_running && g_engine) {
+      g_bridge.tick(0.015);
       for (int i = 0; i < 15000; ++i) {
-        if (!g_cpu.step() || g_cpu.state.halted) {
+        if (!g_engine->step() || g_engine->isHalted()) {
           KillTimer(hwnd, TIMER_RUN);
           g_running = false;
-          appendOutput(g_cpu.state.haltReason + "\r\n");
+          appendOutput(g_engine->haltReason() + "\r\n");
           break;
         }
-        if (g_breakpoints.count(g_cpu.state.r[15])) {
+        if (g_breakpoints.count(g_engine->getPC())) {
           KillTimer(hwnd, TIMER_RUN);
           g_running = false;
           char bpBuf[64];
           std::snprintf(bpBuf, sizeof(bpBuf), "Breakpoint hit at 0x%08X\r\n",
-                        g_cpu.state.r[15]);
+                        g_engine->getPC());
           appendOutput(bpBuf);
           break;
         }
       }
-      if (g_cpu.mem.uartOutput.size() > prevUart.size()) {
-        appendOutput("UART0: " + g_cpu.mem.uartOutput.substr(prevUart.size()) +
-                     "\r\n");
+      std::string u = g_engine->takeUartOutput();
+      if (!u.empty()) {
+        appendOutput("UART: " + u + "\r\n");
       }
       refreshAllDebugViews(true);
     }
@@ -1505,8 +1683,8 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
             static_cast<int>(sci(SCI_LINEFROMPOSITION,
                                  static_cast<WPARAM>(scn->position), 0)) +
             1;
-        auto it = g_asm.lineToAddr.find(line1);
-        if (it != g_asm.lineToAddr.end()) {
+        auto it = g_lineToAddrMap.find(line1);
+        if (it != g_lineToAddrMap.end()) {
           toggleBreakpointAtAddr(it->second);
         }
       } else if (nm->code == SCN_UPDATEUI) {
@@ -1523,7 +1701,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     if (id == ID_CTRL_LANG_COMBO && notif == CBN_SELCHANGE) {
       int sel =
           static_cast<int>(SendMessageA(g_hwndLangCombo, CB_GETCURSEL, 0, 0));
-      if (sel >= 0 && sel <= 3) {
+      if (sel >= 0 && sel <= 7) {
         applyEditorLanguage(static_cast<EditorLang>(sel));
       }
       return 0;
@@ -1649,21 +1827,120 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       SetWindowTextA(g_hwndMemAddr, "0xE0004000");
       InvalidateRect(g_hwndMemView, nullptr, FALSE);
       break;
+    case ID_PERIPH_BRIDGE_MMIO:
+      g_memViewBase = 0xE0100000;
+      g_memScroll = 0;
+      SetWindowTextA(g_hwndMemAddr, "0xE0100000");
+      InvalidateRect(g_hwndMemView, nullptr, FALSE);
+      break;
+    case ID_PERIPH_SENSORS:
+      bopcore::showSensorBridgeDialog(hwnd, g_hInst, &g_bridge);
+      refreshAllDebugViews(false);
+      break;
+    case ID_PERIPH_DRIVERS:
+      bopcore::showDriverHubDialog(hwnd, g_hInst);
+      break;
+
+    case ID_TX_TARGET_ASM:
+    case ID_TX_ARM_ASM:
+    case ID_TX_8051_ASM:
+    case ID_TX_AVR_ASM:
+    case ID_TX_Z80_ASM:
+    case ID_TX_RISCV_ASM:
+    case ID_TX_C:
+    case ID_TX_INO:
+    case ID_TX_PY:
+    case ID_TX_RUST:
+    case ID_TX_SPIN: {
+      std::string src = getEditorText();
+      bopcore::SourceLang fromL = editorLangToSourceLang(g_currentLang, src);
+      bopcore::SourceLang toL = bopcore::SourceLang::Asm;
+      bopcore::TargetArch arch = bopcore::LangHandler::archForMcuId(g_activeMcuId);
+      EditorLang edLang = LANG_ASM;
+
+      if (id == ID_TX_ARM_ASM) arch = bopcore::TargetArch::Arm;
+      else if (id == ID_TX_8051_ASM) arch = bopcore::TargetArch::Mcs51;
+      else if (id == ID_TX_AVR_ASM) arch = bopcore::TargetArch::Avr;
+      else if (id == ID_TX_Z80_ASM) arch = bopcore::TargetArch::Z80;
+      else if (id == ID_TX_RISCV_ASM) arch = bopcore::TargetArch::RiscV;
+      else if (id == ID_TX_C) { toL = bopcore::SourceLang::C; edLang = LANG_C; }
+      else if (id == ID_TX_INO) { toL = bopcore::SourceLang::ArduinoIno; edLang = LANG_C; }
+      else if (id == ID_TX_PY) { toL = bopcore::SourceLang::Python; edLang = LANG_PYTHON; }
+      else if (id == ID_TX_RUST) { toL = bopcore::SourceLang::Rust; edLang = LANG_RUST; }
+      else if (id == ID_TX_SPIN) { toL = bopcore::SourceLang::Spin; edLang = LANG_ASM; }
+
+      bopcore::TranspileResult tx = bopcore::LangHandler::transpile(src, fromL, toL, arch);
+      setEditorText(tx.code);
+      applyEditorLanguage(edLang);
+      setOutputText(std::string("Translated ") + bopcore::LangHandler::langName(fromL) +
+                    " -> " + bopcore::LangHandler::langName(toL) + " (" +
+                    bopcore::LangHandler::archName(arch) + ")\r\n");
+      if (toL == bopcore::SourceLang::Asm) doAssemble();
+      break;
+    }
+
+    case ID_TX_TOOLCHAINS: {
+      auto list = bopcore::LangHandler::detectToolchains();
+      setOutputText(bopcore::LangHandler::formatToolchainReport(list));
+      break;
+    }
+
+    case ID_TOOLS_LIBRARY: {
+      bopcore::LibrarySelection sel =
+          bopcore::showLibraryExplorerDialog(hwnd, g_hInst, g_activeMcuId);
+      if (sel.accepted) {
+        g_activeMcuId = sel.mcuId;
+        g_engine = bopcore::createEngineForMcu(g_activeMcuId);
+        g_engine->attachBridge(&g_bridge);
+        g_breakpoints.clear();
+
+        auto regs = g_engine->memoryRegions();
+        if (!regs.empty()) {
+          g_memViewBase = regs[0].base;
+          g_memScroll = 0;
+          char mbuf[32];
+          std::snprintf(mbuf, sizeof(mbuf), "0x%08X", g_memViewBase);
+          SetWindowTextA(g_hwndMemAddr, mbuf);
+        }
+
+        const bopcore::McuEntry *m = bopcore::McuCatalog::findById(sel.mcuId);
+        std::string title = "main" + sel.templateExt + " [" +
+                            (m ? m->name : sel.mcuId) + "] - BopCore";
+        SetWindowTextA(hwnd, title.c_str());
+        if (sel.loadTemplate) {
+          setEditorText(sel.templateCode);
+          EditorLang el = LANG_ASM;
+          if (sel.langHint == "c" || sel.langHint == "ino")
+            el = LANG_C;
+          else if (sel.langHint == "py")
+            el = LANG_PYTHON;
+          else if (sel.langHint == "rs")
+            el = LANG_RUST;
+          applyEditorLanguage(el);
+          doAssemble();
+        } else {
+          refreshAllDebugViews(false);
+        }
+      }
+      break;
+    }
 
     case ID_HELP_ABOUT:
       MessageBoxA(hwnd,
-                  "LPC2148 uVision Single-Screen Simulator\n"
-                  "ARM7TDMI-S (ARMv4T) Assembler, Emulator & Debugger\n\n"
+                  "BopCore v2.0.0 - Universal Microcontroller Emulator & IDE\n"
+                  "by bopcello\n\n"
+                  "Built-in ARM7TDMI-S (LPC2148/LPC2129) engine + searchable "
+                  "catalog of 95+ MCUs across 8-bit, 16-bit, 32-bit ARM, "
+                  "Xtensa, RISC-V, and Automotive/Industrial families.\n\n"
                   "Shortcuts:\n"
-                  "  F7       : Build / Assemble\n"
-                  "  F5       : Run\n"
-                  "  Esc      : Stop\n"
-                  "  Ctrl+F5  : Reset CPU\n"
-                  "  F11      : Step Into\n"
-                  "  F10      : Step Over\n"
-                  "  Ctrl+F11 : Step Out\n"
-                  "  F9       : Toggle Breakpoint",
-                  "About LPC2148 uVision", MB_OK | MB_ICONINFORMATION);
+                  "  Ctrl+Shift+L : MCU Library Explorer & Downloader\n"
+                  "  F7           : Build / Assemble\n"
+                  "  F5           : Run\n"
+                  "  Esc          : Stop\n"
+                  "  Ctrl+F5      : Reset CPU\n"
+                  "  F11 / F10    : Step Into / Step Over\n"
+                  "  F9           : Toggle Breakpoint",
+                  "About BopCore", MB_OK | MB_ICONINFORMATION);
       break;
     }
     return 0;
@@ -1692,7 +1969,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow) {
     MessageBoxA(
         nullptr,
         "Failed to load Scintilla.dll or Lexilla.dll.\n"
-        "Keep both DLL files in the same folder as LPC2148_uVision.exe.",
+        "Keep both DLL files in the same folder as BopCore.exe.",
         "Missing Editor DLL", MB_OK | MB_ICONERROR);
     return 1;
   }
@@ -1727,7 +2004,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow) {
   int winH = std::min(S(780), static_cast<int>(wa.bottom - wa.top));
 
   g_hwndMain =
-      CreateWindowExA(0, "KeilMainWnd", "main.s - LPC2148 uVision Simulator",
+      CreateWindowExA(0, "KeilMainWnd", "main.s [LPC2148] - BopCore",
                       WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                       wa.left + (wa.right - wa.left - winW) / 2,
                       wa.top + (wa.bottom - wa.top - winH) / 2, winW, winH,
@@ -1749,6 +2026,9 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow) {
       {FVIRTKEY | FCONTROL, 'N', ID_FILE_NEW},
       {FVIRTKEY | FCONTROL, 'O', ID_FILE_OPEN},
       {FVIRTKEY | FCONTROL, 'S', ID_FILE_SAVE},
+      {FVIRTKEY | FCONTROL | FSHIFT, 'L', ID_TOOLS_LIBRARY},
+      {FVIRTKEY | FCONTROL | FSHIFT, 'S', ID_PERIPH_SENSORS},
+      {FVIRTKEY | FCONTROL | FSHIFT, 'D', ID_PERIPH_DRIVERS},
   };
   HACCEL hAccel =
       CreateAcceleratorTableA(accels, sizeof(accels) / sizeof(accels[0]));

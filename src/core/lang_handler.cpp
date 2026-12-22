@@ -1,0 +1,1009 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <shlobj.h>
+
+#include "lang_handler.h"
+#include "catalog.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cstring>
+#include <map>
+#include <sstream>
+#include <vector>
+
+namespace bopcore {
+
+namespace {
+
+std::string trim(const std::string& s) {
+    size_t a = s.find_first_not_of(" \t\r\n");
+    if (a == std::string::npos) return "";
+    size_t b = s.find_last_not_of(" \t\r\n");
+    return s.substr(a, b - a + 1);
+}
+
+std::string toLower(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return s;
+}
+
+std::string stripComment(const std::string& line, SourceLang lang) {
+    if (lang == SourceLang::Python) {
+        size_t p = line.find('#');
+        return p == std::string::npos ? line : line.substr(0, p);
+    }
+    if (lang == SourceLang::Spin) {
+        size_t p = line.find('\'');
+        return p == std::string::npos ? line : line.substr(0, p);
+    }
+    if (lang == SourceLang::Asm) {
+        size_t p = line.find(';');
+        return p == std::string::npos ? line : line.substr(0, p);
+    }
+    size_t p = line.find("//");
+    return p == std::string::npos ? line : line.substr(0, p);
+}
+
+std::vector<std::string> splitLines(const std::string& text, SourceLang from) {
+    std::vector<std::string> lines;
+    std::istringstream ss(text);
+    std::string line;
+    bool splitSemi = (from == SourceLang::C || from == SourceLang::ArduinoIno || from == SourceLang::Rust);
+    while (std::getline(ss, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (!splitSemi) {
+            lines.push_back(line);
+            continue;
+        }
+        std::string cleaned = stripComment(line, from);
+        std::stringstream ls(cleaned);
+        std::string part;
+        while (std::getline(ls, part, ';')) {
+            std::string t = trim(part);
+            if (!t.empty()) lines.push_back(t);
+        }
+    }
+    return lines;
+}
+
+bool isNumber(const std::string& s) {
+    if (s.empty()) return false;
+    size_t i = 0;
+    if (s[0] == '-' || s[0] == '+') i = 1;
+    if (i >= s.size()) return false;
+    if (s.size() > i + 2 && s[i] == '0' && (s[i + 1] == 'x' || s[i + 1] == 'X')) {
+        for (size_t k = i + 2; k < s.size(); ++k) {
+            if (!std::isxdigit(static_cast<unsigned char>(s[k]))) return false;
+        }
+        return true;
+    }
+    for (size_t k = i; k < s.size(); ++k) {
+        if (!std::isdigit(static_cast<unsigned char>(s[k]))) return false;
+    }
+    return true;
+}
+
+std::string stripParensAndQuotes(const std::string& call) {
+    size_t a = call.find('(');
+    size_t b = call.rfind(')');
+    if (a == std::string::npos || b == std::string::npos || b <= a) return "";
+    std::string inner = trim(call.substr(a + 1, b - a - 1));
+    if (inner.size() >= 2 && inner.front() == '"' && inner.back() == '"') {
+        return inner.substr(1, inner.size() - 2);
+    }
+    return inner;
+}
+
+struct IrStmt {
+    enum Kind {
+        AssignConst,
+        AssignBinOp,
+        AssignVar,
+        AssignSensor,
+        GpioWrite,
+        DacWrite,
+        Print,
+        DelayMs,
+        WhileBegin,
+        WhileEnd,
+        IfBegin,
+        IfEnd,
+        Return
+    } kind = Print;
+
+    std::string dst;
+    std::string lhs;
+    std::string op; // "+", "-", "*", "&", "|", "^", "<", ">", "=="
+    std::string rhs;
+    std::string text;
+    uint32_t sensorOffset = 0;
+};
+
+bool matchSensorCall(const std::string& expr, uint32_t& outOffset, std::string& outName) {
+    struct MapEntry { const char* fn; uint32_t off; const char* name; };
+    static const MapEntry table[] = {
+        {"readTemp", 0x00, "TEMP"},
+        {"readHumidity", 0x04, "HUMIDITY"},
+        {"readIR", 0x08, "IR_PROX"},
+        {"readToF", 0x10, "TOF_MM"},
+        {"readIMU", 0x14, "IMU_X"},
+        {"readLight", 0x20, "LIGHT_LUX"},
+        {"readPressure", 0x24, "PRESSURE"},
+        {"readPot", 0x28, "POT_MV"},
+        {"analogRead", 0x28, "ADC"},
+        {"readMicADC", 0x2C, "MIC_ADC"},
+        {"readCamera", 0x34, "CAM_LUMA"},
+        {"readKeyboard", 0x38, "KEY_MASK"},
+        {"wifiStatus", 0x3C, "WIFI_STAT"},
+        {"bleStatus", 0x40, "BLE_STAT"},
+    };
+    for (const auto& m : table) {
+        if (expr.find(m.fn) != std::string::npos) {
+            outOffset = m.off;
+            outName = m.name;
+            return true;
+        }
+    }
+    return false;
+}
+
+std::vector<IrStmt> parseToIr(const std::string& code, SourceLang from, std::vector<std::string>& notes) {
+    std::vector<IrStmt> ir;
+    auto lines = splitLines(code, from);
+    std::vector<int> pyIndents;
+    std::vector<std::string> braceStack;
+
+    // Special case: ASM -> IR extraction so ASM can be translated to C/Python/Rust!
+    if (from == SourceLang::Asm) {
+        for (const auto& raw : lines) {
+            std::string line = trim(stripComment(raw, from));
+            if (line.empty()) continue;
+            std::string up = line;
+            std::transform(up.begin(), up.end(), up.begin(), ::toupper);
+            if (up.rfind("AREA", 0) == 0 || up == "ENTRY" || up == "END" || up.rfind("SWI", 0) == 0 ||
+                up == "HALT" || up == "BREAK") continue;
+
+            // Strip optional label
+            std::istringstream ls(line);
+            std::string tok;
+            ls >> tok;
+            std::string upTok = tok;
+            std::transform(upTok.begin(), upTok.end(), upTok.begin(), ::toupper);
+            static const char* mnems[] = {"MOV", "LDI", "ADD", "SUB", "MUL", "LDR", "STR", "OUT", "IN"};
+            bool isMnem = false;
+            for (const char* m : mnems) if (upTok == m) { isMnem = true; break; }
+            if (!isMnem && ls >> tok) {
+                upTok = tok;
+                std::transform(upTok.begin(), upTok.end(), upTok.begin(), ::toupper);
+            }
+            std::string rest;
+            std::getline(ls, rest);
+            std::vector<std::string> ops;
+            std::stringstream rs(rest);
+            std::string op;
+            while (std::getline(rs, op, ',')) {
+                op = trim(op);
+                if (!op.empty() && (op[0] == '#' || op[0] == '=')) op = op.substr(1);
+                if (!op.empty()) ops.push_back(toLower(op));
+            }
+            if ((upTok == "MOV" || upTok == "LDI" || upTok == "LDR") && ops.size() >= 2) {
+                if (isNumber(ops[1])) {
+                    IrStmt st; st.kind = IrStmt::AssignConst; st.dst = ops[0]; st.rhs = ops[1];
+                    ir.push_back(st);
+                } else if (ops[1].find('[') == std::string::npos) {
+                    IrStmt st; st.kind = IrStmt::AssignVar; st.dst = ops[0]; st.rhs = ops[1];
+                    ir.push_back(st);
+                }
+            } else if ((upTok == "ADD" || upTok == "SUB" || upTok == "MUL") && ops.size() >= 2) {
+                IrStmt st; st.kind = IrStmt::AssignBinOp;
+                st.dst = ops[0];
+                st.lhs = (ops.size() >= 3) ? ops[1] : ops[0];
+                st.rhs = (ops.size() >= 3) ? ops[2] : ops[1];
+                st.op = (upTok == "ADD") ? "+" : (upTok == "SUB") ? "-" : "*";
+                ir.push_back(st);
+            }
+        }
+        if (ir.empty()) notes.push_back("ASM parsed as minimal runnable stub.");
+        return ir;
+    }
+
+    for (const auto& raw : lines) {
+        size_t indent = 0;
+        while (indent < raw.size() && (raw[indent] == ' ' || raw[indent] == '\t')) indent++;
+
+        std::string line = trim(stripComment(raw, from));
+        if (line.empty()) continue;
+
+        if (from == SourceLang::Python) {
+            while (!pyIndents.empty() && static_cast<int>(indent) <= pyIndents.back()) {
+                pyIndents.pop_back();
+                IrStmt endSt;
+                endSt.kind = IrStmt::WhileEnd;
+                ir.push_back(endSt);
+            }
+        }
+
+        if (line == "}") {
+            if (!braceStack.empty()) {
+                std::string k = braceStack.back();
+                braceStack.pop_back();
+                if (k == "while" || k == "if") {
+                    IrStmt endSt;
+                    endSt.kind = (k == "while") ? IrStmt::WhileEnd : IrStmt::IfEnd;
+                    ir.push_back(endSt);
+                }
+            }
+            continue;
+        }
+
+        if (line == "{" || line == "};" ||
+            line.rfind("#include", 0) == 0 ||
+            line.rfind("from ", 0) == 0 ||
+            line.rfind("import ", 0) == 0 ||
+            line.rfind("use ", 0) == 0 ||
+            line.rfind("fn ", 0) == 0 ||
+            line.rfind("def ", 0) == 0 ||
+            line.rfind("void setup", 0) == 0 ||
+            line.rfind("void loop", 0) == 0 ||
+            line.rfind("int main", 0) == 0 ||
+            line == "CON" || line.rfind("PUB ", 0) == 0) {
+            if (line.find('{') != std::string::npos) braceStack.push_back("fn");
+            continue;
+        }
+
+        if (!line.empty() && line.back() == ';') line.pop_back();
+        line = trim(line);
+
+        // Bounded loop detection ("while (cond) {" / "while True:")
+        if (line.rfind("while", 0) == 0 || line == "loop {" || line == "repeat") {
+            if (line.find('{') != std::string::npos) braceStack.push_back("while");
+            if (from == SourceLang::Python) pyIndents.push_back(static_cast<int>(indent));
+            IrStmt st;
+            st.kind = IrStmt::WhileBegin;
+            st.text = line;
+            ir.push_back(st);
+            continue;
+        }
+
+        // Delay
+        if (line.rfind("delay(", 0) == 0 || line.rfind("utime.sleep_ms(", 0) == 0 ||
+            line.rfind("waitms(", 0) == 0) {
+            IrStmt st;
+            st.kind = IrStmt::DelayMs;
+            st.rhs = stripParensAndQuotes(line);
+            if (st.rhs.empty()) st.rhs = "100";
+            ir.push_back(st);
+            continue;
+        }
+
+        // Print
+        if (line.rfind("print(", 0) == 0 || line.rfind("println!(", 0) == 0 ||
+            line.rfind("Serial.println(", 0) == 0 || line.rfind("Serial.print(", 0) == 0) {
+            IrStmt st;
+            st.kind = IrStmt::Print;
+            st.text = stripParensAndQuotes(line);
+            if (st.text.empty()) st.text = "BopCore";
+            ir.push_back(st);
+            continue;
+        }
+
+        // DAC write
+        if (line.rfind("writeDAC(", 0) == 0 || line.rfind("analogWrite(", 0) == 0) {
+            IrStmt st;
+            st.kind = IrStmt::DacWrite;
+            st.rhs = stripParensAndQuotes(line);
+            if (st.rhs.empty()) st.rhs = "2048";
+            ir.push_back(st);
+            continue;
+        }
+
+        // GPIO
+        if (line.find("digitalWrite(") != std::string::npos ||
+            line.find(".toggle(") != std::string::npos ||
+            line.find(".value(") != std::string::npos ||
+            line.find("pinh(") != std::string::npos ||
+            line.find("pinl(") != std::string::npos ||
+            line.find("set_high(") != std::string::npos ||
+            line.find("set_low(") != std::string::npos) {
+            IrStmt st;
+            st.kind = IrStmt::GpioWrite;
+            st.text = line;
+            st.rhs = (line.find("LOW") != std::string::npos || line.find("(0") != std::string::npos ||
+                      line.find(", 0") != std::string::npos || line.find("pinl") != std::string::npos ||
+                      line.find("low") != std::string::npos) ? "0" : "1";
+            ir.push_back(st);
+            continue;
+        }
+
+        if (line.rfind("pinMode(", 0) == 0 || line.rfind("Serial.begin(", 0) == 0) continue;
+
+        if (line.rfind("return", 0) == 0) {
+            IrStmt st;
+            st.kind = IrStmt::Return;
+            st.lhs = trim(line.substr(6));
+            ir.push_back(st);
+            continue;
+        }
+
+        static const char* prefixes[] = {
+            "static volatile uint32_t ", "volatile uint32_t ", "const uint32_t ",
+            "const int ", "unsigned int ", "let mut ", "let ", "const ",
+            "uint32_t ", "uint16_t ", "uint8_t ", "int32_t ", "int ", "i32 ", "u32 "
+        };
+        for (const char* p : prefixes) {
+            size_t len = std::strlen(p);
+            if (line.rfind(p, 0) == 0) {
+                line = trim(line.substr(len));
+                break;
+            }
+        }
+
+        // Handle x += 1 / x++ / x--
+        if (line.size() > 2 && line.substr(line.size() - 2) == "++") {
+            std::string v = trim(line.substr(0, line.size() - 2));
+            IrStmt st; st.kind = IrStmt::AssignBinOp; st.dst = v; st.lhs = v; st.op = "+"; st.rhs = "1";
+            ir.push_back(st);
+            continue;
+        }
+        if (line.size() > 2 && line.substr(line.size() - 2) == "--") {
+            std::string v = trim(line.substr(0, line.size() - 2));
+            IrStmt st; st.kind = IrStmt::AssignBinOp; st.dst = v; st.lhs = v; st.op = "-"; st.rhs = "1";
+            ir.push_back(st);
+            continue;
+        }
+
+        size_t eq = line.find('=');
+        if (eq != std::string::npos && (eq == 0 || (line[eq - 1] != '!' && line[eq - 1] != '=' && line[eq - 1] != '<' && line[eq - 1] != '>'))) {
+            if (eq + 1 < line.size() && line[eq + 1] == '=') continue;
+            std::string dst = trim(line.substr(0, eq));
+            size_t colon = dst.find(':');
+            if (colon != std::string::npos) dst = trim(dst.substr(0, colon));
+            std::string rhs = trim(line.substr(eq + 1));
+
+            uint32_t sOff = 0;
+            std::string sName;
+            if (matchSensorCall(rhs, sOff, sName)) {
+                IrStmt st;
+                st.kind = IrStmt::AssignSensor;
+                st.dst = dst;
+                st.sensorOffset = sOff;
+                st.text = sName;
+                ir.push_back(st);
+                continue;
+            }
+
+            size_t opPos = std::string::npos;
+            char opChar = 0;
+            for (char c : {'+', '-', '*', '&', '|', '^'}) {
+                size_t p = rhs.find(c, 1);
+                if (p != std::string::npos) {
+                    opPos = p;
+                    opChar = c;
+                    break;
+                }
+            }
+            if (opPos != std::string::npos) {
+                IrStmt st;
+                st.kind = IrStmt::AssignBinOp;
+                st.dst = dst;
+                st.lhs = trim(rhs.substr(0, opPos));
+                st.op = std::string(1, opChar);
+                st.rhs = trim(rhs.substr(opPos + 1));
+                ir.push_back(st);
+            } else if (isNumber(rhs)) {
+                IrStmt st;
+                st.kind = IrStmt::AssignConst;
+                st.dst = dst;
+                st.rhs = rhs;
+                ir.push_back(st);
+            } else if (!dst.empty() && !rhs.empty()) {
+                IrStmt st;
+                st.kind = IrStmt::AssignVar;
+                st.dst = dst;
+                st.rhs = rhs;
+                ir.push_back(st);
+            }
+        }
+    }
+
+    while (!pyIndents.empty()) {
+        pyIndents.pop_back();
+        IrStmt endSt;
+        endSt.kind = IrStmt::WhileEnd;
+        ir.push_back(endSt);
+    }
+
+    if (ir.empty()) {
+        notes.push_back("No direct arithmetic/GPIO statements extracted; generated runnable stub.");
+    }
+    return ir;
+}
+
+std::string emitArmAsm(const std::vector<IrStmt>& ir, SourceLang from) {
+    std::map<std::string, int> regMap;
+    int nextReg = 0;
+    auto regFor = [&](const std::string& name) -> std::string {
+        auto it = regMap.find(name);
+        if (it != regMap.end()) return "R" + std::to_string(it->second);
+        int r = nextReg;
+        if (nextReg < 9) nextReg++;
+        regMap[name] = r;
+        return "R" + std::to_string(r);
+    };
+
+    std::ostringstream ss;
+    ss << "; BopCore Transpiler (" << LangHandler::langName(from) << " -> ARMv4T ASM)\r\n"
+       << "        AREA    BOPCORE_TX, CODE, READONLY\r\n"
+       << "        ENTRY\r\n\r\n";
+
+    int loopId = 0;
+    std::vector<int> loopStack;
+    for (const auto& st : ir) {
+        if (st.kind == IrStmt::WhileBegin) {
+            int id = ++loopId;
+            loopStack.push_back(id);
+            ss << "        MOV     R10, #4             ; bounded demo loop\r\n"
+               << "LOOP_" << id << "\r\n";
+        } else if (st.kind == IrStmt::WhileEnd) {
+            if (!loopStack.empty()) {
+                int id = loopStack.back();
+                loopStack.pop_back();
+                ss << "        SUBS    R10, R10, #1\r\n"
+                   << "        BGT     LOOP_" << id << "\r\n";
+            }
+        } else if (st.kind == IrStmt::AssignConst) {
+            ss << "        LDR     " << regFor(st.dst) << ", =" << st.rhs << "    ; " << st.dst << " = " << st.rhs << "\r\n";
+        } else if (st.kind == IrStmt::AssignVar) {
+            ss << "        MOV     " << regFor(st.dst) << ", " << regFor(st.rhs) << "    ; " << st.dst << " = " << st.rhs << "\r\n";
+        } else if (st.kind == IrStmt::AssignSensor) {
+            std::string rd = regFor(st.dst);
+            ss << "        LDR     R12, =0xE01000" << std::hex;
+            ss.width(2); ss.fill('0'); ss << st.sensorOffset << std::dec << "  ; Bridge: " << st.text << "\r\n"
+               << "        LDR     " << rd << ", [R12]         ; " << st.dst << " = " << st.text << "\r\n";
+        } else if (st.kind == IrStmt::AssignBinOp) {
+            std::string rd = regFor(st.dst);
+            std::string rl = regFor(st.lhs);
+            std::string opIns = (st.op == "+") ? "ADD" : (st.op == "-") ? "SUB" :
+                                (st.op == "*") ? "MUL" : (st.op == "&") ? "AND" :
+                                (st.op == "|") ? "ORR" : "EOR";
+            if (isNumber(st.rhs) && st.op != "*") {
+                ss << "        " << opIns << "     " << rd << ", " << rl << ", #" << st.rhs << "\r\n";
+            } else {
+                std::string rr = isNumber(st.rhs) ? "R11" : regFor(st.rhs);
+                if (isNumber(st.rhs)) ss << "        LDR     R11, =" << st.rhs << "\r\n";
+                ss << "        " << opIns << "     " << rd << ", " << rl << ", " << rr << "\r\n";
+            }
+        } else if (st.kind == IrStmt::GpioWrite) {
+            ss << "        LDR     R12, =0xE0028000    ; IOPIN0\r\n"
+               << "        MOV     R11, #" << st.rhs << "\r\n"
+               << "        STR     R11, [R12]\r\n";
+        } else if (st.kind == IrStmt::DacWrite) {
+            ss << "        LDR     R12, =0xE0100030    ; Bridge DAC_OUT\r\n"
+               << "        LDR     R11, =" << (isNumber(st.rhs) ? st.rhs : "2048") << "\r\n"
+               << "        STR     R11, [R12]\r\n";
+        } else if (st.kind == IrStmt::Print) {
+            ss << "        LDR     R12, =0xE000C000    ; UART0 THR\r\n";
+            for (char c : st.text) {
+                ss << "        MOV     R11, #" << static_cast<int>(static_cast<unsigned char>(c)) << "\r\n"
+                   << "        STR     R11, [R12]\r\n";
+            }
+            ss << "        MOV     R11, #10\r\n        STR     R11, [R12]\r\n";
+        } else if (st.kind == IrStmt::Return && !st.lhs.empty()) {
+            if (isNumber(st.lhs)) ss << "        LDR     R0, =" << st.lhs << "\r\n";
+            else ss << "        MOV     R0, " << regFor(st.lhs) << "\r\n";
+        }
+    }
+    if (ir.empty()) ss << "START   MOV     R0, #0\r\n";
+    ss << "        SWI     0x11                ; Halt\r\n"
+       << "        END\r\n";
+    return ss.str();
+}
+
+std::string emitMcs51Asm(const std::vector<IrStmt>& ir, SourceLang from) {
+    std::map<std::string, int> regMap;
+    int nextReg = 0;
+    auto regFor = [&](const std::string& name) -> std::string {
+        auto it = regMap.find(name);
+        if (it != regMap.end()) return "R" + std::to_string(it->second);
+        int r = nextReg;
+        if (nextReg < 7) nextReg++;
+        regMap[name] = r;
+        return "R" + std::to_string(r);
+    };
+
+    std::ostringstream ss;
+    ss << "; BopCore Transpiler (" << LangHandler::langName(from) << " -> Intel 8051 ASM)\r\n"
+       << "        ORG     0000H\r\n";
+    for (const auto& st : ir) {
+        if (st.kind == IrStmt::AssignConst) {
+            ss << "        MOV     " << regFor(st.dst) << ", #" << st.rhs << "    ; " << st.dst << " = " << st.rhs << "\r\n";
+        } else if (st.kind == IrStmt::AssignVar) {
+            ss << "        MOV     A, " << regFor(st.rhs) << "\r\n"
+               << "        MOV     " << regFor(st.dst) << ", A\r\n";
+        } else if (st.kind == IrStmt::AssignBinOp) {
+            ss << "        MOV     A, " << regFor(st.lhs) << "\r\n";
+            std::string op = (st.op == "-") ? "SUBB" : (st.op == "&") ? "ANL" : (st.op == "|") ? "ORL" : (st.op == "^") ? "XRL" : "ADD";
+            if (isNumber(st.rhs)) ss << "        " << op << "     A, #" << st.rhs << "\r\n";
+            else ss << "        " << op << "     A, " << regFor(st.rhs) << "\r\n";
+            ss << "        MOV     " << regFor(st.dst) << ", A\r\n";
+        } else if (st.kind == IrStmt::GpioWrite) {
+            ss << "        MOV     P1, #" << st.rhs << "\r\n";
+        } else if (st.kind == IrStmt::Print) {
+            for (char c : st.text) {
+                ss << "        MOV     SBUF, #" << static_cast<int>(static_cast<unsigned char>(c)) << "\r\n";
+            }
+            ss << "        MOV     SBUF, #10\r\n";
+        }
+    }
+    ss << "HALT:   SJMP    HALT\r\n        END\r\n";
+    return ss.str();
+}
+
+std::string emitAvrAsm(const std::vector<IrStmt>& ir, SourceLang from) {
+    std::map<std::string, int> regMap;
+    int nextReg = 16;
+    auto regFor = [&](const std::string& name) -> std::string {
+        auto it = regMap.find(name);
+        if (it != regMap.end()) return "R" + std::to_string(it->second);
+        int r = nextReg;
+        if (nextReg < 28) nextReg++;
+        regMap[name] = r;
+        return "R" + std::to_string(r);
+    };
+
+    std::ostringstream ss;
+    ss << "; BopCore Transpiler (" << LangHandler::langName(from) << " -> AVR8 ASM)\r\n"
+       << "        .ORG    0x0000\r\n";
+    for (const auto& st : ir) {
+        if (st.kind == IrStmt::AssignConst) {
+            ss << "        LDI     " << regFor(st.dst) << ", " << st.rhs << "    ; " << st.dst << " = " << st.rhs << "\r\n";
+        } else if (st.kind == IrStmt::AssignVar) {
+            ss << "        MOV     " << regFor(st.dst) << ", " << regFor(st.rhs) << "\r\n";
+        } else if (st.kind == IrStmt::AssignBinOp) {
+            std::string rd = regFor(st.dst);
+            std::string rl = regFor(st.lhs);
+            if (rd != rl) ss << "        MOV     " << rd << ", " << rl << "\r\n";
+            if (isNumber(st.rhs)) {
+                ss << "        LDI     R29, " << st.rhs << "\r\n";
+                std::string op = (st.op == "-") ? "SUB" : (st.op == "&") ? "AND" : (st.op == "|") ? "OR" : (st.op == "^") ? "EOR" : "ADD";
+                ss << "        " << op << "     " << rd << ", R29\r\n";
+            } else {
+                std::string op = (st.op == "-") ? "SUB" : (st.op == "&") ? "AND" : (st.op == "|") ? "OR" : (st.op == "^") ? "EOR" : "ADD";
+                ss << "        " << op << "     " << rd << ", " << regFor(st.rhs) << "\r\n";
+            }
+        } else if (st.kind == IrStmt::GpioWrite) {
+            ss << "        LDI     R29, " << st.rhs << "\r\n"
+               << "        OUT     0x05, R29     ; PORTB\r\n";
+        } else if (st.kind == IrStmt::Print) {
+            for (char c : st.text) {
+                ss << "        LDI     R29, " << static_cast<int>(static_cast<unsigned char>(c)) << "\r\n"
+                   << "        STS     0x00C6, R29   ; UDR0\r\n";
+            }
+            ss << "        LDI     R29, 10\r\n        STS     0x00C6, R29\r\n";
+        }
+    }
+    ss << "        BREAK\r\n";
+    return ss.str();
+}
+
+std::string emitZ80Asm(const std::vector<IrStmt>& ir, SourceLang from) {
+    std::map<std::string, std::string> regMap;
+    const char* regs[] = {"B", "C", "D", "E", "H", "L"};
+    int nextReg = 0;
+    auto regFor = [&](const std::string& name) -> std::string {
+        auto it = regMap.find(name);
+        if (it != regMap.end()) return it->second;
+        std::string r = regs[nextReg < 6 ? nextReg++ : 5];
+        regMap[name] = r;
+        return r;
+    };
+
+    std::ostringstream ss;
+    ss << "; BopCore Transpiler (" << LangHandler::langName(from) << " -> Zilog Z80 ASM)\r\n"
+       << "        ORG     0000H\r\n";
+    for (const auto& st : ir) {
+        if (st.kind == IrStmt::AssignConst) {
+            ss << "        LD      " << regFor(st.dst) << ", " << st.rhs << "\r\n";
+        } else if (st.kind == IrStmt::AssignVar) {
+            ss << "        LD      " << regFor(st.dst) << ", " << regFor(st.rhs) << "\r\n";
+        } else if (st.kind == IrStmt::AssignBinOp) {
+            ss << "        LD      A, " << regFor(st.lhs) << "\r\n";
+            std::string op = (st.op == "-") ? "SUB" : (st.op == "&") ? "AND" : (st.op == "|") ? "OR" : (st.op == "^") ? "XOR" : "ADD A,";
+            if (isNumber(st.rhs)) ss << "        " << op << " " << st.rhs << "\r\n";
+            else ss << "        " << op << " " << regFor(st.rhs) << "\r\n";
+            ss << "        LD      " << regFor(st.dst) << ", A\r\n";
+        } else if (st.kind == IrStmt::GpioWrite) {
+            ss << "        LD      A, " << st.rhs << "\r\n        OUT     (01H), A\r\n";
+        } else if (st.kind == IrStmt::Print) {
+            for (char c : st.text) {
+                ss << "        LD      A, " << static_cast<int>(static_cast<unsigned char>(c)) << "\r\n        OUT     (00H), A\r\n";
+            }
+            ss << "        LD      A, 10\r\n        OUT     (00H), A\r\n";
+        }
+    }
+    ss << "        HALT\r\n";
+    return ss.str();
+}
+
+std::string emitRiscVAsm(const std::vector<IrStmt>& ir, SourceLang from) {
+    std::map<std::string, int> regMap;
+    int nextReg = 10; // a0..a7, t0..t6
+    auto regFor = [&](const std::string& name) -> std::string {
+        auto it = regMap.find(name);
+        if (it != regMap.end()) return "x" + std::to_string(it->second);
+        int r = nextReg;
+        if (nextReg < 28) nextReg++;
+        regMap[name] = r;
+        return "x" + std::to_string(r);
+    };
+
+    std::ostringstream ss;
+    ss << "; BopCore Transpiler (" << LangHandler::langName(from) << " -> RISC-V RV32IMAC ASM)\r\n"
+       << "        .text\r\n";
+    for (const auto& st : ir) {
+        if (st.kind == IrStmt::AssignConst) {
+            ss << "        LI      " << regFor(st.dst) << ", " << st.rhs << "    ; " << st.dst << " = " << st.rhs << "\r\n";
+        } else if (st.kind == IrStmt::AssignVar) {
+            ss << "        MV      " << regFor(st.dst) << ", " << regFor(st.rhs) << "\r\n";
+        } else if (st.kind == IrStmt::AssignSensor) {
+            ss << "        LI      x29, 0xE01000" << std::hex;
+            ss.width(2); ss.fill('0'); ss << st.sensorOffset << std::dec << "\r\n"
+               << "        LW      " << regFor(st.dst) << ", 0(x29)\r\n";
+        } else if (st.kind == IrStmt::AssignBinOp) {
+            std::string rd = regFor(st.dst), rl = regFor(st.lhs);
+            std::string op = (st.op == "-") ? "SUB" : (st.op == "*") ? "MUL" : (st.op == "&") ? "AND" :
+                             (st.op == "|") ? "OR" : (st.op == "^") ? "XOR" : "ADD";
+            if (isNumber(st.rhs)) {
+                ss << "        LI      x28, " << st.rhs << "\r\n"
+                   << "        " << op << "     " << rd << ", " << rl << ", x28\r\n";
+            } else {
+                ss << "        " << op << "     " << rd << ", " << rl << ", " << regFor(st.rhs) << "\r\n";
+            }
+        } else if (st.kind == IrStmt::GpioWrite) {
+            ss << "        LI      x29, 0xE0028000\r\n        LI      x28, " << st.rhs << "\r\n        SW      x28, 0(x29)\r\n";
+        } else if (st.kind == IrStmt::Print) {
+            ss << "        LI      x29, 0xE000C000\r\n";
+            for (char c : st.text) {
+                ss << "        LI      x28, " << static_cast<int>(static_cast<unsigned char>(c)) << "\r\n        SW      x28, 0(x29)\r\n";
+            }
+            ss << "        LI      x28, 10\r\n        SW      x28, 0(x29)\r\n";
+        }
+    }
+    ss << "        EBREAK\r\n";
+    return ss.str();
+}
+
+std::string emitUniversalAsm(const std::vector<IrStmt>& ir, SourceLang from) {
+    std::map<std::string, int> regMap;
+    int nextReg = 0;
+    auto regFor = [&](const std::string& name) -> std::string {
+        auto it = regMap.find(name);
+        if (it != regMap.end()) return "R" + std::to_string(it->second);
+        int r = nextReg;
+        if (nextReg < 11) nextReg++;
+        regMap[name] = r;
+        return "R" + std::to_string(r);
+    };
+
+    std::ostringstream ss;
+    ss << "; BopCore Universal Transpiler (" << LangHandler::langName(from) << " -> Target ASM)\r\n";
+    for (const auto& st : ir) {
+        if (st.kind == IrStmt::AssignConst) {
+            ss << "        MOV     " << regFor(st.dst) << ", #" << st.rhs << "\r\n";
+        } else if (st.kind == IrStmt::AssignVar) {
+            ss << "        MOV     " << regFor(st.dst) << ", " << regFor(st.rhs) << "\r\n";
+        } else if (st.kind == IrStmt::AssignSensor) {
+            ss << "        SENS    " << regFor(st.dst) << ", #" << st.sensorOffset << "    ; " << st.text << "\r\n";
+        } else if (st.kind == IrStmt::AssignBinOp) {
+            std::string op = (st.op == "+") ? "ADD" : (st.op == "-") ? "SUB" : (st.op == "*") ? "MUL" :
+                             (st.op == "&") ? "AND" : (st.op == "|") ? "OR" : "XOR";
+            if (isNumber(st.rhs)) ss << "        " << op << "     " << regFor(st.dst) << ", " << regFor(st.lhs) << ", #" << st.rhs << "\r\n";
+            else ss << "        " << op << "     " << regFor(st.dst) << ", " << regFor(st.lhs) << ", " << regFor(st.rhs) << "\r\n";
+        } else if (st.kind == IrStmt::GpioWrite) {
+            ss << "        OUT     PORT0, #" << st.rhs << "\r\n";
+        } else if (st.kind == IrStmt::DacWrite) {
+            ss << "        DAC     #" << (isNumber(st.rhs) ? st.rhs : "2048") << "\r\n";
+        } else if (st.kind == IrStmt::Print) {
+            ss << "        PRINT   \"" << st.text << "\"\r\n";
+        }
+    }
+    ss << "        HALT\r\n";
+    return ss.str();
+}
+
+std::string emitC(const std::vector<IrStmt>& ir, SourceLang from, bool arduino) {
+    std::map<std::string, bool> declared;
+    std::ostringstream ss;
+    ss << "/* Transpiled by BopCore LangHandler (" << LangHandler::langName(from)
+       << " -> " << (arduino ? "Arduino .ino" : "Embedded C") << ") */\r\n";
+    if (!arduino) {
+        ss << "#include <stdint.h>\r\n\r\nint main(void) {\r\n";
+    } else {
+        ss << "void setup() {\r\n    Serial.begin(115200);\r\n";
+    }
+
+    for (const auto& st : ir) {
+        if (st.kind == IrStmt::AssignConst || st.kind == IrStmt::AssignVar || st.kind == IrStmt::AssignBinOp) {
+            std::string type = declared[st.dst] ? "" : "int32_t ";
+            declared[st.dst] = true;
+            if (st.kind == IrStmt::AssignBinOp) {
+                ss << "    " << type << st.dst << " = " << st.lhs << " " << st.op << " " << st.rhs << ";\r\n";
+            } else {
+                ss << "    " << type << st.dst << " = " << st.rhs << ";\r\n";
+            }
+        } else if (st.kind == IrStmt::AssignSensor) {
+            std::string type = declared[st.dst] ? "" : "int32_t ";
+            declared[st.dst] = true;
+            ss << "    " << type << st.dst << " = *(volatile uint32_t*)(0xE01000" << std::hex;
+            ss.width(2); ss.fill('0'); ss << st.sensorOffset << std::dec << "); /* " << st.text << " */\r\n";
+        } else if (st.kind == IrStmt::GpioWrite) {
+            if (arduino) ss << "    digitalWrite(LED_BUILTIN, " << (st.rhs == "0" ? "LOW" : "HIGH") << ");\r\n";
+            else ss << "    *(volatile uint32_t*)0xE0028000 = " << st.rhs << ";\r\n";
+        } else if (st.kind == IrStmt::Print) {
+            if (arduino) ss << "    Serial.println(\"" << st.text << "\");\r\n";
+            else ss << "    /* print: " << st.text << " */\r\n";
+        }
+    }
+
+    if (arduino) {
+        ss << "}\r\n\r\nvoid loop() {\r\n    delay(500);\r\n}\r\n";
+    } else {
+        ss << "    return 0;\r\n}\r\n";
+    }
+    return ss.str();
+}
+
+std::string emitPython(const std::vector<IrStmt>& ir, SourceLang from) {
+    std::ostringstream ss;
+    ss << "# Transpiled by BopCore LangHandler (" << LangHandler::langName(from) << " -> MicroPython)\r\n"
+       << "from machine import Pin\r\n"
+       << "import utime\r\n\r\n";
+    for (const auto& st : ir) {
+        if (st.kind == IrStmt::AssignBinOp) {
+            ss << st.dst << " = " << st.lhs << " " << st.op << " " << st.rhs << "\r\n";
+        } else if (st.kind == IrStmt::AssignConst || st.kind == IrStmt::AssignVar) {
+            ss << st.dst << " = " << st.rhs << "\r\n";
+        } else if (st.kind == IrStmt::AssignSensor) {
+            ss << st.dst << " = read" << st.text << "()\r\n";
+        } else if (st.kind == IrStmt::GpioWrite) {
+            ss << "Pin(25, Pin.OUT).value(" << st.rhs << ")\r\n";
+        } else if (st.kind == IrStmt::Print) {
+            ss << "print(\"" << st.text << "\")\r\n";
+        }
+    }
+    if (ir.empty()) ss << "x = 0\r\n";
+    return ss.str();
+}
+
+std::string emitRust(const std::vector<IrStmt>& ir, SourceLang from) {
+    std::map<std::string, bool> declared;
+    std::ostringstream ss;
+    ss << "// Transpiled by BopCore LangHandler (" << LangHandler::langName(from) << " -> Embedded Rust)\r\n"
+       << "fn main() {\r\n";
+    for (const auto& st : ir) {
+        if (st.kind == IrStmt::AssignBinOp || st.kind == IrStmt::AssignConst || st.kind == IrStmt::AssignVar) {
+            std::string kw = declared[st.dst] ? "" : "let mut ";
+            declared[st.dst] = true;
+            if (st.kind == IrStmt::AssignBinOp) {
+                ss << "    " << kw << st.dst << " = " << st.lhs << " " << st.op << " " << st.rhs << ";\r\n";
+            } else {
+                ss << "    " << kw << st.dst << " = " << st.rhs << ";\r\n";
+            }
+        } else if (st.kind == IrStmt::AssignSensor) {
+            std::string kw = declared[st.dst] ? "" : "let mut ";
+            declared[st.dst] = true;
+            ss << "    " << kw << st.dst << " = read_" << toLower(st.text) << "();\r\n";
+        } else if (st.kind == IrStmt::GpioWrite) {
+            ss << "    // gpio.write(" << st.rhs << ");\r\n";
+        } else if (st.kind == IrStmt::Print) {
+            ss << "    println!(\"" << st.text << "\");\r\n";
+        }
+    }
+    ss << "}\r\n";
+    return ss.str();
+}
+
+std::string emitSpin(const std::vector<IrStmt>& ir, SourceLang from) {
+    std::ostringstream ss;
+    ss << "' Transpiled by BopCore LangHandler (" << LangHandler::langName(from) << " -> Propeller Spin2)\r\n"
+       << "PUB main() | a, b, c\r\n";
+    for (const auto& st : ir) {
+        if (st.kind == IrStmt::AssignBinOp) {
+            ss << "  " << st.dst << " := " << st.lhs << " " << st.op << " " << st.rhs << "\r\n";
+        } else if (st.kind == IrStmt::AssignConst || st.kind == IrStmt::AssignVar) {
+            ss << "  " << st.dst << " := " << st.rhs << "\r\n";
+        } else if (st.kind == IrStmt::GpioWrite) {
+            ss << (st.rhs == "0" ? "  pinl(56)\r\n" : "  pinh(56)\r\n");
+        }
+    }
+    return ss.str();
+}
+
+bool findExeOnPath(const char* exe, std::string& outPath) {
+    char buf[MAX_PATH]{};
+    DWORD n = SearchPathA(nullptr, exe, nullptr, MAX_PATH, buf, nullptr);
+    if (n > 0 && n < MAX_PATH) {
+        outPath = buf;
+        return true;
+    }
+    return false;
+}
+
+} // namespace
+
+SourceLang LangHandler::detectLanguage(const std::string& code, const std::string& filename) {
+    std::string fn = toLower(filename);
+    if (fn.size() >= 4 && fn.substr(fn.size() - 4) == ".ino") return SourceLang::ArduinoIno;
+    if (fn.size() >= 3 && fn.substr(fn.size() - 3) == ".py") return SourceLang::Python;
+    if (fn.size() >= 3 && fn.substr(fn.size() - 3) == ".rs") return SourceLang::Rust;
+    if (fn.size() >= 5 && (fn.substr(fn.size() - 5) == ".spin" || fn.substr(fn.size() - 6) == ".spin2"))
+        return SourceLang::Spin;
+    if (fn.size() >= 2 && (fn.substr(fn.size() - 2) == ".c" || fn.substr(fn.size() - 2) == ".h")) return SourceLang::C;
+    if (fn.size() >= 4 && fn.substr(fn.size() - 4) == ".cpp") return SourceLang::C;
+    if (fn.size() >= 2 && fn.substr(fn.size() - 2) == ".s") return SourceLang::Asm;
+    if (fn.size() >= 4 && fn.substr(fn.size() - 4) == ".asm") return SourceLang::Asm;
+
+    if (code.find("fn main(") != std::string::npos || code.find("let mut ") != std::string::npos ||
+        code.find("println!(") != std::string::npos) return SourceLang::Rust;
+    if (code.find("from machine import") != std::string::npos ||
+        (code.find("def ") != std::string::npos && code.find(":") != std::string::npos) ||
+        code.find("import utime") != std::string::npos) return SourceLang::Python;
+    if (code.find("PUB main") != std::string::npos || code.find("pinh(") != std::string::npos)
+        return SourceLang::Spin;
+    if (code.find("void setup(") != std::string::npos && code.find("void loop(") != std::string::npos)
+        return SourceLang::ArduinoIno;
+    if (code.find("#include") != std::string::npos || code.find("int main(") != std::string::npos)
+        return SourceLang::C;
+    return SourceLang::Asm;
+}
+
+const char* LangHandler::langName(SourceLang lang) {
+    switch (lang) {
+        case SourceLang::Asm: return "Assembly";
+        case SourceLang::C: return "Embedded C";
+        case SourceLang::ArduinoIno: return "Arduino (.ino)";
+        case SourceLang::Python: return "MicroPython";
+        case SourceLang::Rust: return "Rust";
+        case SourceLang::Spin: return "Spin/PASM";
+        default: return "Unknown";
+    }
+}
+
+TargetArch LangHandler::archForMcuId(const std::string& mcuId) {
+    const McuEntry* m = McuCatalog::findById(mcuId);
+    if (!m) return TargetArch::Arm;
+    if (m->family.find("MCS-51") != std::string::npos) return TargetArch::Mcs51;
+    if (m->family == "AVR") return TargetArch::Avr;
+    if (m->id == "z80") return TargetArch::Z80;
+    if (m->core.find("RV32") != std::string::npos || m->core.find("RV64") != std::string::npos)
+        return TargetArch::RiscV;
+    if (m->archGroup == ArchGroup::ArmCortexM) return TargetArch::Arm;
+    return TargetArch::Universal;
+}
+
+const char* LangHandler::archName(TargetArch arch) {
+    switch (arch) {
+        case TargetArch::Arm: return "ARM / Cortex-M";
+        case TargetArch::Mcs51: return "Intel 8051 (MCS-51)";
+        case TargetArch::Avr: return "Microchip AVR8";
+        case TargetArch::Z80: return "Zilog Z80";
+        case TargetArch::RiscV: return "RISC-V RV32";
+        default: return "Universal Multi-Arch";
+    }
+}
+
+TranspileResult LangHandler::transpile(const std::string& code, SourceLang from, SourceLang to, TargetArch targetArch) {
+    TranspileResult res;
+    res.fromLang = from;
+    res.toLang = to;
+    res.targetArch = targetArch;
+    if (from == to && to != SourceLang::Asm) {
+        res.ok = true;
+        res.code = code;
+        return res;
+    }
+
+    auto ir = parseToIr(code, from, res.notes);
+    switch (to) {
+        case SourceLang::Asm:
+            if (targetArch == TargetArch::Mcs51) res.code = emitMcs51Asm(ir, from);
+            else if (targetArch == TargetArch::Avr) res.code = emitAvrAsm(ir, from);
+            else if (targetArch == TargetArch::Z80) res.code = emitZ80Asm(ir, from);
+            else if (targetArch == TargetArch::RiscV) res.code = emitRiscVAsm(ir, from);
+            else if (targetArch == TargetArch::Universal) res.code = emitUniversalAsm(ir, from);
+            else res.code = emitArmAsm(ir, from);
+            res.ok = true;
+            break;
+        case SourceLang::C:
+            res.code = emitC(ir, from, false);
+            res.ok = true;
+            break;
+        case SourceLang::ArduinoIno:
+            res.code = emitC(ir, from, true);
+            res.ok = true;
+            break;
+        case SourceLang::Python:
+            res.code = emitPython(ir, from);
+            res.ok = true;
+            break;
+        case SourceLang::Rust:
+            res.code = emitRust(ir, from);
+            res.ok = true;
+            break;
+        case SourceLang::Spin:
+            res.code = emitSpin(ir, from);
+            res.ok = true;
+            break;
+        default:
+            res.code = code;
+            res.ok = true;
+            break;
+    }
+    return res;
+}
+
+TranspileResult LangHandler::prepareForExecution(const std::string& code, SourceLang from, const std::string& mcuId) {
+    TargetArch arch = archForMcuId(mcuId);
+    if (from == SourceLang::Asm) {
+        TranspileResult r;
+        r.ok = true;
+        r.fromLang = SourceLang::Asm;
+        r.toLang = SourceLang::Asm;
+        r.targetArch = arch;
+        r.code = code;
+        return r;
+    }
+    return transpile(code, from, SourceLang::Asm, arch);
+}
+
+std::vector<ToolchainStatus> LangHandler::detectToolchains() {
+    struct Probe { const char* name; const char* kind; const char* exe; };
+    static const Probe probes[] = {
+        {"MinGW g++", "Compiler", "g++.exe"},
+        {"ARM GCC", "Compiler", "arm-none-eabi-gcc.exe"},
+        {"AVR GCC", "Compiler", "avr-gcc.exe"},
+        {"SDCC (8051/STM8/PIC)", "Compiler", "sdcc.exe"},
+        {"RISC-V GCC", "Compiler", "riscv32-unknown-elf-gcc.exe"},
+        {"Rust Compiler", "Compiler", "rustc.exe"},
+        {"Arduino CLI", "CLI", "arduino-cli.exe"},
+        {"Renode", "Emulator", "renode.exe"},
+        {"QEMU ARM", "Emulator", "qemu-system-arm.exe"},
+        {"QEMU RISC-V32", "Emulator", "qemu-system-riscv32.exe"},
+        {"QEMU TriCore", "Emulator", "qemu-system-tricore.exe"},
+        {"QEMU RX", "Emulator", "qemu-system-rx.exe"},
+        {"QEMU MIPS32EL", "Emulator", "qemu-system-mipsel.exe"},
+        {"simavr", "Emulator", "simavr.exe"},
+        {"gpsim", "Emulator", "gpsim.exe"},
+    };
+    std::vector<ToolchainStatus> out;
+    for (const auto& p : probes) {
+        ToolchainStatus st;
+        st.name = p.name;
+        st.kind = p.kind;
+        st.found = findExeOnPath(p.exe, st.path);
+        out.push_back(st);
+    }
+    return out;
+}
+
+std::string LangHandler::formatToolchainReport(const std::vector<ToolchainStatus>& list) {
+    std::ostringstream ss;
+    ss << "=== BopCore Toolchain & Emulator Probe ===\r\n";
+    int foundCount = 0;
+    for (const auto& t : list) {
+        if (t.found) {
+            foundCount++;
+            ss << "  [FOUND]   " << t.name << " (" << t.kind << ") -> " << t.path << "\r\n";
+        } else {
+            ss << "  [MISSING] " << t.name << " (" << t.kind << ")\r\n";
+        }
+    }
+    ss << "Summary: " << foundCount << "/" << list.size()
+       << " external tools detected on PATH.\r\n"
+       << "Built-in engines always ready offline: ARM7/Cortex-M, Intel 8051, AVR8, Zilog Z80, RISC-V RV32IMAC, and Universal Multi-Arch VM.\r\n";
+    return ss.str();
+}
+
+} // namespace bopcore

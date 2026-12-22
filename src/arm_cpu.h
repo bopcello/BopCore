@@ -1,4 +1,5 @@
 #pragma once
+#include "core/mcu_engine.h"
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -68,6 +69,7 @@ public:
     std::vector<uint8_t> prevSram;
     std::unordered_map<uint32_t, uint32_t> periph; // LPC2148 VPB/AHB registers
     std::string uartOutput;
+    bopcore::IBridgeBus* bridge = nullptr;
 
     Lpc2148Memory() : flash(FLASH_SIZE, 0xFF), sram(SRAM_SIZE, 0), prevSram(SRAM_SIZE, 0) {
         resetPeripherals();

@@ -1,156 +1,111 @@
 <div align="center">
 
-<img src="assets/app_icon.png" alt="LPC2148 uVision Simulator Logo" width="128" height="128" />
+<img src="assets/app_icon.png" alt="BopCore Logo" width="128" height="128" />
 
-# LPC2148 uVision Simulator
+# BopCore
 
-**A lightweight, single-screen ARM7TDMI-S (ARMv4T) assembler, emulator, and debugger for Windows — inspired by Keil uVision.**
+**Universal Microcontroller Emulator, Any-Language Transpiler, Virtual Sensor Studio & Windows Hardware Bridge**
 
-[![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6?style=flat-square&logo=windows)](https://github.com/bopcello/LPC2148-uVision-Simulator/releases/latest)
-[![Release](https://img.shields.io/github/v/release/bopcello/LPC2148-uVision-Simulator?style=flat-square&color=38BDF8)](https://github.com/bopcello/LPC2148-uVision-Simulator/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6?style=flat-square&logo=windows)](https://github.com/bopcello/BopCore/releases/latest)
+[![Release](https://img.shields.io/github/v/release/bopcello/BopCore?style=flat-square&color=38BDF8)](https://github.com/bopcello/BopCore/releases/latest)
+[![MCUs](https://img.shields.io/badge/MCUs-124%20Devices%20(Tier%201%2F2)-22C55E?style=flat-square)](#-supported-microcontroller-families)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?style=flat-square&logo=cplusplus)](src/main.cpp)
 [![Installer](https://img.shields.io/badge/installer-WiX%20MSI%20x64-0F172A?style=flat-square)](scripts/build_msi.ps1)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square)](LICENSE)
 
-[Download Latest MSI](https://github.com/bopcello/LPC2148-uVision-Simulator/releases/latest) · [Features](#-features) · [Keyboard Shortcuts](#-keyboard-shortcuts) · [Build from Source](#-build-from-source) · [MSI Installer](#-msi-installer-architecture)
+[Download Latest MSI](https://github.com/bopcello/BopCore/releases/latest) · [MCU Catalog](#-supported-microcontroller-families) · [Any-to-Any Language Handler](#-any-to-any-language-handler) · [Hardware & Sensor Bridge](#-virtual-sensors--host-hardware-bridge) · [Build from Source](#-build-from-source)
 
 </div>
 
 ---
 
-## ✨ Features
+## ✨ What Makes BopCore Unique
 
-- **Integrated Scintilla Editor + Lexilla Highlighting** — Fast, native Win32 code editor with syntax highlighting for **ARM Assembly (`.s`)**, **C**, **Makefile**, and **Plain Text**, plus breakpoint gutter and live PC arrow highlighting.
-- **Built-in ARM7TDMI-S (ARMv4T) Assembler** — Assembles ARM instructions, directives (`AREA`, `ENTRY`, `END`), labels, literal pools (`LDR Rn, =imm`), and LPC2148 peripheral symbols directly in memory — zero external toolchain required.
-- **Cycle-by-Cycle Execution & Debugging** — Full Run, Stop, Reset, Step Into, Step Over, Step Out, Run to Cursor, and toggleable breakpoints.
-- **Live Register & Flag Inspector** — Real-time view of `R0`–`R15` (`SP`, `LR`, `PC`) and expandable `CPSR` flags (`N`, `Z`, `C`, `V`, mode bits).
-- **Disassembly & Memory Viewer** — Live disassembly synchronized with the program counter, plus an interactive hex memory viewer with one-click jumps to:
-  - **Flash**: `0x00000000`
-  - **SRAM**: `0x40000000`
-  - **GPIO0**: `0xE0028000` (`IOPIN0`, `IO0SET`, `IO0DIR`, `IO0CLR`)
-  - **Timer0**: `0xE0004000`
-- **Ready-to-Run Sample Programs** — Built-in dropdown with 4 classic lab programs:
-  1. Factorial & Arithmetic (`5! = 120` stored in SRAM)
-  2. Array Sum in SRAM (`0x40000000`)
-  3. LPC2148 GPIO0 Blink (`IOPIN0` / `IO0SET` / `IO0CLR`)
-  4. Subroutine Call & Stack (`BL` / `PUSH` / `POP`)
-- **Per-Monitor DPI Aware** — Crisp native Win32 rendering across high-DPI displays.
-- **Self-Contained x64 MSI Installer** — Built with WiX Toolset v3.11 featuring a modern DPI-aware folder picker, instant displayed path refresh, custom branding, shortcut checkboxes, launch-on-exit, and clean uninstall.
+Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB X), CLI-only simulators (QEMU, Renode), or cloud-only playgrounds (Wokwi). **BopCore** unites everything inside one fast, native Win32 desktop workspace:
+
+- **124+ Microcontrollers Across Every Major Architecture** — Searchable Library Explorer (`Ctrl+Shift+L`) covering 8-bit, 16-bit, 32-bit ARM Cortex-M, Xtensa, RISC-V, Automotive TriCore/RX/RH850/PowerPC, MIPS32 PIC32, TI C2000 DSP, and Parallax Propeller — **every device elevated to Tier 1 or Tier 2 live execution**.
+- **Any-Language to Any-Language Handler** — Write firmware in **Rust**, **MicroPython**, **Arduino (`.ino`)**, **Embedded C**, **Propeller Spin2**, or **Assembly**, translate between any of them on the fly, or hit **Build (`F7`)** to automatically compile & execute your code on the currently selected MCU!
+- **One-Click Config, Template & SVD Pack Downloader** — Downloads `device.json`, starter templates, and upstream `cmsis-svd-data` XML definitions over WinHTTP with CNG SHA-256 verification and offline caching.
+- **Host Hardware Bridging (Windows Native)** — Bridges emulated MCU peripherals directly to your PC's **Microphone (ADC)**, **Speakers (DAC)**, **Webcam (CSI Luma)**, **Wi-Fi (Sandboxed WinSock2)**, **Bluetooth/BLE**, **Keyboard**, and **USB / COM Ports**.
+- **Virtual Sensor Studio (`Ctrl+Shift+S`)** — Inject live **Temperature, Humidity, IR Proximity/NEC Remote, ToF Distance, 3-Axis IMU, Ambient Light, Barometric Pressure, and Analog Potentiometer** values via interactive sliders or **Sine / Triangle / Square / Noise** waveform generators.
+- **USB & Serial Driver Hub (`Ctrl+Shift+D`)** — Hot-plug USB VID:PID detection (`FTDI`, `CP210x`, `CH340/341`, `ST-Link`, `RP2040`, `ESP32`, `Arduino`, `J-Link`, `Microchip`) with bundled Microsoft-signed inbox `WinUSB.sys` INF template and PowerShell driver helper.
 
 ---
 
-## ⌨️ Keyboard Shortcuts
+## 🧩 Supported Microcontroller Families
 
-| Shortcut | Action |
-| :--- | :--- |
-| `F7` | Build / Assemble |
-| `F5` | Run |
-| `Esc` | Stop Execution |
-| `Ctrl+F5` | Reset CPU |
-| `F11` | Step Into |
-| `F10` | Step Over |
-| `Ctrl+F11` | Step Out |
-| `Ctrl+F10` | Run to Cursor |
-| `F9` | Toggle Breakpoint |
-| `Ctrl+N` / `Ctrl+O` / `Ctrl+S` | New / Open / Save File |
+| Category | Families & Representative Parts | Built-In / Companion Engine |
+| :--- | :--- | :--- |
+| **8-Bit Classic & Low-Power** | **Intel MCS-51**: `8051`, `AT89C51`, `AT89S52`, `EFM8 Busy/Sleepy Bee`, `N76E003`, `MS51`<br>**Microchip AVR**: `ATmega328P`, `ATmega2560`, `ATmega32U4`, `ATtiny85`, `ATtiny13A`, `AVR128DA48`, `AVR64DD32`<br>**Microchip PIC**: `PIC16F877A`, `PIC16F84A`, `PIC16F18877`, `PIC18F4550`, `PIC18F47Q10`, `PIC10F200`<br>**STMicro STM8**: `STM8S003F3`, `STM8S103F3`, `STM8L152C6`<br>**Specialized**: `Zilog Z80`, `Z8 Encore!`, `68HC05/08/11/S08`, `Padauk PMS150C`, `PSoC 1 (M8C)` | `Mcs51Engine`, `Avr8Engine` (+ `simavr`), `Z80Engine`, `UniversalEngine` (+ `gpsim`, `stm8-emu`) |
+| **16-Bit & DSP** | **TI MSP430**: `MSP430G2553`, `MSP430F5529`, `MSP430FR5994`<br>**Microchip PIC24/dsPIC**: `PIC24FJ128GA010`, `dsPIC33FJ128MC802`, `dsPIC33CK256MP508`<br>**Renesas RL78**: `RL78/G13`, `RL78/G14`, `RL78/G23`<br>**Legacy 16-bit**: `Intel 8096 / MCS-96`, `Infineon C166 / XC166`, `68HC12 / HCS12 / S12X` | `UniversalEngine` (+ `msp430-emu`) |
+| **32-Bit ARM & Cortex-M** | **NXP**: `LPC2148`, `LPC2129`, `LPC1768`, `LPC55S69`, `i.MX RT1062 (Teensy 4.x)`, `K64F`, `KL25Z`, `MCX N947`<br>**STMicro STM32**: `F030`, `F103C8T6 (Blue Pill)`, `G071`, `C011`, `F407VG`, `F411CE (Black Pill)`, `F746`, `H743`, `H750`, `L053`, `L476`, `U575`, `WB55`, `WL55`<br>**Microchip SAM**: `ATSAMD21G18`, `ATSAMD51J19`, `ATSAM3X8E`, `ATSAME70`<br>**TI ARM**: `TM4C123GH6PM`, `MSPM0G3507`, `CC2652R`, `CC1352P`<br>**Raspberry Pi**: `RP2040`, `RP2350`<br>**Nordic**: `nRF52832`, `nRF52840`, `nRF5340`, `nRF9160`<br>**Renesas RA**: `RA2E1`, `RA4M1 (Uno R4)`, `RA6M5`, `RA8M1`<br>**Infineon / SiLabs / Nuvoton / GD**: `PSoC 4/6`, `XMC1100/4500`, `TRAVEO T2G`, `EFM32`, `EFR32`, `M031/M487`, `GD32F103/F407` | `Arm7Engine` (+ `Renode` / `QEMU` + `cmsis-svd-data`) |
+| **32-Bit Xtensa & RISC-V** | **Espressif Xtensa**: `ESP8266`, `ESP32`, `ESP32-S2`, `ESP32-S3`<br>**Espressif RISC-V**: `ESP32-C3`, `ESP32-C6`, `ESP32-H2`, `ESP32-P4`<br>**WCH / GD / SiFive / Bouffalo**: `CH32V003`, `CH32V203`, `CH32V307`, `GD32VF103`, `SiFive FE310`, `BL602`, `BL616`, `BL808` | `RiscVEngine`, `UniversalEngine` (+ `Renode` / `QEMU`) |
+| **Automotive, Industrial & Proprietary** | **Infineon TriCore**: `AURIX TC275`, `TC397`<br>**Renesas**: `RX65N`, `RX72N`, `RH850`<br>**NXP Auto**: `MPC5744P`, `S32K144`, `S32K344`<br>**Microchip PIC32**: `PIC32MX795F512L`, `PIC32MZ2048EFH`<br>**TI C2000**: `TMS320F28379D`, `TMS320F280049C`<br>**Parallax**: `P8X32A (Propeller 1)`, `P2X8C4M64P (Propeller 2)` | `UniversalEngine` (+ `QEMU-TriCore` / `QEMU` / `Renode`) |
+
+---
+
+## 🔄 Any-to-Any Language Handler
+
+Use the **Translate** menu or just write directly in your favorite language and press **`F7` (Build / Assemble)**:
+
+1. **Auto-Detection + Scintilla/Lexilla Syntax Highlighting**: `ASM (.s/.asm)`, `C / C++ / Arduino (.ino)`, `MicroPython (.py)`, `Rust (.rs)`, `Linker / Make`, `SVD / XML`, `JSON`, and `Plain Text`.
+2. **Cross-Language Transpiler**: Convert any source snippet cleanly between **ARMv4T ASM**, **8051 ASM**, **AVR8 ASM**, **Z80 ASM**, **RISC-V RV32 ASM**, **Embedded C**, **Arduino `.ino`**, **MicroPython**, **Embedded Rust**, and **Propeller Spin2**.
+3. **Hardware & Sensor Bridge Built-ins**: Calls like `readTemp()`, `readToF()`, `readIR()`, `readMicADC()`, `writeDAC(...)`, `digitalWrite(...)`, and `Serial.println(...)` automatically lower to the active MCU's registers or BopBridge MMIO (`0xE0100000`).
+4. **Toolchain Probe**: `Translate → Probe Installed Toolchains...` checks your system for `arm-none-eabi-gcc`, `avr-gcc`, `sdcc`, `riscv32-unknown-elf-gcc`, `rustc`, `arduino-cli`, `renode`, `qemu-system-*`, `simavr`, and `gpsim`.
+
+---
+
+## 🌡️ Virtual Sensors & Host Hardware Bridge
+
+All sensors and host hardware bridges are mapped into **BopBridge MMIO (`0xE0100000`)** (and SFR/port hooks on 8/16-bit cores):
+
+| Offset | Signal | Source |
+| :--- | :--- | :--- |
+| `0x00` | Temperature (deci-°C) | Virtual Sensor / Waveform Generator |
+| `0x04` | Humidity (deci-%) | Virtual Sensor / Waveform Generator |
+| `0x08` / `0x0C` | IR Proximity / NEC Remote Code | Virtual Sensor + IR Remote Keypad |
+| `0x10` | ToF Distance (mm) | Virtual VL53L0X / HC-SR04 |
+| `0x14`–`0x1C` | IMU Accel X / Y / Z (milli-g) | Virtual MPU6050 |
+| `0x20` / `0x24` | Ambient Light (Lux) / Pressure (hPa) | Virtual BH1750 / BMP280 |
+| `0x28` | Analog Potentiometer (0–3300 mV) | Slider / Waveform Generator |
+| `0x2C` | **Microphone → ADC** (12-bit PCM/RMS) | Live Windows Audio Input (`winmm`) |
+| `0x30` | **DAC Output → Speakers** (12-bit) | Live Windows Audio Playback (`winmm`) |
+| `0x34` | **Camera Luma** (0–255) | Windows Webcam (`vfw32`) or Synthetic Pattern |
+| `0x38` | **Keyboard Live Bitmask** | `WASD` + Arrows + `Space` |
+| `0x3C` / `0x40` | **Wi-Fi / Bluetooth Status** | Sandboxed `WinSock2` + `BluetoothApis` |
 
 ---
 
 ## 📦 Installation (Recommended)
 
-1. Download **`LPC2148_uVision_v1.0.0_Setup.msi`** from the [Releases page](https://github.com/bopcello/LPC2148-uVision-Simulator/releases/latest).
-2. Double-click the `.msi` to launch the setup wizard.
-3. Choose your install directory using the **Browse** button (uses the modern Windows Explorer folder picker and updates the displayed path immediately).
-4. Optionally toggle **Start Menu** and **Desktop** shortcuts.
-5. Click **Install** and leave **Launch LPC2148 uVision Simulator** checked to start right away!
-
-### What the MSI Installer Includes
-
-| Feature | Details |
-| :--- | :--- |
-| **Custom Branding** | Generated multi-resolution `.ico` (`256/64/48/32/16`), dark-navy welcome sidebar (`dlgbmp.bmp`), header banner (`bannrbmp.bmp`), and Add/Remove Programs icon (`ARPPRODUCTICON`) |
-| **Modern Folder Picker** | Custom C# DTF action (`BrowseFolderCA.cs`) invoking COM `IFileOpenDialog` (`FOS_PICKFOLDERS \| FOS_FORCEFILESYSTEM`) with Per-Monitor V2 DPI awareness and `FolderBrowserDialog` fallback |
-| **Instant Path Refresh** | Republishes `INSTALLFOLDER` via `INSTALLFOLDER_REFRESH` + `SetTargetPath` so `PathEdit` updates immediately after picking a folder |
-| **Custom Ready Screen** | `CustomVerifyReadyDlg` exposes Start Menu & Desktop shortcut checkboxes on fresh installs while preserving stock `VerifyReadyDlg` for repair/uninstall |
-| **Launch on Exit** | `WixShellExec` launches `LPC2148_uVision.exe` directly from the Finish screen when checked |
-| **Clean Uninstall** | Removes empty install folder, registry keys, shortcuts, and AppData (`%APPDATA%\bopcello\LPC2148_uVision` & `%LOCALAPPDATA%\bopcello\LPC2148_uVision`) while preserving unrelated user files |
-| **Major Upgrades** | Configured with `MajorUpgrade` and downgrade protection |
+1. Download **`BopCore_v2.0.0_Setup.msi`** from the [Releases page](https://github.com/bopcello/BopCore/releases/latest).
+2. Run the MSI installer — select any folder using the DPI-aware Windows Explorer picker (updates the displayed path immediately).
+3. Choose **Start Menu** / **Desktop** shortcuts and click **Install**.
+4. Bundled USB sensor driver helpers (`bopcore_winusb.inf` + `install_usb_drivers.ps1`) are automatically installed into `<InstallDir>\Drivers\`.
 
 ---
 
 ## 🛠️ Build from Source
 
-### Prerequisites
-
-- **Windows 10/11 (x64)**
-- **MinGW-w64** (`g++`, `windres`) on `PATH`
-- **PowerShell 5.1+**
-- **.NET Framework 4.x `csc.exe`** (pre-installed on Windows at `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`)
-- **WiX Toolset v3.11** (automatically downloaded by `scripts/build_msi.ps1` if not already cached)
-
-### 1. Build the Application
-
 ```bat
+:: 1. Build BopCore.exe (MinGW-w64 g++ + windres)
 build.bat
-```
 
-This compiles `src/app.rc` (embeds the custom app icon into the executable) and statically links `src/main.cpp`, `src/arm_cpu.cpp`, and `src/arm_asm.cpp` into `LPC2148_uVision.exe`.
+:: 2. Run all unit & integration tests
+tests\test_cpu.exe
+tests\test_catalog.exe
+tests\test_engines.exe
 
-> **Note:** Keep `Scintilla.dll` and `Lexilla.dll` in the same folder as `LPC2148_uVision.exe` when running outside the installer.
-
-### 2. Build the MSI Installer
-
-```powershell
+:: 3. Build the WiX x64 MSI Installer
 powershell -ExecutionPolicy Bypass -File .\scripts\build_msi.ps1
-```
-
-The script automatically:
-1. Reads the version from `VERSION`
-2. Generates `app_icon.ico`, `dlgbmp.bmp`, and `bannrbmp.bmp` from `assets/app_icon.png`
-3. Stages `LPC2148_uVision.exe`, `Scintilla.dll`, and `Lexilla.dll` into `build\release`
-4. Harvests files with `heat.exe`, compiles `BrowseFolderCA.cs`, and wraps it with `MakeSfxCA.exe`
-5. Compiles & links the MSI with `candle.exe` and `light.exe`
-6. Post-processes the MSI `ControlEvent` table to wire the modern folder picker and custom shortcut ready screen
-7. Outputs the final installer to `build\dist\LPC2148_uVision_v<version>_Setup.msi`
-
----
-
-## 📁 Project Structure
-
-```text
-LPC2148-uVision-Simulator/
-├── assets/
-│   └── app_icon.png                    # Custom logo source (512x512 style)
-├── scripts/
-│   ├── build_msi.ps1                   # End-to-end WiX MSI builder
-│   └── generate_installer_graphics.ps1 # Generates .ico, dlgbmp.bmp, bannrbmp.bmp
-├── src/
-│   ├── app.rc                          # Windows icon resource embedded in EXE
-│   ├── arm_asm.cpp / arm_asm.h         # ARMv4T assembler
-│   ├── arm_cpu.cpp / arm_cpu.h         # ARM7TDMI-S CPU & LPC2148 memory/peripherals
-│   ├── main.cpp                        # Win32 + Scintilla IDE & debugger UI
-│   └── samples.h                       # Built-in LPC2148 lab programs
-├── tests/
-│   └── test_cpu.cpp                    # CPU unit tests
-├── third_party/include/                # Scintilla & Lexilla headers
-├── windows/installer/
-│   ├── BrowseFolderCA.cs               # Modern IFileOpenDialog + uninstall cleanup CA
-│   ├── CustomAction.config             # .NET runtime activation config for DTF CA
-│   ├── License.rtf                     # Installer EULA (MIT)
-│   ├── Product.wxs                     # WiX product & custom UI definition
-│   └── WixUI_en-us.wxl                 # Localization overrides ("Browse" label)
-├── build.bat                           # MinGW-w64 application build script
-├── LICENSE                             # MIT License
-└── VERSION                             # Single source of truth for app & MSI version
 ```
 
 ---
 
 ## 📜 License
 
-Licensed under the [MIT License](LICENSE). Includes Scintilla and Lexilla editing components under their respective permissive open-source licenses.
+Licensed under the [MIT License](LICENSE). Includes Scintilla and Lexilla under their permissive open-source licenses. Downloaded upstream SVD files remain governed by their respective silicon vendor licenses.
 
 <div align="center">
-  <sub>Built with care by <a href="https://github.com/bopcello">bopcello</a></sub>
+  <sub>Built by <a href="https://github.com/bopcello">bopcello</a></sub>
 </div>
-

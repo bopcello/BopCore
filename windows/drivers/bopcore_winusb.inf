@@ -1,0 +1,37 @@
+; BopCore Generic USB Sensor & Bridge WinUSB Setup Template
+; Uses Microsoft signed inbox WinUSB.sys (no unsigned kernel driver required).
+; Replace VID_XXXX&PID_YYYY with your custom USB sensor / logic analyzer ID.
+
+[Version]
+Signature   = "$Windows NT$"
+Class       = USBDevice
+ClassGUID   = {88BAE032-5A81-49f0-BC3D-A4FF138216D6}
+Provider    = %ManufacturerName%
+CatalogFile = bopcore_winusb.cat
+DriverVer   = 12/23/2026,2.0.0.0
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTamd64
+
+[Standard.NTamd64]
+%DeviceName% = USB_Install, USB\VID_1A86&PID_5512
+%DeviceName% = USB_Install, USB\VID_0403&PID_6014
+
+[USB_Install]
+Include = winusb.inf
+Needs   = WINUSB.NT
+
+[USB_Install.Services]
+Include = winusb.inf
+Needs   = WINUSB.NT.Services
+
+[USB_Install.HW]
+AddReg = Dev_AddReg
+
+[Dev_AddReg]
+HKR,,DeviceInterfaceGUIDs,0x10000,"{9B6C4E3D-7A11-4F2B-8C90-1234567890AB}"
+
+[Strings]
+ManufacturerName = "bopcello BopCore"
+DeviceName       = "BopCore USB Sensor / Bus Bridge (WinUSB)"
+

@@ -1,4 +1,4 @@
-# Script to package LPC2148 uVision Simulator into a professional MSI installer.
+# Script to package BopCore into a professional MSI installer.
 $ErrorActionPreference = "Stop"
 
 # Run from repository root
@@ -30,24 +30,29 @@ Write-Host "Detected app version from VERSION: $appVersion (WiX Version: $wixVer
 New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
 New-Item -ItemType Directory -Force -Path "build\dist" | Out-Null
 
-if (-not (Test-Path "LPC2148_uVision.exe")) {
-    Write-Error "LPC2148_uVision.exe not found. Please run build.bat first."
+if (-not (Test-Path "BopCore.exe")) {
+    Write-Error "BopCore.exe not found. Please run build.bat first."
 }
 if (-not (Test-Path "Scintilla.dll") -or -not (Test-Path "Lexilla.dll")) {
     Write-Error "Scintilla.dll and/or Lexilla.dll not found in repository root."
 }
 
-Copy-Item "LPC2148_uVision.exe" -Destination "$releaseDir\LPC2148_uVision.exe" -Force
+Remove-Item "$releaseDir\*" -Recurse -Force -ErrorAction SilentlyContinue
+Copy-Item "BopCore.exe" -Destination "$releaseDir\BopCore.exe" -Force
 Copy-Item "Scintilla.dll" -Destination "$releaseDir\Scintilla.dll" -Force
 Copy-Item "Lexilla.dll" -Destination "$releaseDir\Lexilla.dll" -Force
+if (Test-Path "windows\drivers") {
+    New-Item -ItemType Directory -Force -Path "$releaseDir\Drivers" | Out-Null
+    Copy-Item "windows\drivers\*" -Destination "$releaseDir\Drivers" -Recurse -Force
+}
 
-$outputMsiName = "LPC2148_uVision_v${appVersion}_Setup.msi"
+$outputMsiName = "BopCore_v${appVersion}_Setup.msi"
 $outputMsi = "build\dist\$outputMsiName"
 if (Test-Path $outputMsi) {
     try {
         Remove-Item $outputMsi -Force -ErrorAction Stop
     } catch {
-        $outputMsiName = "LPC2148_uVision_v${appVersion}_Installer.msi"
+        $outputMsiName = "BopCore_v${appVersion}_Installer.msi"
         $outputMsi = "build\dist\$outputMsiName"
         if (Test-Path $outputMsi) {
             Remove-Item $outputMsi -Force -ErrorAction SilentlyContinue

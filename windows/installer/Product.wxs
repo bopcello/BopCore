@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="*" Name="LPC2148 uVision Simulator" Language="1033" Version="$(var.Version)" Manufacturer="bopcello" UpgradeCode="5a046568-5e88-401c-8c9b-0f0a7296d1f5">
+  <Product Id="*" Name="BopCore" Language="1033" Version="$(var.Version)" Manufacturer="bopcello" UpgradeCode="6a79504e-1016-495e-ad9f-efac5a35f04c">
     <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine" Platform="x64" />
 
     <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
@@ -16,9 +16,9 @@
     <Property Id="INSTALL_STARTMENU_SHORTCUT" Value="1" Secure="yes" />
 
     <!-- Launch Application on Exit Dialog -->
-    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch LPC2148 uVision Simulator" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch BopCore" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
-    <SetProperty Id="WixShellExecTarget" Value="[INSTALLFOLDER]LPC2148_uVision.exe" After="CostFinalize" />
+    <SetProperty Id="WixShellExecTarget" Value="[INSTALLFOLDER]BopCore.exe" After="CostFinalize" />
     <CustomAction Id="LaunchApplication" BinaryKey="WixCA" DllEntry="WixShellExec" Impersonate="yes" />
 
     <!-- Modern Folder Browser Custom Action -->
@@ -34,48 +34,48 @@
     <!-- Directories (Supports relocation to any drive/folder) -->
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFiles64Folder">
-        <Directory Id="INSTALLFOLDER" Name="LPC2148 uVision Simulator" />
+        <Directory Id="INSTALLFOLDER" Name="BopCore" />
       </Directory>
 
       <Directory Id="ProgramMenuFolder">
-        <Directory Id="ApplicationProgramsFolder" Name="LPC2148 uVision Simulator"/>
+        <Directory Id="ApplicationProgramsFolder" Name="BopCore"/>
       </Directory>
 
       <Directory Id="DesktopFolder" Name="Desktop"/>
 
       <Directory Id="AppDataFolder">
         <Directory Id="CompanyAppDataFolder" Name="bopcello">
-          <Directory Id="AppAppDataFolder" Name="LPC2148_uVision" />
+          <Directory Id="AppAppDataFolder" Name="BopCore" />
         </Directory>
       </Directory>
     </Directory>
 
     <!-- Shortcuts -->
     <DirectoryRef Id="ApplicationProgramsFolder">
-      <Component Id="ApplicationShortcut" Guid="bc86149e-84e9-4627-a41f-ef72653869f5">
+      <Component Id="ApplicationShortcut" Guid="b209b520-9ede-4ee7-b81a-e3e256773f7e">
         <Condition>INSTALL_STARTMENU_SHORTCUT = 1</Condition>
         <Shortcut Id="ApplicationStartMenuShortcut"
-                  Name="LPC2148 uVision Simulator"
-                  Description="ARM7TDMI-S (LPC2148) Assembler, Emulator and Debugger"
-                  Target="[INSTALLFOLDER]LPC2148_uVision.exe"
+                  Name="BopCore"
+                  Description="Universal Microcontroller Emulator &amp; Hardware Bridge"
+                  Target="[INSTALLFOLDER]BopCore.exe"
                   WorkingDirectory="INSTALLFOLDER"
                   Icon="AppIcon.ico"/>
         <RemoveFolder Id="CleanUpShortCut" On="uninstall"/>
-        <RegistryValue Root="HKCU" Key="Software\bopcello\LPC2148uVision" Name="installed" Type="integer" Value="1" KeyPath="yes"/>
-        <RemoveRegistryKey Root="HKCU" Key="Software\bopcello\LPC2148uVision" Action="removeOnUninstall"/>
+        <RegistryValue Root="HKCU" Key="Software\bopcello\BopCore" Name="installed" Type="integer" Value="1" KeyPath="yes"/>
+        <RemoveRegistryKey Root="HKCU" Key="Software\bopcello\BopCore" Action="removeOnUninstall"/>
       </Component>
     </DirectoryRef>
 
     <DirectoryRef Id="DesktopFolder">
-      <Component Id="DesktopShortcut" Guid="9337cb08-e323-43a6-aea6-f8b760fd04c6">
+      <Component Id="DesktopShortcut" Guid="348fe66b-71eb-4dfb-a23b-9edf5b14b2e5">
         <Condition>INSTALL_DESKTOP_SHORTCUT = 1</Condition>
         <Shortcut Id="ApplicationDesktopShortcut"
-                  Name="LPC2148 uVision Simulator"
-                  Description="ARM7TDMI-S (LPC2148) Assembler, Emulator and Debugger"
-                  Target="[INSTALLFOLDER]LPC2148_uVision.exe"
+                  Name="BopCore"
+                  Description="Universal Microcontroller Emulator &amp; Hardware Bridge"
+                  Target="[INSTALLFOLDER]BopCore.exe"
                   WorkingDirectory="INSTALLFOLDER"
                   Icon="AppIcon.ico"/>
-        <RegistryValue Root="HKCU" Key="Software\bopcello\LPC2148uVision" Name="desktop_shortcut" Type="integer" Value="1" KeyPath="yes"/>
+        <RegistryValue Root="HKCU" Key="Software\bopcello\BopCore" Name="desktop_shortcut" Type="integer" Value="1" KeyPath="yes"/>
       </Component>
     </DirectoryRef>
 
@@ -85,16 +85,16 @@
       preserving any unrelated files a user may have placed there.
     -->
     <DirectoryRef Id="INSTALLFOLDER">
-      <Component Id="InstallFolderCleanup" Guid="6c069d80-f568-4b42-8a6d-58075d55f681">
-        <RegistryValue Root="HKLM" Key="Software\bopcello\LPC2148uVision" Name="InstallFolderCleanup" Type="integer" Value="1" KeyPath="yes" />
+      <Component Id="InstallFolderCleanup" Guid="125b1be3-3466-4cc2-b810-6977d80c7dbc">
+        <RegistryValue Root="HKLM" Key="Software\bopcello\BopCore" Name="InstallFolderCleanup" Type="integer" Value="1" KeyPath="yes" />
         <RemoveFolder Id="RemoveEmptyInstallFolder" On="uninstall" />
       </Component>
     </DirectoryRef>
 
     <!-- AppData Cleanup on Uninstall -->
     <DirectoryRef Id="AppAppDataFolder">
-      <Component Id="CleanupAppData" Guid="a6521194-d105-432f-b88b-4acff1e3bf13">
-        <RegistryValue Root="HKCU" Key="Software\bopcello\LPC2148uVision" Name="AppDataCleanup" Type="integer" Value="1" KeyPath="yes" />
+      <Component Id="CleanupAppData" Guid="341385ae-c4ef-4c5e-866d-9849ed764802">
+        <RegistryValue Root="HKCU" Key="Software\bopcello\BopCore" Name="AppDataCleanup" Type="integer" Value="1" KeyPath="yes" />
         <RemoveFile Id="RemoveAppPreferences" Name="*" On="uninstall" />
         <RemoveFolder Id="RemoveAppAppDataFolder" On="uninstall" />
         <RemoveFolder Id="RemoveCompanyAppDataFolder" Directory="CompanyAppDataFolder" On="uninstall" />
@@ -102,7 +102,7 @@
     </DirectoryRef>
 
     <!-- Core Features -->
-    <Feature Id="MainProductFeature" Title="LPC2148 uVision Simulator" Level="1">
+    <Feature Id="MainProductFeature" Title="BopCore" Level="1">
       <ComponentGroupRef Id="ReleaseFiles" />
       <ComponentRef Id="ApplicationShortcut" />
       <ComponentRef Id="DesktopShortcut" />
@@ -114,11 +114,6 @@
     <UI Id="WixUI_CustomInstallDir">
       <UIRef Id="WixUI_InstallDir" />
 
-      <!--
-        This is the normal-install ready screen. Maintenance and uninstall
-        continue to use WiX's stock VerifyReadyDlg, so their wording and
-        actions remain accurate.
-      -->
       <Dialog Id="CustomVerifyReadyDlg" Width="370" Height="270" Title="[ProductName] Setup" NoMinimize="yes">
         <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" Text="WixUI_Bmp_Banner" />
         <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
@@ -142,11 +137,6 @@
 
       <!-- Override BrowseDlg with modern Windows shell folder picker -->
       <Publish Dialog="InstallDirDlg" Control="ChangeFolder" Event="DoAction" Value="InvokeBrowseForFolder" Order="1">1</Publish>
-      <!--
-        A property changed by DoAction is not observed by the open PathEdit.
-        Republishing the selected directory through a temporary property makes
-        MSI notify that control, so the displayed path updates immediately.
-      -->
       <Publish Dialog="InstallDirDlg" Control="ChangeFolder" Property="INSTALLFOLDER_REFRESH" Value="[INSTALLFOLDER]" Order="2">1</Publish>
       <Publish Dialog="InstallDirDlg" Control="ChangeFolder" Property="INSTALLFOLDER" Value="[INSTALLFOLDER_REFRESH]" Order="3">1</Publish>
       <Publish Dialog="InstallDirDlg" Control="ChangeFolder" Event="SetTargetPath" Value="[WIXUI_INSTALLDIR]" Order="4">1</Publish>
@@ -155,7 +145,7 @@
       <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="CustomVerifyReadyDlg" Order="4">WIXUI_DONTVALIDATEPATH OR WIXUI_INSTALLDIR_VALID=&quot;1&quot;</Publish>
 
       <!-- Launch Application on Exit Dialog -->
-      <Publish Dialog="ExitDialog" Control="Finish" Property="WixShellExecTarget" Value="[INSTALLFOLDER]LPC2148_uVision.exe" Order="1">WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed</Publish>
+      <Publish Dialog="ExitDialog" Control="Finish" Property="WixShellExecTarget" Value="[INSTALLFOLDER]BopCore.exe" Order="1">WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed</Publish>
       <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication" Order="2">WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed</Publish>
     </UI>
 
@@ -165,4 +155,3 @@
     </InstallExecuteSequence>
   </Product>
 </Wix>
-

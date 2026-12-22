@@ -42,6 +42,15 @@ uint32_t Lpc2148Memory::read32(uint32_t addr) const {
                (static_cast<uint32_t>(sram[off + 2]) << 16) |
                (static_cast<uint32_t>(sram[off + 3]) << 24);
     }
+    if (bridge) {
+        if (a >= 0xE0100000u && a <= 0xE01000FFu) {
+            return bridge->readBridgeReg(a - 0xE0100000u);
+        }
+        if (a == 0xE0034004u) { // AD0GDR (10-bit result at bits 15:6, DONE bit 31)
+            uint32_t adc10 = (bridge->readMicAdcSample() >> 2) & 0x3FFu;
+            return (1u << 31) | (adc10 << 6);
+        }
+    }
     auto it = periph.find(a);
     if (it != periph.end()) {
         // Reading IOSET0/IOCLR0 returns IOPIN0 on LPC2148
@@ -125,6 +134,17 @@ void Lpc2148Memory::write32(uint32_t addr, uint32_t val) {
         if (a == 0xE000C000) { // U0THR
             uartOutput.push_back(static_cast<char>(val & 0xFF));
             return;
+        }
+        if (bridge) {
+            if (a >= 0xE0100000u && a <= 0xE01000FFu) {
+                bridge->writeBridgeReg(a - 0xE0100000u, val);
+                return;
+            }
+            if (a == 0xE006C000u) { // LPC2148 DACR (10-bit value in bits 15:6)
+                periph[a] = val;
+                bridge->writeDacSample(((val >> 6) & 0x3FFu) << 2);
+                return;
+            }
         }
         periph[a] = val;
     }
