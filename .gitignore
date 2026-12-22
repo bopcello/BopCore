@@ -1,0 +1,22 @@
+# Build artifacts
+build/
+*.o
+*.obj
+*.wixobj
+*.wixpdb
+*.dll.bak
+LPC2148_uVision_scintilla.exe
+tests/test_cpu.exe
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+
+# Keep distributed DLLs and root exe out of git history?
+# We keep LPC2148_uVision.exe, Scintilla.dll, Lexilla.dll ignored?
+# Actually distribute binaries via GitHub Releases, keep source clean in git.
+*.msi
+*.zip
+
