@@ -17,11 +17,14 @@
 #include "arm_asm.h"
 #include "arm_cpu.h"
 #include "bridge/bridge_manager.h"
+#include "circuit/circuit_sim.h"
 #include "core/catalog.h"
+#include "core/compiler_runner.h"
 #include "core/lang_handler.h"
 #include "core/mcu_engine.h"
 #include "engines/universal_engine.h"
 #include "samples.h"
+#include "ui/circuit_panel.h"
 #include "ui/library_dialog.h"
 #include "ui/sensor_panel.h"
 
@@ -69,6 +72,7 @@ enum {
   ID_PERIPH_FLASH,
   ID_PERIPH_TIMER0,
   ID_PERIPH_BRIDGE_MMIO,
+  ID_PERIPH_CIRCUIT,
   ID_PERIPH_SENSORS,
   ID_PERIPH_DRIVERS,
 
@@ -149,6 +153,7 @@ static HFONT g_fontMono = nullptr;
 
 static std::unique_ptr<bopcore::IMcuEngine> g_engine;
 static bopcore::BridgeManager g_bridge;
+static bopcore::CircuitSimulator g_circuitSim;
 static bopcore::AssembleOutput g_asmOut;
 static std::unordered_map<uint32_t, int> g_addrToLineMap;
 static std::unordered_map<int, uint32_t> g_lineToAddrMap;
@@ -619,6 +624,29 @@ static void doAssemble() {
                     "' via " + g_engine->engineName() + "\r\n";
 
   if (sl != bopcore::SourceLang::Asm) {
+    if (sl == bopcore::SourceLang::C || sl == bopcore::SourceLang::ArduinoIno) {
+      bopcore::CompileOutput co =
+          bopcore::CompilerRunner::compileWithBundledToolchain(src, sl,
+                                                               g_activeMcuId);
+      if (co.usedExternalCompiler) {
+        if (co.ok) {
+          char cbuf[256];
+          std::snprintf(cbuf, sizeof(cbuf),
+                        "[Compiler] %s -> OK (%zu bytes, %zu HEX records)\r\n",
+                        co.compilerUsed.c_str(), co.flatBinary.size(),
+                        co.hexRecords.size());
+          out += cbuf;
+        } else {
+          out += "[Compiler] " + co.compilerUsed +
+                 " diagnostics (falling back to BopCore Built-In Engine):\r\n";
+          if (!co.stdoutLog.empty()) {
+            out += co.stdoutLog;
+            if (out.back() != '\n')
+              out += "\r\n";
+          }
+        }
+      }
+    }
     bopcore::TranspileResult tx =
         bopcore::LangHandler::prepareForExecution(src, sl, g_activeMcuId);
     buildSrc = tx.code;
@@ -1384,6 +1412,8 @@ static void createMenuBar(HWND hwnd) {
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hDbg), "&Debug");
 
   HMENU hPer = CreatePopupMenu();
+  AppendMenuA(hPer, MF_STRING, ID_PERIPH_CIRCUIT,
+              "Interactive &Circuit && MNA Simulator...\tCtrl+Shift+C");
   AppendMenuA(hPer, MF_STRING, ID_PERIPH_SENSORS,
               "Virtual &Sensors && Host Hardware Bridge...\tCtrl+Shift+S");
   AppendMenuA(hPer, MF_STRING, ID_PERIPH_DRIVERS,
@@ -1833,6 +1863,11 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       SetWindowTextA(g_hwndMemAddr, "0xE0100000");
       InvalidateRect(g_hwndMemView, nullptr, FALSE);
       break;
+    case ID_PERIPH_CIRCUIT:
+      bopcore::showCircuitStudioDialog(hwnd, g_hInst, &g_circuitSim,
+                                       g_engine.get(), &g_bridge);
+      refreshAllDebugViews(false);
+      break;
     case ID_PERIPH_SENSORS:
       bopcore::showSensorBridgeDialog(hwnd, g_hInst, &g_bridge);
       refreshAllDebugViews(false);
@@ -1881,7 +1916,8 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
 
     case ID_TX_TOOLCHAINS: {
       auto list = bopcore::LangHandler::detectToolchains();
-      setOutputText(bopcore::LangHandler::formatToolchainReport(list));
+      setOutputText(bopcore::CompilerRunner::toolchainInventoryReport() + "\r\n" +
+                    bopcore::LangHandler::formatToolchainReport(list));
       break;
     }
 
@@ -1927,16 +1963,19 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
 
     case ID_HELP_ABOUT:
       MessageBoxA(hwnd,
-                  "BopCore v2.0.0 - Universal Microcontroller Emulator & IDE\n"
+                  "BopCore v3.0.0 - Universal Microcontroller Emulator, Compiler & Circuit IDE\n"
                   "by bopcello\n\n"
-                  "Built-in ARM7TDMI-S (LPC2148/LPC2129) engine + searchable "
-                  "catalog of 95+ MCUs across 8-bit, 16-bit, 32-bit ARM, "
-                  "Xtensa, RISC-V, and Automotive/Industrial families.\n\n"
+                  "124+ MCUs across 8-bit, 16-bit, 32-bit ARM, Xtensa, RISC-V, "
+                  "and Automotive/Industrial families, with bundled TinyCC, SDCC, "
+                  "AVR-GCC, Arduino CLI, Any-to-Any Language Handler, Virtual "
+                  "Sensors, Hardware Bridge, and MNA Circuit Simulator.\n\n"
                   "Shortcuts:\n"
                   "  Ctrl+Shift+L : MCU Library Explorer & Downloader\n"
-                  "  F7           : Build / Assemble\n"
-                  "  F5           : Run\n"
-                  "  Esc          : Stop\n"
+                  "  Ctrl+Shift+C : Interactive Circuit & MNA Simulator\n"
+                  "  Ctrl+Shift+S : Virtual Sensors & Hardware Bridge\n"
+                  "  Ctrl+Shift+D : USB Driver Hub & COM Ports\n"
+                  "  F7           : Build / Compile / Assemble\n"
+                  "  F5 / Esc     : Run / Stop\n"
                   "  Ctrl+F5      : Reset CPU\n"
                   "  F11 / F10    : Step Into / Step Over\n"
                   "  F9           : Toggle Breakpoint",
@@ -2027,6 +2066,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow) {
       {FVIRTKEY | FCONTROL, 'O', ID_FILE_OPEN},
       {FVIRTKEY | FCONTROL, 'S', ID_FILE_SAVE},
       {FVIRTKEY | FCONTROL | FSHIFT, 'L', ID_TOOLS_LIBRARY},
+      {FVIRTKEY | FCONTROL | FSHIFT, 'C', ID_PERIPH_CIRCUIT},
       {FVIRTKEY | FCONTROL | FSHIFT, 'S', ID_PERIPH_SENSORS},
       {FVIRTKEY | FCONTROL | FSHIFT, 'D', ID_PERIPH_DRIVERS},
   };

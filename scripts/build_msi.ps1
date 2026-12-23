@@ -45,6 +45,10 @@ if (Test-Path "windows\drivers") {
     New-Item -ItemType Directory -Force -Path "$releaseDir\Drivers" | Out-Null
     Copy-Item "windows\drivers\*" -Destination "$releaseDir\Drivers" -Recurse -Force
 }
+if (Test-Path "build\toolchains") {
+    New-Item -ItemType Directory -Force -Path "$releaseDir\Toolchains" | Out-Null
+    Copy-Item "build\toolchains\*" -Destination "$releaseDir\Toolchains" -Recurse -Force
+}
 
 $outputMsiName = "BopCore_v${appVersion}_Setup.msi"
 $outputMsi = "build\dist\$outputMsiName"
@@ -82,11 +86,14 @@ Write-Host "Generating custom installer graphics with app logo..."
 Write-Host "Harvesting release files with heat.exe..."
 & "$wixToolsDir\heat.exe" dir "$releaseDir" -cg ReleaseFiles -dr INSTALLFOLDER -scom -sreg -srd -gg -out "build\ReleaseFiles.wxs"
 
-# Filter out static build files (.lib, .exp) and installers/zips from harvested XML
+# Filter out static build artifacts (.exp) and installers/zips from harvested XML (preserve toolchain .lib files)
 [xml]$wixXml = Get-Content "build\ReleaseFiles.wxs"
-$components = $wixXml.Wix.Fragment.ComponentGroup.Component
+$ns = New-Object System.Xml.XmlNamespaceManager($wixXml.NameTable)
+$ns.AddNamespace("wix", "http://schemas.microsoft.com/wix/2006/wi")
+$components = $wixXml.SelectNodes("//wix:Component", $ns)
 foreach ($comp in @($components)) {
-    if ($comp.File.Source -like "*.lib" -or $comp.File.Source -like "*.exp" -or $comp.File.Source -like "*.msi" -or $comp.File.Source -like "*.zip") {
+    $src = $comp.File.Source
+    if ($src -like "*.exp" -or $src -like "*.msi" -or $src -like "*.zip") {
         $null = $comp.ParentNode.RemoveChild($comp)
     }
 }

@@ -4,16 +4,17 @@
 
 # BopCore
 
-**Universal Microcontroller Emulator, Any-Language Transpiler, Virtual Sensor Studio & Windows Hardware Bridge**
+**Universal Microcontroller Emulator, Bundled Compiler Suite, MNA Circuit Simulator & Windows Hardware Bridge**
 
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6?style=flat-square&logo=windows)](https://github.com/bopcello/BopCore/releases/latest)
 [![Release](https://img.shields.io/github/v/release/bopcello/BopCore?style=flat-square&color=38BDF8)](https://github.com/bopcello/BopCore/releases/latest)
 [![MCUs](https://img.shields.io/badge/MCUs-124%20Devices%20(Tier%201%2F2)-22C55E?style=flat-square)](#-supported-microcontroller-families)
+[![Circuit Sim](https://img.shields.io/badge/Circuit-Real%20MNA%20Physics%20%2B%20Scope-38BDF8?style=flat-square)](#-interactive-mna-circuit-simulator)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?style=flat-square&logo=cplusplus)](src/main.cpp)
 [![Installer](https://img.shields.io/badge/installer-WiX%20MSI%20x64-0F172A?style=flat-square)](scripts/build_msi.ps1)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square)](LICENSE)
 
-[Download Latest MSI](https://github.com/bopcello/BopCore/releases/latest) · [MCU Catalog](#-supported-microcontroller-families) · [Any-to-Any Language Handler](#-any-to-any-language-handler) · [Hardware & Sensor Bridge](#-virtual-sensors--host-hardware-bridge) · [Build from Source](#-build-from-source)
+[Download Latest MSI](https://github.com/bopcello/BopCore/releases/latest) · [Bundled Compilers](#-bundled-compilers--any-to-any-language-handler) · [MNA Circuit Simulator](#-interactive-mna-circuit-simulator) · [MCU Catalog](#-supported-microcontroller-families) · [Hardware Bridge](#-virtual-sensors--host-hardware-bridge) · [Build from Source](#-build-from-source)
 
 </div>
 
@@ -24,7 +25,9 @@
 Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB X), CLI-only simulators (QEMU, Renode), or cloud-only playgrounds (Wokwi). **BopCore** unites everything inside one fast, native Win32 desktop workspace:
 
 - **124+ Microcontrollers Across Every Major Architecture** — Searchable Library Explorer (`Ctrl+Shift+L`) covering 8-bit, 16-bit, 32-bit ARM Cortex-M, Xtensa, RISC-V, Automotive TriCore/RX/RH850/PowerPC, MIPS32 PIC32, TI C2000 DSP, and Parallax Propeller — **every device elevated to Tier 1 or Tier 2 live execution**.
-- **Any-Language to Any-Language Handler** — Write firmware in **Rust**, **MicroPython**, **Arduino (`.ino`)**, **Embedded C**, **Propeller Spin2**, or **Assembly**, translate between any of them on the fly, or hit **Build (`F7`)** to automatically compile & execute your code on the currently selected MCU!
+- **Bundled Native MCU Compilers + Intel HEX Pipeline** — Ships with portable **TinyCC (`tcc`)**, **SDCC (`8051`, `STM8`, `Z80`, `PIC14`, `Padauk`)**, and **Arduino CLI (`arduino-cli`)** right inside the installer, plus automatic probing of `arm-none-eabi-gcc`, `avr-gcc`, `riscv32-unknown-elf-gcc`, `rustc`, `python`, `Renode`, and `QEMU` with real-time diagnostics and Intel HEX (`.ihx`/`.hex`) parsing.
+- **Interactive MNA Circuit Simulator (`Ctrl+Shift+C`)** — Real Modified Nodal Analysis (MNA) DC + Backward-Euler transient & digital logic solver with live schematic wiring, animated LED glow, DC motor rotor, piezo buzzer audio, 2-channel live oscilloscope, 6 interactive presets, and `.bopckt` save/load.
+- **Any-Language to Any-Language Handler** — Write firmware in **Rust**, **MicroPython**, **Arduino (`.ino`)**, **Embedded C**, **Propeller Spin2**, or **Assembly**, translate between any of them on the fly, or hit **Build (`F7`)** to compile & execute on the active MCU.
 - **One-Click Config, Template & SVD Pack Downloader** — Downloads `device.json`, starter templates, and upstream `cmsis-svd-data` XML definitions over WinHTTP with CNG SHA-256 verification and offline caching.
 - **Host Hardware Bridging (Windows Native)** — Bridges emulated MCU peripherals directly to your PC's **Microphone (ADC)**, **Speakers (DAC)**, **Webcam (CSI Luma)**, **Wi-Fi (Sandboxed WinSock2)**, **Bluetooth/BLE**, **Keyboard**, and **USB / COM Ports**.
 - **Virtual Sensor Studio (`Ctrl+Shift+S`)** — Inject live **Temperature, Humidity, IR Proximity/NEC Remote, ToF Distance, 3-Axis IMU, Ambient Light, Barometric Pressure, and Analog Potentiometer** values via interactive sliders or **Sine / Triangle / Square / Noise** waveform generators.
@@ -32,26 +35,47 @@ Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB 
 
 ---
 
+## ⚡ Interactive MNA Circuit Simulator
+
+Press **`Ctrl+Shift+C`** (or **Peripherals → Interactive Circuit & MNA Simulator...**) to open BopCore's live physics studio:
+
+- **Real Modified Nodal Analysis Solver**: Solves DC operating points, Backward-Euler capacitor transients, nonlinear LED forward-drop & NPN BJT switching, and digital logic gates (`AND`, `OR`, `XOR`, `NOT`) in real time.
+- **Live MCU ↔ Circuit Coupling**: Connect **MCU GPIO / DAC pins** directly to resistors, LEDs, transistors, motors, buzzers, and potentiometers; nodes and wires color-code dynamically by voltage (`5V`, `3.3V`, intermediate, `0V`).
+- **Built-in 2-Channel Oscilloscope**: Plots source/MCU waveforms (CH1) and capacitor/load responses (CH2) live at 30 FPS.
+- **6 Instant Presets + `.bopckt` Persistence**:
+  1. `MCU GPIO0 Blink -> 220 Ohm -> LED -> GND`
+  2. `RC Low-Pass Filter & Oscilloscope Step Response`
+  3. `Pushbutton Switch + Pull-Down + LED + Buzzer`
+  4. `Potentiometer Voltage Divider + Analog Readout`
+  5. `NPN Transistor DC Motor Driver Stage`
+  6. `Logic Gate Playground (AND / OR / XOR / NOT)`
+
+---
+
+## 🛠️ Bundled Compilers & Any-to-Any Language Handler
+
+Use the **Translate** menu or write directly in your favorite language and press **`F7` (Build / Compile / Assemble)**:
+
+1. **Bundled Out-of-the-Box Toolchains (`Toolchains\`)**:
+   - **SDCC (`sdcc`)**: Compiles C firmware to Intel HEX (`.ihx`) for Intel MCS-51 (`8051`/`AT89C51`/`EFM8`/`N76E003`), `STM8`, `Z80`, `PIC14`, and `Padauk`.
+   - **TinyCC (`tcc`)**: Instant C compiler for syntax validation and host builds.
+   - **Arduino CLI (`arduino-cli`)**: Compiles `.ino` sketches for AVR, ESP32, RP2040, STM32, SAMD, and RA4M1 boards.
+2. **Auto-Detection + Scintilla/Lexilla Syntax Highlighting**: `ASM (.s/.asm)`, `C / C++ / Arduino (.ino)`, `MicroPython (.py)`, `Rust (.rs)`, `Linker / Make`, `SVD / XML`, `JSON`, and `Plain Text`.
+3. **Cross-Language Transpiler**: Convert any source snippet cleanly between **ARMv4T ASM**, **8051 ASM**, **AVR8 ASM**, **Z80 ASM**, **RISC-V RV32 ASM**, **Embedded C**, **Arduino `.ino`**, **MicroPython**, **Embedded Rust**, and **Propeller Spin2**.
+4. **Hardware & Sensor Bridge Built-ins**: Calls like `readTemp()`, `readToF()`, `readIR()`, `readMicADC()`, `writeDAC(...)`, `digitalWrite(...)`, and `Serial.println(...)` automatically lower to the active MCU's registers or BopBridge MMIO (`0xE0100000`).
+5. **Toolchain Probe**: `Translate → Probe Installed Toolchains...` reports bundled compilers (`Toolchains\`), cached packs (`%LOCALAPPDATA%\bopcello\BopCore\packs\`), and system `PATH` tools.
+
+---
+
 ## 🧩 Supported Microcontroller Families
 
 | Category | Families & Representative Parts | Built-In / Companion Engine |
 | :--- | :--- | :--- |
-| **8-Bit Classic & Low-Power** | **Intel MCS-51**: `8051`, `AT89C51`, `AT89S52`, `EFM8 Busy/Sleepy Bee`, `N76E003`, `MS51`<br>**Microchip AVR**: `ATmega328P`, `ATmega2560`, `ATmega32U4`, `ATtiny85`, `ATtiny13A`, `AVR128DA48`, `AVR64DD32`<br>**Microchip PIC**: `PIC16F877A`, `PIC16F84A`, `PIC16F18877`, `PIC18F4550`, `PIC18F47Q10`, `PIC10F200`<br>**STMicro STM8**: `STM8S003F3`, `STM8S103F3`, `STM8L152C6`<br>**Specialized**: `Zilog Z80`, `Z8 Encore!`, `68HC05/08/11/S08`, `Padauk PMS150C`, `PSoC 1 (M8C)` | `Mcs51Engine`, `Avr8Engine` (+ `simavr`), `Z80Engine`, `UniversalEngine` (+ `gpsim`, `stm8-emu`) |
+| **8-Bit Classic & Low-Power** | **Intel MCS-51**: `8051`, `AT89C51`, `AT89S52`, `EFM8 Busy/Sleepy Bee`, `N76E003`, `MS51`<br>**Microchip AVR**: `ATmega328P`, `ATmega2560`, `ATmega32U4`, `ATtiny85`, `ATtiny13A`, `AVR128DA48`, `AVR64DD32`<br>**Microchip PIC**: `PIC16F877A`, `PIC16F84A`, `PIC16F18877`, `PIC18F4550`, `PIC18F47Q10`, `PIC10F200`<br>**STMicro STM8**: `STM8S003F3`, `STM8S103F3`, `STM8L152C6`<br>**Specialized**: `Zilog Z80`, `Z8 Encore!`, `68HC05/08/11/S08`, `Padauk PMS150C`, `PSoC 1 (M8C)` | `Mcs51Engine`, `Avr8Engine` (+ `simavr`), `Z80Engine`, `UniversalEngine` (+ `gpsim`, `stm8-emu`, `sdcc`) |
 | **16-Bit & DSP** | **TI MSP430**: `MSP430G2553`, `MSP430F5529`, `MSP430FR5994`<br>**Microchip PIC24/dsPIC**: `PIC24FJ128GA010`, `dsPIC33FJ128MC802`, `dsPIC33CK256MP508`<br>**Renesas RL78**: `RL78/G13`, `RL78/G14`, `RL78/G23`<br>**Legacy 16-bit**: `Intel 8096 / MCS-96`, `Infineon C166 / XC166`, `68HC12 / HCS12 / S12X` | `UniversalEngine` (+ `msp430-emu`) |
 | **32-Bit ARM & Cortex-M** | **NXP**: `LPC2148`, `LPC2129`, `LPC1768`, `LPC55S69`, `i.MX RT1062 (Teensy 4.x)`, `K64F`, `KL25Z`, `MCX N947`<br>**STMicro STM32**: `F030`, `F103C8T6 (Blue Pill)`, `G071`, `C011`, `F407VG`, `F411CE (Black Pill)`, `F746`, `H743`, `H750`, `L053`, `L476`, `U575`, `WB55`, `WL55`<br>**Microchip SAM**: `ATSAMD21G18`, `ATSAMD51J19`, `ATSAM3X8E`, `ATSAME70`<br>**TI ARM**: `TM4C123GH6PM`, `MSPM0G3507`, `CC2652R`, `CC1352P`<br>**Raspberry Pi**: `RP2040`, `RP2350`<br>**Nordic**: `nRF52832`, `nRF52840`, `nRF5340`, `nRF9160`<br>**Renesas RA**: `RA2E1`, `RA4M1 (Uno R4)`, `RA6M5`, `RA8M1`<br>**Infineon / SiLabs / Nuvoton / GD**: `PSoC 4/6`, `XMC1100/4500`, `TRAVEO T2G`, `EFM32`, `EFR32`, `M031/M487`, `GD32F103/F407` | `Arm7Engine` (+ `Renode` / `QEMU` + `cmsis-svd-data`) |
 | **32-Bit Xtensa & RISC-V** | **Espressif Xtensa**: `ESP8266`, `ESP32`, `ESP32-S2`, `ESP32-S3`<br>**Espressif RISC-V**: `ESP32-C3`, `ESP32-C6`, `ESP32-H2`, `ESP32-P4`<br>**WCH / GD / SiFive / Bouffalo**: `CH32V003`, `CH32V203`, `CH32V307`, `GD32VF103`, `SiFive FE310`, `BL602`, `BL616`, `BL808` | `RiscVEngine`, `UniversalEngine` (+ `Renode` / `QEMU`) |
 | **Automotive, Industrial & Proprietary** | **Infineon TriCore**: `AURIX TC275`, `TC397`<br>**Renesas**: `RX65N`, `RX72N`, `RH850`<br>**NXP Auto**: `MPC5744P`, `S32K144`, `S32K344`<br>**Microchip PIC32**: `PIC32MX795F512L`, `PIC32MZ2048EFH`<br>**TI C2000**: `TMS320F28379D`, `TMS320F280049C`<br>**Parallax**: `P8X32A (Propeller 1)`, `P2X8C4M64P (Propeller 2)` | `UniversalEngine` (+ `QEMU-TriCore` / `QEMU` / `Renode`) |
-
----
-
-## 🔄 Any-to-Any Language Handler
-
-Use the **Translate** menu or just write directly in your favorite language and press **`F7` (Build / Assemble)**:
-
-1. **Auto-Detection + Scintilla/Lexilla Syntax Highlighting**: `ASM (.s/.asm)`, `C / C++ / Arduino (.ino)`, `MicroPython (.py)`, `Rust (.rs)`, `Linker / Make`, `SVD / XML`, `JSON`, and `Plain Text`.
-2. **Cross-Language Transpiler**: Convert any source snippet cleanly between **ARMv4T ASM**, **8051 ASM**, **AVR8 ASM**, **Z80 ASM**, **RISC-V RV32 ASM**, **Embedded C**, **Arduino `.ino`**, **MicroPython**, **Embedded Rust**, and **Propeller Spin2**.
-3. **Hardware & Sensor Bridge Built-ins**: Calls like `readTemp()`, `readToF()`, `readIR()`, `readMicADC()`, `writeDAC(...)`, `digitalWrite(...)`, and `Serial.println(...)` automatically lower to the active MCU's registers or BopBridge MMIO (`0xE0100000`).
-4. **Toolchain Probe**: `Translate → Probe Installed Toolchains...` checks your system for `arm-none-eabi-gcc`, `avr-gcc`, `sdcc`, `riscv32-unknown-elf-gcc`, `rustc`, `arduino-cli`, `renode`, `qemu-system-*`, `simavr`, and `gpsim`.
 
 ---
 
@@ -78,25 +102,29 @@ All sensors and host hardware bridges are mapped into **BopBridge MMIO (`0xE0100
 
 ## 📦 Installation (Recommended)
 
-1. Download **`BopCore_v2.0.0_Setup.msi`** from the [Releases page](https://github.com/bopcello/BopCore/releases/latest).
+1. Download **`BopCore_v3.0.0_Setup.msi`** from the [Releases page](https://github.com/bopcello/BopCore/releases/latest).
 2. Run the MSI installer — select any folder using the DPI-aware Windows Explorer picker (updates the displayed path immediately).
 3. Choose **Start Menu** / **Desktop** shortcuts and click **Install**.
-4. Bundled USB sensor driver helpers (`bopcore_winusb.inf` + `install_usb_drivers.ps1`) are automatically installed into `<InstallDir>\Drivers\`.
+4. Bundled portable compilers (`Toolchains\`: TinyCC, SDCC, Arduino CLI) and USB sensor driver helpers (`Drivers\`: `bopcore_winusb.inf` + `install_usb_drivers.ps1`) are automatically installed alongside `BopCore.exe`.
 
 ---
 
-## 🛠️ Build from Source
+## 🏗️ Build from Source
 
 ```bat
-:: 1. Build BopCore.exe (MinGW-w64 g++ + windres)
+:: 1. (Optional) Stage portable compilers (tcc, sdcc, arduino-cli) into build\toolchains\
+powershell -ExecutionPolicy Bypass -File .\scripts\fetch_toolchains.ps1
+
+:: 2. Build BopCore.exe (MinGW-w64 g++ + windres)
 build.bat
 
-:: 2. Run all unit & integration tests
+:: 3. Run all unit & integration tests
 tests\test_cpu.exe
 tests\test_catalog.exe
 tests\test_engines.exe
+tests\test_circuit_compiler.exe
 
-:: 3. Build the WiX x64 MSI Installer
+:: 4. Build the WiX x64 MSI Installer (bundles BopCore.exe, Drivers\, and Toolchains\)
 powershell -ExecutionPolicy Bypass -File .\scripts\build_msi.ps1
 ```
 
@@ -104,7 +132,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_msi.ps1
 
 ## 📜 License
 
-Licensed under the [MIT License](LICENSE). Includes Scintilla and Lexilla under their permissive open-source licenses. Downloaded upstream SVD files remain governed by their respective silicon vendor licenses.
+Licensed under the [MIT License](LICENSE). Includes Scintilla and Lexilla under their permissive open-source licenses. Bundled compilers (`tcc`, `sdcc`, `arduino-cli`) and downloaded upstream SVD files remain governed by their respective open-source/vendor licenses.
 
 <div align="center">
   <sub>Built by <a href="https://github.com/bopcello">bopcello</a></sub>

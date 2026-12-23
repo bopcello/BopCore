@@ -11,6 +11,7 @@ LPC2148_uVision.exe
 tests/test_cpu.exe
 tests/test_catalog.exe
 tests/test_engines.exe
+tests/test_circuit_compiler.exe
 INSTALL TEST/
 
 # IDE / OS
