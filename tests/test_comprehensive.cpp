@@ -34,23 +34,23 @@ int main() {
         assert(!espDs.pins.empty());
 
         std::string espCode =
-            "gpio 2 = HIGH\n"
-            "analogWrite(4, 192)\n"
-            "Wire.beginTransmission(0x3C)\n"
-            "SPI.transfer(0xA5)\n"
-            "writeDAC(2048)\n"
-            "temp = readTemp()\n"
-            "hum = readHumidity()\n"
-            "tof = readToF()\n"
-            "imu = readIMU()\n"
-            "lux = readLight()\n"
-            "pot = analogRead(34)\n"
-            "mic = readMicADC()\n"
-            "cam = readCamera()\n"
-            "kbd = readKeyboard()\n"
-            "wf = wifiStatus()\n"
-            "ble = bleStatus()\n"
-            "Serial.println(\"ESP32_OK\")\n";
+            "digitalWrite(2, HIGH);\n"
+            "analogWrite(4, 192);\n"
+            "Wire.beginTransmission(0x3C);\n"
+            "SPI.transfer(0xA5);\n"
+            "writeDAC(2048);\n"
+            "int temp = readTemp();\n"
+            "int hum = readHumidity();\n"
+            "int tof = readToF();\n"
+            "int imu = readIMU();\n"
+            "int lux = readLight();\n"
+            "int pot = analogRead(34);\n"
+            "int mic = readMicADC();\n"
+            "int cam = readCamera();\n"
+            "int kbd = readKeyboard();\n"
+            "int wf = wifiStatus();\n"
+            "int ble = bleStatus();\n"
+            "Serial.println(\"ESP32_OK\");\n";
 
         auto tx = LangHandler::prepareForExecution(espCode, SourceLang::ArduinoIno, "esp32");
         assert(tx.ok);
@@ -263,7 +263,7 @@ int main() {
             auto eng = createEngineForMcu(m.id);
             assert(eng != nullptr);
 
-            std::string code = "a = 15\nb = 27\nc = a + b\ngpio 0 = HIGH\nanalogWrite(0, 128)\n";
+            std::string code = "a = 15\nb = 27\nc = a + b\nPin(0, Pin.OUT).value(1)\nanalogWrite(0, 128)\n";
             auto tx = LangHandler::prepareForExecution(code, SourceLang::Python, m.id);
             assert(tx.ok);
             AssembleOutput aout = eng->assemble(tx.code);
@@ -319,7 +319,7 @@ int main() {
         McuDatasheet ds = McuPinDatabase::getDatasheet("esp32");
 
         // All of these must throw PinRouter errors when circuit lacks the pins/buses
-        assert(!PinRouter::analyzeCodePinUsage("gpio 2 = HIGH\n", ds, emptySim, {})[0].errors.empty());
+        assert(!PinRouter::analyzeCodePinUsage("digitalWrite(2, HIGH);\n", ds, emptySim, {})[0].errors.empty());
         assert(!PinRouter::analyzeCodePinUsage("analogWrite(4, 128)\n", ds, emptySim, {})[0].errors.empty());
         assert(!PinRouter::analyzeCodePinUsage("analogRead(34)\n", ds, emptySim, {})[0].errors.empty());
         assert(!PinRouter::analyzeCodePinUsage("Wire.beginTransmission(0x3C)\n", ds, emptySim, {})[0].errors.empty());

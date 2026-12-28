@@ -49,7 +49,7 @@ int main() {
     // 2. .bcproj XML Wrapper + Zero-Rebuild Firmware Cache
     {
         BopProject proj = ProjectManager::createDefault("lpc2148", "LedBlinkTest");
-        proj.sources[0].content = "gpio 16 = HIGH\n";
+        proj.sources[0].content = "digitalWrite(16, HIGH);\n";
         proj.sources[0].lang = "c";
 
         auto tx = LangHandler::prepareForExecution(proj.sources[0].content, SourceLang::C, "lpc2148");
@@ -174,7 +174,7 @@ int main() {
         sim.connectPins(led, 1, gnd, 0);
 
         McuDatasheet ds = McuPinDatabase::getDatasheet("lpc2148");
-        std::string code = "gpio 16 = HIGH\n";
+        std::string code = "digitalWrite(16, HIGH);\n";
         auto reports = PinRouter::analyzeCodePinUsage(code, ds, sim, {});
         assert(reports.size() == 1 && reports[0].pinIndex == 16);
         assert(reports[0].connectedTarget.find("StatusLED") != std::string::npos);
@@ -226,7 +226,7 @@ int main() {
         sim.addComponent(CompType::McuPin, "P0.16", 80, 120, 0, 16);
         McuDatasheet ds = McuPinDatabase::getDatasheet("lpc2148");
 
-        auto okRep = PinRouter::analyzeCodePinUsage("gpio 16 = HIGH\n", ds, sim, {});
+        auto okRep = PinRouter::analyzeCodePinUsage("digitalWrite(16, HIGH);\n", ds, sim, {});
         assert(okRep.size() == 1 && okRep[0].presentInCircuit && okRep[0].errors.empty());
 
         auto badPinRep = PinRouter::analyzeCodePinUsage("digitalWrite(17, HIGH)\n", ds, sim, {});

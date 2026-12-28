@@ -434,13 +434,15 @@ std::vector<IrStmt> parseToIr(const std::string &code, SourceLang from,
       continue;
     }
 
-    // GPIO ("gpio 16 = HIGH", "gpio P0.16 = LOW", "digitalWrite(16, HIGH)",
-    // "pinh(16)", etc.)
+    // GPIO in standard language syntax:
+    // - C / Arduino: digitalWrite(pin, HIGH/LOW), gpio_write(pin, 1/0)
+    // - MicroPython: Pin(pin, Pin.OUT).value(1/0) or var.value(1/0)
+    // - Rust: gpio_write(pin, 1/0) / set_high(pin) / set_low(pin)
+    // - Spin2: pinh(pin) / pinl(pin)
     {
       std::string lowLine = toLower(line);
-      bool isGpioStmt =
-          (lowLine.rfind("gpio ", 0) == 0 || lowLine.rfind("gpio.", 0) == 0);
-      if (isGpioStmt || line.find("digitalWrite(") != std::string::npos ||
+      if (line.find("digitalWrite(") != std::string::npos ||
+          line.find("gpio_write(") != std::string::npos ||
           line.find(".toggle(") != std::string::npos ||
           line.find(".value(") != std::string::npos ||
           line.find("pinh(") != std::string::npos ||
@@ -451,9 +453,7 @@ std::vector<IrStmt> parseToIr(const std::string &code, SourceLang from,
         st.kind = IrStmt::GpioWrite;
         st.text = line;
         int pinIdx = 0;
-        // Extract pin index from "gpio 16 = HIGH", "gpio P0.16 = HIGH", or
-        // "digitalWrite(16, HIGH)"
-        size_t scanStart = isGpioStmt ? 4 : line.find('(');
+        size_t scanStart = line.find('(');
         if (scanStart != std::string::npos) {
           std::string sub = line.substr(scanStart);
           size_t dot = sub.find('.');
@@ -466,14 +466,16 @@ std::vector<IrStmt> parseToIr(const std::string &code, SourceLang from,
             }
           }
         }
+        // For MicroPython `Pin(pin, Pin.OUT).value(val)`, extract `val` after `.value(`
+        size_t valPos = lowLine.find(".value(");
+        std::string valPart = (valPos != std::string::npos) ? lowLine.substr(valPos) : lowLine;
         st.pinIndex = std::clamp(pinIdx, 0, 31);
-        st.rhs = (lowLine.find("low") != std::string::npos ||
-                  lowLine.find("= 0") != std::string::npos ||
-                  lowLine.find("=0") != std::string::npos ||
-                  lowLine.find("(0") != std::string::npos ||
-                  lowLine.find(", 0") != std::string::npos ||
-                  lowLine.find(",0") != std::string::npos ||
-                  lowLine.find("pinl") != std::string::npos)
+        st.rhs = (valPart.find("low") != std::string::npos ||
+                  valPart.find("(0") != std::string::npos ||
+                  valPart.find(", 0") != std::string::npos ||
+                  valPart.find(",0") != std::string::npos ||
+                  lowLine.find("pinl(") != std::string::npos ||
+                  lowLine.find("set_low(") != std::string::npos)
                      ? "0"
                      : "1";
         ir.push_back(st);
@@ -705,10 +707,13 @@ std::string emitArmAsm(const std::vector<IrStmt> &ir, SourceLang from) {
          << "        LDR     R12, =0xE0020008    ; SPI0 DR\r\n"
          << "        STR     R11, [R12]\r\n";
     } else if (st.kind == IrStmt::DacWrite) {
-      ss << "        LDR     R12, =0xE0100030    ; Bridge DAC_OUT\r\n"
-         << "        LDR     R11, =" << (isNumber(st.rhs) ? st.rhs : "2048")
-         << "\r\n"
-         << "        STR     R11, [R12]\r\n";
+      ss << "        LDR     R12, =0xE0100030    ; Bridge DAC_OUT\r\n";
+      if (isNumber(st.rhs)) {
+        ss << "        LDR     R11, =" << st.rhs << "\r\n"
+           << "        STR     R11, [R12]\r\n";
+      } else {
+        ss << "        STR     " << regFor(st.rhs) << ", [R12]\r\n";
+      }
     } else if (st.kind == IrStmt::Print) {
       ss << "        LDR     R12, =0xE000C000    ; UART0 THR\r\n";
       for (char c : st.text) {

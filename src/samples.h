@@ -12,119 +12,151 @@ static const SampleProg SAMPLES[] = {
     {
         "1. ESP32 Omnibridge: Camera, 4-Corner Touch, Mic, DAC, WiFi & BLE",
         "esp32",
-        1, // C / Arduino .ino
-        1, // Esp32Bridge circuit (GPIO2 LED + DAC15 Buzzer + Touch/Button)
-        "// BopCore Showcase 1: Full Windows Host Hardware Bridge on ESP32\r\n"
-        "// Open Virtual Sensors (Ctrl+Shift+S) & Circuit Studio (Ctrl+Shift+C)!\r\n"
-        "//   - Webcam Luma -> readCamera()\r\n"
-        "//   - PC Microphone -> readMicADC()\r\n"
-        "//   - PC Speakers <- writeDAC(sample)\r\n"
-        "//   - 4-Corner Touchpad / Keys -> readKeyboard() (bits 0..3 = Touch0..3)\r\n"
-        "//   - PC Wi-Fi & Bluetooth -> wifiStatus() / bleStatus()\r\n"
-        "\r\n"
-        "cam = readCamera()\r\n"
-        "mic = readMicADC()\r\n"
-        "touch = readKeyboard()\r\n"
-        "wf = wifiStatus()\r\n"
-        "ble = bleStatus()\r\n"
-        "dac_out = mic + 512\r\n"
-        "writeDAC(2048)\r\n"
-        "gpio 2 = HIGH\r\n"
-        "Serial.println(\"ESP32_OMNIBRIDGE_READY\")\r\n"
+        1, // Arduino .ino / C++
+        1, // Esp32Bridge circuit (GPIO2 LED + DAC15 Speaker)
+        "// BopCore Showcase 1: Full Windows Host Hardware Bridge (ESP32)\r\n"
+        "// Open Virtual Sensors (Ctrl+Shift+S) & Circuit Studio (Ctrl+Shift+C)\r\n"
+        "void setup() {\r\n"
+        "    Serial.begin(115200);\r\n"
+        "    pinMode(2, OUTPUT);\r\n"
+        "}\r\n\r\n"
+        "void loop() {\r\n"
+        "    int cam = readCamera();\r\n"
+        "    int mic = readMicADC();\r\n"
+        "    int touch = readKeyboard();\r\n"
+        "    int wf = wifiStatus();\r\n"
+        "    int ble = bleStatus();\r\n"
+        "    int dacOut = mic + 512;\r\n"
+        "    writeDAC(dacOut);\r\n"
+        "    digitalWrite(2, HIGH);\r\n"
+        "    delay(50);\r\n"
+        "    digitalWrite(2, LOW);\r\n"
+        "    delay(50);\r\n"
+        "    Serial.println(\"ESP32_OMNIBRIDGE_ACTIVE\");\r\n"
+        "}\r\n"
     },
     {
         "2. Polyglot Calculator: Identical ASM Across C/Py/Rust/INO (STM32F4)",
         "stm32f407vg",
-        2, // Python
+        2, // MicroPython
         0, // Preset 0 (GPIO0 LED)
-        "# BopCore Showcase 2: Any-Language to Identical Target ASM (STM32F407VG)\r\n"
-        "# Try Translate -> To Embedded C / Rust / Arduino .ino / Spin2 and hit F7!\r\n"
-        "# Every language lowers to identical ARM Cortex-M4 arithmetic & GPIO code.\r\n"
-        "\r\n"
+        "# BopCore Showcase 2: Standard MicroPython -> ARM Cortex-M4 ASM\r\n"
+        "# Try Translate -> To Embedded C / Rust / Arduino .ino and hit F7!\r\n"
+        "from machine import Pin\r\n\r\n"
         "a = 15\r\n"
         "b = 27\r\n"
-        "sum = a + b\r\n"
+        "total = a + b\r\n"
         "diff = b - a\r\n"
         "prod = a * 2\r\n"
-        "gpio 0 = HIGH\r\n"
+        "Pin(0, Pin.OUT).value(1)\r\n"
         "print(\"CALC_42\")\r\n"
     },
     {
         "3. 1,008-Component Mega-Circuit & Live Oscilloscope (ATmega328P)",
         "atmega328p",
-        1, // C / Arduino .ino
+        1, // Arduino .ino
         2, // Mega1008 (1,008-component parallel LED/Resistor/RC array + Scope)
         "// BopCore Showcase 3: 1,008-Component MNA Circuit & Live Oscilloscope\r\n"
-        "// Press Ctrl+Shift+C to inspect 1,008 live parts + 2-channel Scope!\r\n"
-        "\r\n"
-        "digitalWrite(0, HIGH)\r\n"
-        "Serial.println(\"MEGA_1008_ACTIVE\")\r\n"
+        "// Press Ctrl+Shift+C and hit F5 (Run) to see live switching waves!\r\n"
+        "void setup() {\r\n"
+        "    Serial.begin(115200);\r\n"
+        "    pinMode(0, OUTPUT);\r\n"
+        "}\r\n\r\n"
+        "void loop() {\r\n"
+        "    digitalWrite(0, HIGH);\r\n"
+        "    delay(40);\r\n"
+        "    digitalWrite(0, LOW);\r\n"
+        "    delay(40);\r\n"
+        "}\r\n"
     },
     {
         "4. PWM Servo & NPN DC Motor Driver Stage (LPC2148)",
         "lpc2148",
-        1, // C / Arduino .ino
+        1, // Embedded C
         3, // Preset 4 Motor + McuPin 0
-        "// BopCore Showcase 4: PWM Duty Control & NPN DC Motor Driver (LPC2148)\r\n"
-        "// Press Ctrl+Shift+C and click the Gate Switch to spin the DC Fan!\r\n"
-        "\r\n"
-        "analogWrite(0, 192)\r\n"
-        "gpio 0 = HIGH\r\n"
+        "// BopCore Showcase 4: PWM Sweep & NPN DC Motor Driver (LPC2148)\r\n"
+        "// Press Ctrl+Shift+C and click Gate Switch to spin the DC Fan!\r\n"
+        "#include <stdint.h>\r\n\r\n"
+        "int main(void) {\r\n"
+        "    int duty = 64;\r\n"
+        "    while (1) {\r\n"
+        "        analogWrite(0, duty);\r\n"
+        "        digitalWrite(0, HIGH);\r\n"
+        "        delay(30);\r\n"
+        "        digitalWrite(0, LOW);\r\n"
+        "        duty = duty + 32;\r\n"
+        "    }\r\n"
+        "    return 0;\r\n"
+        "}\r\n"
     },
     {
         "5. 4x4 Hardware Keyboard Matrix Scanner (RP2040)",
         "rp2040",
-        2, // Python
+        2, // MicroPython
         4, // 4x4 Matrix pins
-        "# BopCore Showcase 5: 4x4 Electrical Keyboard Matrix Scan (RP2040)\r\n"
-        "# Open Project Manager (Ctrl+Shift+P) to click the 4x4 Virtual Keypad!\r\n"
-        "\r\n"
-        "gpio 0 = LOW\r\n"
-        "kbd = readKeyboard()\r\n"
-        "print(\"MATRIX_SCAN_READY\")\r\n"
+        "# BopCore Showcase 5: Real 4x4 Electrical Row/Col Matrix Scan (RP2040)\r\n"
+        "# Open Project Manager (Ctrl+Shift+P) to click keys on the 4x4 Matrix!\r\n"
+        "from machine import Pin\r\n\r\n"
+        "while True:\r\n"
+        "    Pin(0, Pin.OUT).value(0)\r\n"
+        "    Pin(1, Pin.OUT).value(1)\r\n"
+        "    Pin(2, Pin.OUT).value(1)\r\n"
+        "    Pin(3, Pin.OUT).value(1)\r\n"
+        "    col = readKeyboard()\r\n"
+        "    Pin(0, Pin.OUT).value(1)\r\n"
+        "    Pin(1, Pin.OUT).value(0)\r\n"
+        "    print(\"MATRIX_SCAN_ACTIVE\")\r\n"
     },
     {
         "6. I2C Bus & Line Capacitance Integrity Lab (ESP32-C3 RISC-V)",
         "esp32c3",
-        2, // Python
+        2, // MicroPython
         5, // I2C Pull-Up + Capacitance Bus
-        "# BopCore Showcase 6: I2C Bus & Line Capacitance Rise-Time Lab (ESP32-C3)\r\n"
-        "# Circuit has 3.3V -> 4.7k Pull-Up -> I2C Bus Cap (50pF) -> GND.\r\n"
-        "# Open Ctrl+Shift+C to watch ngspice/MNA rise-time vs bus capacitance!\r\n"
-        "\r\n"
-        "i2c.writeto(0x3C, b'\\x00')\r\n"
-        "gpio 4 = HIGH\r\n"
-        "print(\"I2C_BUS_OK\")\r\n"
+        "# BopCore Showcase 6: Continuous I2C Bus & Line Capacitance Lab (ESP32-C3)\r\n"
+        "# Circuit: 3.3V -> 4.7k Pull-Up -> Bus Cap (50pF) -> GND.\r\n"
+        "# Open Ctrl+Shift+C to watch live ngspice/MNA rise-time on the Scope!\r\n"
+        "from machine import Pin, I2C\r\n\r\n"
+        "while True:\r\n"
+        "    i2c.writeto(0x3C, b'\\x00')\r\n"
+        "    Pin(4, Pin.OUT).value(1)\r\n"
+        "    Pin(4, Pin.OUT).value(0)\r\n"
+        "    print(\"I2C_TX_LOOP\")\r\n"
     },
     {
         "7. Real SDCC C -> Intel HEX 8051 Firmware (AT89C51)",
         "at89c51",
-        1, // C
+        1, // Real 8051 C
         0, // Preset 0
-        "/* BopCore Showcase 7: Real Bundled SDCC (-mmcs51) -> Intel HEX */\r\n"
-        "/* Hit F7 to compile with bundled sdcc.exe and run on Intel 8051! */\r\n"
-        "\r\n"
-        "gpio 0 = HIGH\r\n"
-        "a = 20\r\n"
-        "b = 22\r\n"
-        "res = a + b\r\n"
+        "/* BopCore Showcase 7: Genuine SDCC (-mmcs51) C -> Intel HEX */\r\n"
+        "/* Compiles directly via bundled sdcc.exe on F7! */\r\n"
+        "#include <8051.h>\r\n\r\n"
+        "void main(void) {\r\n"
+        "    unsigned char a = 20;\r\n"
+        "    unsigned char b = 22;\r\n"
+        "    P0 = 0x01;\r\n"
+        "    P1 = a + b;\r\n"
+        "    while (1) {\r\n"
+        "        P0 = ~P0;\r\n"
+        "    }\r\n"
+        "}\r\n"
     },
     {
         "8. Automotive TriCore Sensor Fusion: Temp, ToF, IMU & Pressure (TC397)",
         "tc397",
-        3, // Rust
+        3, // Embedded Rust
         6, // Preset 1 RC Scope
-        "// BopCore Showcase 8: Embedded Rust Sensor Fusion on Infineon AURIX TC397\r\n"
+        "// BopCore Showcase 8: Embedded Rust Sensor Fusion (Infineon AURIX TC397)\r\n"
         "// Open Virtual Sensors (Ctrl+Shift+S) & set Sine/Triangle waveforms!\r\n"
-        "\r\n"
         "fn main() {\r\n"
-        "    let mut temp = readTemp();\r\n"
-        "    let mut tof = readToF();\r\n"
-        "    let mut imu = readIMU();\r\n"
-        "    let mut press = readPressure();\r\n"
-        "    let mut pot = readPot();\r\n"
-        "    gpio 0 = HIGH\r\n"
-        "    println!(\"TC397_FUSION_OK\");\r\n"
+        "    loop {\r\n"
+        "        let mut temp = readTemp();\r\n"
+        "        let mut tof = readToF();\r\n"
+        "        let mut imu = readIMU();\r\n"
+        "        let mut press = readPressure();\r\n"
+        "        let mut pot = readPot();\r\n"
+        "        gpio_write(0, 1);\r\n"
+        "        println!(\"TC397_FUSION_OK\");\r\n"
+        "    }\r\n"
         "}\r\n"
     }
 };

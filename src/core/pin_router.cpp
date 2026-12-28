@@ -170,18 +170,12 @@ std::vector<PinUsageReport> PinRouter::analyzeCodePinUsage(const std::string& co
             continue;
         }
 
-        // Match "gpio 16 = HIGH" or "gpio P0.16 = LOW"
-        size_t gp = low.find("gpio");
-        if (gp != std::string::npos) {
-            std::istringstream ls(low.substr(gp + 4));
-            std::string tok;
-            if (ls >> tok) {
-                int idx = resolvePinToken(tok, ds);
-                if (idx >= 0) recordPin(idx, lineNum, false, false, false);
-            }
-        }
-        // Match "digitalWrite(16, ...)" / "pinMode(16, ...)" / "Pin(16" / "pinh(16)" / "pinl(16)"
-        for (const char* fn : {"digitalwrite(", "digitalread(", "pinmode(", "pin(", "pinh(", "pinl("}) {
+        // Match standard language GPIO/peripheral calls:
+        // C/Arduino: digitalWrite, digitalRead, pinMode, gpio_write
+        // MicroPython: Pin(...)
+        // Rust: gpio_write, set_high, set_low
+        // Spin2: pinh, pinl
+        for (const char* fn : {"digitalwrite(", "digitalread(", "pinmode(", "gpio_write(", "pin(", "pinh(", "pinl("}) {
             size_t fp = low.find(fn);
             if (fp != std::string::npos) {
                 size_t start = fp + std::strlen(fn);
@@ -192,8 +186,15 @@ std::vector<PinUsageReport> PinRouter::analyzeCodePinUsage(const std::string& co
                 }
             }
         }
-        // Match "analogWrite(16, ...)" / "pwm(16, ...)" / "ledcWrite(16, ...)"
-        for (const char* fn : {"analogwrite(", "pwm(", "ledcwrite("}) {
+        // Match 8051/AVR SFR port writes (P0 = ..., P1 = ..., P2 = ..., P3 = ...)
+        if (trimmed.size() >= 3 && trimmed[0] == 'p' &&
+            (trimmed[1] >= '0' && trimmed[1] <= '3') &&
+            (trimmed[2] == ' ' || trimmed[2] == '=')) {
+            int portBase = (trimmed[1] - '0') * 8;
+            recordPin(portBase, lineNum, false, false, false);
+        }
+        // Match "analogWrite(16, ...)" / "pwm(16, ...)" / "ledcWrite(16, ...)" / "pwm_set_duty(16, ...)"
+        for (const char* fn : {"analogwrite(", "pwm(", "ledcwrite(", "pwm_set_duty("}) {
             size_t fp = low.find(fn);
             if (fp != std::string::npos) {
                 size_t start = fp + std::strlen(fn);
