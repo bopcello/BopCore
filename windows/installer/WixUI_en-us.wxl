@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <WixLocalization Language="1033" xmlns="http://schemas.microsoft.com/wix/2006/localization">
   <String Id="InstallDirDlgChange">Browse</String>
+  <String Id="LicenseAgreementDlgTitle">{\WixUI_Font_Title}Open-Source License (MIT)</String>
+  <String Id="LicenseAgreementDlgDescription">BopCore is open-source software under the MIT License (bopcello does not reserve rights).</String>
+  <String Id="LicenseAgreementDlgLicenseAcceptedCheckBox">I &amp;accept the terms of the MIT License</String>
 </WixLocalization>
 

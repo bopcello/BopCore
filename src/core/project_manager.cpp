@@ -175,6 +175,7 @@ std::string ProjectManager::toXml(const BopProject &proj) {
 
   pugi::xml_node root = doc.append_child("bopcore_project");
   root.append_attribute("version") = "1.0";
+  root.append_attribute("schemaVersion") = "1";
   root.append_attribute("name") = proj.name.c_str();
   root.append_attribute("origin") = proj.originFormat.c_str();
 
@@ -182,7 +183,7 @@ std::string ProjectManager::toXml(const BopProject &proj) {
   meta.append_attribute("author") = proj.author.c_str();
   meta.append_attribute("created") = proj.createdUtc.c_str();
   meta.append_attribute("modified") = proj.modifiedUtc.c_str();
-  meta.append_attribute("bopcore_version") = "4.0.0";
+  meta.append_attribute("bopcore_version") = "5.0.0";
 
   pugi::xml_node mcu = root.append_child("mcu");
   mcu.append_attribute("id") = proj.mcuId.c_str();
@@ -455,7 +456,7 @@ bool ProjectManager::saveProject(BopProject &proj, const std::string &path,
   }
   std::string xml = toXml(proj);
   if (!writeWholeText(path, xml)) {
-    outErr = "Failed to write .bcproj file: " + path;
+    outErr = "Failed to write .bopproj file: " + path;
     return false;
   }
   proj.filePath = path;
@@ -466,7 +467,7 @@ bool ProjectManager::loadProject(const std::string &path, BopProject &outProj,
                                  std::string &outErr) {
   std::string xml = readWholeText(path);
   if (xml.empty()) {
-    outErr = "Failed to read .bcproj file: " + path;
+    outErr = "Failed to read .bopproj file: " + path;
     return false;
   }
   if (!fromXml(xml, outProj, outErr))
@@ -538,7 +539,7 @@ bool ProjectManager::loadCachedFirmwareIntoEngine(const BopProject &proj,
          a < outAsm.entryPoint + outAsm.codeSize; a += 4) {
       outAsm.codeAddrs.push_back(a);
     }
-    outStatus = "Loaded prebuilt machine binary from .bcproj cache (" +
+    outStatus = "Loaded prebuilt machine binary from .bopproj cache (" +
                 std::to_string(proj.firmware.flatBinary.size()) +
                 " bytes, 0ms rebuild skipped).";
     return true;
@@ -554,7 +555,7 @@ bool ProjectManager::loadCachedFirmwareIntoEngine(const BopProject &proj,
       outAsm.success = true;
       outAsm.entryPoint = proj.firmware.entryPoint;
       outAsm.codeSize = static_cast<uint32_t>(bin.size());
-      outStatus = "Loaded prebuilt Intel HEX from .bcproj cache (" +
+      outStatus = "Loaded prebuilt Intel HEX from .bopproj cache (" +
                   std::to_string(bin.size()) + " bytes, no rebuild needed).";
       return true;
     }
@@ -563,12 +564,12 @@ bool ProjectManager::loadCachedFirmwareIntoEngine(const BopProject &proj,
   // 3. Cached transpiled ASM fast-load without external compiler invocation
   if (!proj.firmware.transpiledAsm.empty()) {
     outAsm = engine->assemble(proj.firmware.transpiledAsm);
-    outStatus = "Loaded cached transpiled IR/ASM from .bcproj (skipped "
+    outStatus = "Loaded cached transpiled IR/ASM from .bopproj (skipped "
                 "external compiler).";
     return outAsm.success;
   }
 
-  outStatus = "No cached executable artifact available in .bcproj.";
+  outStatus = "No cached executable artifact available in .bopproj.";
   return false;
 }
 

@@ -243,11 +243,11 @@ IndustryImporter::importAnyFile(const std::string &filePath) {
   std::string base = baseNameOf(filePath);
   std::string dir = dirOf(filePath);
 
-  // 1. Native .bcproj
-  if (lp.rfind(".bcproj") != std::string::npos) {
+  // 1. Native .bopproj
+  if (lp.rfind(".bopproj") != std::string::npos) {
     std::string err;
     res.ok = ProjectManager::loadProject(filePath, res.project, err);
-    res.detectedTool = "bcproj";
+    res.detectedTool = "bopproj";
     res.summary =
         res.ok ? ("Opened BopCore project: " + res.project.name) : err;
     return res;
@@ -495,7 +495,7 @@ IndustryImporter::importAnyFile(const std::string &filePath) {
       res.project.activeSourceName = base;
       res.ok = true;
       res.detectedTool = "source";
-      res.summary = "Wrapped source file '" + base + "' into .bcproj.";
+      res.summary = "Wrapped source file '" + base + "' into .bopproj.";
       return res;
     }
   }

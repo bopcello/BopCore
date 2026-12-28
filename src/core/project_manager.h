@@ -68,7 +68,7 @@ struct ProjectCircuitConfig {
 };
 
 struct BopProject {
-    std::string filePath;            // path on disk (.bcproj)
+    std::string filePath;            // path on disk (.bopproj)
     std::string name = "Untitled";
     std::string author = "bopcello";
     std::string originFormat = "bopcore";
@@ -100,7 +100,7 @@ public:
     static BopProject createDefault(const std::string& mcuId = "lpc2148",
                                     const std::string& projectName = "BopCore_Project");
 
-    // Serialize / Deserialize .bcproj XML
+    // Serialize / Deserialize .bopproj XML
     static std::string toXml(const BopProject& proj);
     static bool fromXml(const std::string& xmlText, BopProject& outProj, std::string& outErr);
     static bool saveProject(BopProject& proj, const std::string& path, std::string& outErr);

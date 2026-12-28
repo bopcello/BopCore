@@ -22,12 +22,12 @@
 
 ## ✨ What Makes BopCore Unique
 
-Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB X), CLI-only simulators (QEMU, Renode), or cloud-only playgrounds (Wokwi). **BopCore v4.0.0** unites everything inside one fast, native Win32 + DirectX 11 desktop workspace:
+Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB X), CLI-only simulators (QEMU, Renode), or cloud-only playgrounds (Wokwi). **BopCore v5.0.0** unites everything inside one fast, native Win32 + DirectX 11 desktop workspace:
 
 - **124+ Microcontrollers Across Every Major Architecture** — Searchable Library Explorer (`Ctrl+Shift+L`) covering 8-bit, 16-bit, 32-bit ARM Cortex-M, Xtensa, RISC-V, Automotive TriCore/RX/RH850/PowerPC, MIPS32 PIC32, TI C2000 DSP, and Parallax Propeller — **every device elevated to Tier 1 or Tier 2 live execution**.
 - **Tinkercad-Style Circuit & ngspice Mixed-Signal Studio (`Ctrl+Shift+C`)** — Hardware-accelerated **DirectX 11 + Dear ImGui + `imgui-node-editor`** schematic canvas coupled to **bundled `ngspice.dll` + XSPICE** mixed-signal simulation (with built-in MNA fallback), animated LED/motor/buzzer visuals, 2-channel live oscilloscope, 6 instant presets, and `.bopckt` persistence.
 - **MCU Pinout & Datasheet Database + Bidirectional `PinRouter`** — Real electrical specifications (`VCC`, `VREF`, `VIL`/`VIH`, ADC resolution & kSPS, DAC bits, 5V tolerance, port registers) with custom `.csv`/`.json`/`.svd`/`.xml`/`.atdf` import and live pin-to-circuit coupling.
-- **`.bcproj` XML Project Wrapper & Zero-Rebuild Firmware Cache** — Self-contained `.bcproj` project files (with Windows Explorer file association) that store sources, circuit netlists, pin bindings, HID matrix configs, and SHA-256-verified compiled binaries for instant zero-rebuild execution.
+- **`.bopproj` XML Project Wrapper & Zero-Rebuild Firmware Cache** — Self-contained `.bopproj` project files (with Windows Explorer file association) that store sources, circuit netlists, pin bindings, HID matrix configs, and SHA-256-verified compiled binaries for instant zero-rebuild execution.
 - **Industry-Wide Project & Schematic Importers** — Open or import **Keil, STM32CubeMX, PlatformIO, Arduino, MPLAB X, Zephyr, Fritzing (`.fzz`), Wokwi (`diagram.json`), Logisim (`.circ`), LTspice (`.asc`), SPICE (`.cir`), KiCad (`.kicad_sch`), Eagle (`.sch`), S-Record (`.srec`/`.s19`), and ELF32 (`.elf`)**, plus export to SPICE, KiCad, and Wokwi.
 - **4x4 Keyboard Matrix Electrical Signal Synthesis (`Ctrl+Shift+P`)** — Simulates real electrical row-to-column matrix scanning against MCU GPIO direction/output/input registers.
 - **Bundled Native MCU Compilers + Intel HEX Pipeline** — Ships with portable **TinyCC (`tcc`)**, **SDCC (`8051`, `STM8`, `Z80`, `PIC14`, `Padauk`)**, **Arduino CLI (`arduino-cli`)**, and **`ngspice.dll` + XSPICE** right inside the installer, plus automatic probing of `arm-none-eabi-gcc`, `avr-gcc`, `riscv32-unknown-elf-gcc`, `rustc`, `python`, `Renode`, and `QEMU`.
@@ -58,7 +58,7 @@ Press **`Ctrl+Shift+C`** (or **Peripherals → Interactive Circuit & MNA Simulat
 
 Press **`Ctrl+Shift+P`** (or **Project → Project Manager, Datasheet & Matrix...**) to manage self-contained projects, datasheets, and HID matrices:
 
-- **`.bcproj` XML Project Format**: Packages firmware sources, target MCU/clock/VCC settings, circuit schematics, pin bindings, keyboard matrix layout, and a **SHA-256-verified firmware cache** (`<firmware_cache>` + `<flat_binary>`) so reopening a project runs immediately without rebuilding until source code changes. Double-click `.bcproj` files in Windows Explorer to open them directly in BopCore.
+- **`.bopproj` XML Project Format**: Packages firmware sources, target MCU/clock/VCC settings, circuit schematics, pin bindings, keyboard matrix layout, and a **SHA-256-verified firmware cache** (`<firmware_cache>` + `<flat_binary>`) so reopening a project runs immediately without rebuilding until source code changes. Double-click `.bopproj` files in Windows Explorer to open them directly in BopCore.
 - **MCU Datasheet & Pin Database**: Inspect package pinouts, alternate functions, ADC bit depth/sample rate, DAC channels, `VIL`/`VIH` thresholds, and 5V tolerance, or import custom datasheets (`.csv`, `.json`, `.svd`, `.xml`, `.atdf`).
 - **Industry Importers & Exporters**:
   - **Projects & Firmware**: Keil, STM32CubeMX, PlatformIO, Arduino, MPLAB X, Zephyr, Motorola S-Record (`.srec`/`.s19`), ELF32 (`.elf`).
@@ -94,6 +94,16 @@ Use the **Translate** menu or write directly in your favorite language and press
 | **32-Bit Xtensa & RISC-V** | **Espressif Xtensa**: `ESP8266`, `ESP32`, `ESP32-S2`, `ESP32-S3`<br>**Espressif RISC-V**: `ESP32-C3`, `ESP32-C6`, `ESP32-H2`, `ESP32-P4`<br>**WCH / GD / SiFive / Bouffalo**: `CH32V003`, `CH32V203`, `CH32V307`, `GD32VF103`, `SiFive FE310`, `BL602`, `BL616`, `BL808` | `RiscVEngine`, `UniversalEngine` (+ `Renode` / `QEMU`) |
 | **Automotive, Industrial & Proprietary** | **Infineon TriCore**: `AURIX TC275`, `TC397`<br>**Renesas**: `RX65N`, `RX72N`, `RH850`<br>**NXP Auto**: `MPC5744P`, `S32K144`, `S32K344`<br>**Microchip PIC32**: `PIC32MX795F512L`, `PIC32MZ2048EFH`<br>**TI C2000**: `TMS320F28379D`, `TMS320F280049C`<br>**Parallax**: `P8X32A (Propeller 1)`, `P2X8C4M64P (Propeller 2)` | `UniversalEngine` (+ `QEMU-TriCore` / `QEMU` / `Renode`) |
 
+### Emulation Tiers
+
+Every device in the MCU Library Explorer (`Ctrl+Shift+L`) is classified into one of three emulation tiers:
+
+| Tier | Label | What It Provides |
+| :--- | :--- | :--- |
+| **Tier 1** | **Full Emulation** | Native CPU core with full peripheral simulation (GPIO, timers, UART/SPI/I2C, ADC/DAC, PWM, interrupts) and direct `PinRouter` + `ngspice`/MNA circuit coupling out of the box. |
+| **Tier 2** | **ISA + SVD** | Real instruction-set execution (via built-in ISA cores or companion engines such as `Renode`, `QEMU`, `simavr`, and `gpsim`) paired with CMSIS-SVD register inspection and `PinRouter` I/O hooks. |
+| **Tier 3** | **Register Lab** | Register/SVD map browser, starter firmware templates, and behavioral peripheral stubs for quick bring-up and register-level exploration *(all 124+ built-in catalog devices are elevated to Tier 1 or Tier 2 live execution)*. |
+
 ---
 
 ## 🌡️ Virtual Sensors & Host Hardware Bridge
@@ -119,10 +129,10 @@ All sensors and host hardware bridges are mapped into **BopBridge MMIO (`0xE0100
 
 ## 📦 Installation (Recommended)
 
-1. Download **`BopCore_v4.0.0_Setup.msi`** from the [Releases page](https://github.com/bopcello/BopCore/releases/latest).
+1. Download **`BopCore_v5.0.0_Setup.msi`** from the [Releases page](https://github.com/bopcello/BopCore/releases/latest).
 2. Run the MSI installer — select any folder using the DPI-aware Windows Explorer picker (updates the displayed path immediately).
 3. Choose **Start Menu** / **Desktop** shortcuts and click **Install**.
-4. Bundled portable toolchains (`Toolchains\`: TinyCC, SDCC, Arduino CLI, `ngspice` + XSPICE), USB sensor driver helpers (`Drivers\`: `bopcore_winusb.inf` + `install_usb_drivers.ps1`), and `.bcproj` file association are automatically configured alongside `BopCore.exe`.
+4. Bundled portable toolchains (`Toolchains\`: TinyCC, SDCC, Arduino CLI, `ngspice` + XSPICE), USB sensor driver helpers (`Drivers\`: `bopcore_winusb.inf` + `install_usb_drivers.ps1`), and `.bopproj` file association are automatically configured alongside `BopCore.exe`.
 
 ---
 

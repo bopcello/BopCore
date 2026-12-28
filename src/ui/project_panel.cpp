@@ -25,7 +25,7 @@ enum {
     IDC_PM_DL_URL_BTN,
     IDC_PM_IMPORT_DS_BTN,
     IDC_PM_IMPORT_IND_BTN,
-    IDC_PM_SAVE_BCPROJ_BTN,
+    IDC_PM_SAVE_BOPPROJ_BTN,
     IDC_PM_EXPORT_SPICE_BTN,
     IDC_PM_MATRIX_ENABLE,
     IDC_PM_CLOSE_BTN,
@@ -134,8 +134,8 @@ LRESULT CALLBACK PmDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 
         HWND bImpInd = CreateWindowA("BUTTON", "Import Industry Project / Circuit...", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
                                      12, 92, 230, 26, hwnd, reinterpret_cast<HMENU>(IDC_PM_IMPORT_IND_BTN), nullptr, nullptr); setF(bImpInd);
-        HWND bSav = CreateWindowA("BUTTON", "Save .bcproj", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                                  248, 92, 110, 26, hwnd, reinterpret_cast<HMENU>(IDC_PM_SAVE_BCPROJ_BTN), nullptr, nullptr); setF(bSav);
+        HWND bSav = CreateWindowA("BUTTON", "Save .bopproj", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                                  248, 92, 110, 26, hwnd, reinterpret_cast<HMENU>(IDC_PM_SAVE_BOPPROJ_BTN), nullptr, nullptr); setF(bSav);
         HWND bExp = CreateWindowA("BUTTON", "Export SPICE / KiCad / Wokwi...", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
                                   364, 92, 210, 26, hwnd, reinterpret_cast<HMENU>(IDC_PM_EXPORT_SPICE_BTN), nullptr, nullptr); setF(bExp);
         HWND bImpDs = CreateWindowA("BUTTON", "Import Datasheet (.svd/.xml/.atdf/.csv)", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
@@ -251,7 +251,7 @@ LRESULT CALLBACK PmDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             ofn.lStructSize = sizeof(ofn);
             ofn.hwndOwner = hwnd;
             ofn.lpstrFilter =
-                "All Electrical & MCU Files\0*.bcproj;*.uvproj;*.uvprojx;*.ioc;*.ini;*.circ;*.asc;*.net;*.cir;*.kicad_sch;*.sch;*.dig;*.sim1;*.fzz;*.json;*.hex;*.ihx;*.srec;*.elf;*.ino;*.c;*.py;*.rs;*.s;*.asm\0All Files (*.*)\0*.*\0";
+                "All Electrical & MCU Files\0*.bopproj;*.uvproj;*.uvprojx;*.ioc;*.ini;*.circ;*.asc;*.net;*.cir;*.kicad_sch;*.sch;*.dig;*.sim1;*.fzz;*.json;*.hex;*.ihx;*.srec;*.elf;*.ino;*.c;*.py;*.rs;*.s;*.asm\0All Files (*.*)\0*.*\0";
             ofn.lpstrFile = path;
             ofn.nMaxFile = MAX_PATH;
             ofn.Flags = OFN_FILEMUSTEXIST;
@@ -270,18 +270,18 @@ LRESULT CALLBACK PmDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             }
             return 0;
         }
-        if (id == IDC_PM_SAVE_BCPROJ_BTN && st->project) {
-            char path[MAX_PATH] = "project.bcproj";
+        if (id == IDC_PM_SAVE_BOPPROJ_BTN && st->project) {
+            char path[MAX_PATH] = "project.bopproj";
             if (!st->project->filePath.empty()) {
                 std::snprintf(path, sizeof(path), "%s", st->project->filePath.c_str());
             }
             OPENFILENAMEA ofn{};
             ofn.lStructSize = sizeof(ofn);
             ofn.hwndOwner = hwnd;
-            ofn.lpstrFilter = "BopCore Project (*.bcproj)\0*.bcproj\0All Files (*.*)\0*.*\0";
+            ofn.lpstrFilter = "BopCore Project (*.bopproj)\0*.bopproj\0All Files (*.*)\0*.*\0";
             ofn.lpstrFile = path;
             ofn.nMaxFile = MAX_PATH;
-            ofn.lpstrDefExt = "bcproj";
+            ofn.lpstrDefExt = "bopproj";
             ofn.Flags = OFN_OVERWRITEPROMPT;
             if (GetSaveFileNameA(&ofn)) {
                 if (st->sim) st->project->circuit.bopcktJson = st->sim->toJson();
@@ -289,7 +289,7 @@ LRESULT CALLBACK PmDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 if (ProjectManager::saveProject(*st->project, path, err)) {
                     st->res.projectModified = true;
                     refreshPmView(st);
-                    SetWindowTextA(st->hStatus, (std::string("Saved .bcproj -> ") + path).c_str());
+                    SetWindowTextA(st->hStatus, (std::string("Saved .bopproj -> ") + path).c_str());
                 } else {
                     SetWindowTextA(st->hStatus, err.c_str());
                 }
@@ -369,7 +369,7 @@ ProjectDialogResult showProjectManagerDialog(HWND parent,
     int w = 920, h = 545;
     EnableWindow(parent, FALSE);
     HWND hwnd = CreateWindowExA(WS_EX_DLGMODALFRAME, "BopCoreProjectMgrDlg",
-                                "BopCore - Project Manager (.bcproj), Pinout Datasheet & Matrix Studio",
+                                "BopCore - Project Manager (.bopproj), Pinout Datasheet & Matrix Studio",
                                 WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE,
                                 pr.left + ((pr.right - pr.left) - w) / 2,
                                 pr.top + ((pr.bottom - pr.top) - h) / 2,

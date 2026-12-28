@@ -7,7 +7,7 @@ namespace bopcore {
 
 struct IndustryImportResult {
     bool ok = false;
-    std::string detectedTool; // "bcproj", "keil", "cubemx", "platformio", "arduino", "mplabx", "zephyr", "fritzing", "wokwi", "firmware", "circuit"
+    std::string detectedTool; // "bopproj", "keil", "cubemx", "platformio", "arduino", "mplabx", "zephyr", "fritzing", "wokwi", "firmware", "circuit"
     BopProject project;
     std::string summary;
     std::vector<std::string> warnings;
@@ -15,7 +15,7 @@ struct IndustryImportResult {
 
 class IndustryImporter {
 public:
-    // Auto-detects and imports almost any electrical/embedded project, schematic, or firmware file into a BopProject (.bcproj).
+    // Auto-detects and imports almost any electrical/embedded project, schematic, or firmware file into a BopProject (.bopproj).
     static IndustryImportResult importAnyFile(const std::string& filePath);
 
     // Parses Motorola S-Record (.srec/.s19) or ELF32 (.elf) PT_LOAD image into flat binary.

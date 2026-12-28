@@ -89,8 +89,8 @@
         <RegistryValue Root="HKLM" Key="Software\bopcello\BopCore" Name="InstallFolderCleanup" Type="integer" Value="1" KeyPath="yes" />
         <RemoveFolder Id="RemoveEmptyInstallFolder" On="uninstall" />
       </Component>
-      <Component Id="BcprojFileAssoc" Guid="9b21e8f1-4c72-4a2b-8f1d-772a30a41901">
-        <RegistryValue Root="HKCU" Key="Software\Classes\.bcproj" Value="BopCore.Project" Type="string" KeyPath="yes" />
+      <Component Id="BopprojFileAssoc" Guid="9b21e8f1-4c72-4a2b-8f1d-772a30a41901">
+        <RegistryValue Root="HKCU" Key="Software\Classes\.bopproj" Value="BopCore.Project" Type="string" KeyPath="yes" />
         <RegistryValue Root="HKCU" Key="Software\Classes\BopCore.Project" Value="BopCore Project File" Type="string" />
         <RegistryValue Root="HKCU" Key="Software\Classes\BopCore.Project\DefaultIcon" Value="[INSTALLFOLDER]BopCore.exe,0" Type="string" />
         <RegistryValue Root="HKCU" Key="Software\Classes\BopCore.Project\shell\open\command" Value="&quot;[INSTALLFOLDER]BopCore.exe&quot; &quot;%1&quot;" Type="string" />
@@ -113,7 +113,7 @@
       <ComponentRef Id="ApplicationShortcut" />
       <ComponentRef Id="DesktopShortcut" />
       <ComponentRef Id="InstallFolderCleanup" />
-      <ComponentRef Id="BcprojFileAssoc" />
+      <ComponentRef Id="BopprojFileAssoc" />
       <ComponentRef Id="CleanupAppData" />
     </Feature>
 

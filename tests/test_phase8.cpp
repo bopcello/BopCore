@@ -46,7 +46,7 @@ int main() {
         std::cout << "[PASS] MCU PinDatabase & custom CSV/datasheet import verified.\n";
     }
 
-    // 2. .bcproj XML Wrapper + Zero-Rebuild Firmware Cache
+    // 2. .bopproj XML Wrapper + Zero-Rebuild Firmware Cache
     {
         BopProject proj = ProjectManager::createDefault("lpc2148", "LedBlinkTest");
         proj.sources[0].content = "digitalWrite(16, HIGH);\n";
@@ -64,6 +64,7 @@ int main() {
 
         std::string xml = ProjectManager::toXml(proj);
         assert(xml.find("<bopcore_project") != std::string::npos);
+        assert(xml.find("schemaVersion=\"1\"") != std::string::npos);
         assert(xml.find("<firmware_cache") != std::string::npos);
         assert(xml.find("<flat_binary") != std::string::npos);
 
@@ -85,7 +86,7 @@ int main() {
         // Editing source invalidates cache
         loaded.sources[0].content += "// edited\n";
         assert(!ProjectManager::isFirmwareCacheValid(loaded));
-        std::cout << "[PASS] .bcproj XML round-trip & zero-rebuild firmware cache verified.\n";
+        std::cout << "[PASS] .bopproj XML round-trip & zero-rebuild firmware cache verified.\n";
     }
 
     // 3. Industry-Wide Circuit & Project Importers (.circ, .asc, .cir, .kicad_sch, .sch Eagle, Wokwi)

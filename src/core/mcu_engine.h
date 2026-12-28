@@ -98,7 +98,7 @@ public:
     virtual std::vector<MemRegionInfo> memoryRegions() const = 0;
     virtual std::string takeUartOutput() = 0;
 
-    // Unified GPIO / Analog / Prebuilt Binary hooks for Circuit & .bcproj coupling
+    // Unified GPIO / Analog / Prebuilt Binary hooks for Circuit & .bopproj coupling
     virtual uint64_t readGpioOutputMask() const { return 0; }
     virtual uint64_t readGpioDirMask() const { return 0; }
     virtual void writeGpioInputMask(uint64_t externalHighMask, uint64_t drivenMask) {

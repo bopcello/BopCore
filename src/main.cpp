@@ -1,19 +1,16 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
-#include <windows.h>
+#include <algorithm>
 #include <commctrl.h>
 #include <commdlg.h>
-#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
 #include <unordered_set>
 #include <vector>
+#include <windows.h>
 
-#include <dbt.h>
-#include <memory>
-#include <unordered_map>
 #include "arm_asm.h"
 #include "arm_cpu.h"
 #include "bridge/bridge_manager.h"
@@ -36,6 +33,9 @@
 #include "ui/library_dialog.h"
 #include "ui/project_panel.h"
 #include "ui/sensor_panel.h"
+#include <dbt.h>
+#include <memory>
+#include <unordered_map>
 
 #include "ILexer.h"
 #include "Lexilla.h"
@@ -607,8 +607,8 @@ static void updateStatusBar() {
 static void refreshAllDebugViews(bool ensurePcVisible = true) {
   if (ensurePcVisible && !g_asmOut.codeAddrs.empty() && g_engine) {
     uint32_t pc = g_engine->getPC();
-    auto it =
-        std::lower_bound(g_asmOut.codeAddrs.begin(), g_asmOut.codeAddrs.end(), pc);
+    auto it = std::lower_bound(g_asmOut.codeAddrs.begin(),
+                               g_asmOut.codeAddrs.end(), pc);
     if (it != g_asmOut.codeAddrs.end()) {
       int idx = static_cast<int>(it - g_asmOut.codeAddrs.begin());
       RECT rc;
@@ -637,7 +637,8 @@ static void applyLoadedProject(bool preferCachedBinary = true) {
   g_engine = bopcore::createEngineForMcu(g_activeMcuId);
   g_engine->attachBridge(&g_bridge);
   g_breakpoints.clear();
-  for (uint32_t bp : g_project.firmware.breakpoints) g_breakpoints.insert(bp);
+  for (uint32_t bp : g_project.firmware.breakpoints)
+    g_breakpoints.insert(bp);
 
   if (!g_project.circuit.bopcktJson.empty()) {
     g_circuitSim.fromJson(g_project.circuit.bopcktJson);
@@ -645,7 +646,8 @@ static void applyLoadedProject(bool preferCachedBinary = true) {
   if (!g_project.hidMatrix.rowPins.empty()) {
     g_matrix.configure(g_project.hidMatrix, g_activeDatasheet);
   } else {
-    g_project.hidMatrix = bopcore::KeyboardMatrix::createDefault4x4Preset(g_activeMcuId);
+    g_project.hidMatrix =
+        bopcore::KeyboardMatrix::createDefault4x4Preset(g_activeMcuId);
     g_matrix.configure(g_project.hidMatrix, g_activeDatasheet);
   }
 
@@ -658,27 +660,35 @@ static void applyLoadedProject(bool preferCachedBinary = true) {
     SetWindowTextA(g_hwndMemAddr, mbuf);
   }
 
-  if (auto* sf = g_project.activeSource()) {
+  if (auto *sf = g_project.activeSource()) {
     g_currentFile = sf->path.empty() ? sf->name : sf->path;
     setEditorText(sf->content);
     EditorLang el = LANG_ASM;
-    if (sf->lang == "c" || sf->lang == "ino") el = LANG_C;
-    else if (sf->lang == "py") el = LANG_PYTHON;
-    else if (sf->lang == "rs") el = LANG_RUST;
+    if (sf->lang == "c" || sf->lang == "ino")
+      el = LANG_C;
+    else if (sf->lang == "py")
+      el = LANG_PYTHON;
+    else if (sf->lang == "rs")
+      el = LANG_RUST;
     applyEditorLanguage(el);
   }
 
   const bopcore::McuEntry *m = bopcore::McuCatalog::findById(g_activeMcuId);
-  std::string title = g_project.name + " [" + (m ? m->name : g_activeMcuId) + "] - BopCore";
+  std::string title =
+      g_project.name + " [" + (m ? m->name : g_activeMcuId) + "] - BopCore";
   SetWindowTextA(g_hwndMain, title.c_str());
 
-  if (preferCachedBinary && bopcore::ProjectManager::isFirmwareCacheValid(g_project)) {
+  if (preferCachedBinary &&
+      bopcore::ProjectManager::isFirmwareCacheValid(g_project)) {
     std::string cacheMsg;
-    if (bopcore::ProjectManager::loadCachedFirmwareIntoEngine(g_project, g_engine.get(), g_asmOut, cacheMsg)) {
+    if (bopcore::ProjectManager::loadCachedFirmwareIntoEngine(
+            g_project, g_engine.get(), g_asmOut, cacheMsg)) {
       g_addrToLineMap.clear();
       g_lineToAddrMap.clear();
-      for (const auto& kv : g_asmOut.addrToLine) g_addrToLineMap[kv.first] = kv.second;
-      for (const auto& kv : g_asmOut.lineToAddr) g_lineToAddrMap[kv.first] = kv.second;
+      for (const auto &kv : g_asmOut.addrToLine)
+        g_addrToLineMap[kv.first] = kv.second;
+      for (const auto &kv : g_asmOut.lineToAddr)
+        g_lineToAddrMap[kv.first] = kv.second;
       setOutputText("[ProjectManager] " + cacheMsg + "\r\n");
       g_disasmScroll = 0;
       refreshAllDebugViews(true);
@@ -689,8 +699,9 @@ static void applyLoadedProject(bool preferCachedBinary = true) {
 }
 
 static void loadSampleProject(int idx) {
-  if (idx < 0 || idx >= NUM_SAMPLES) return;
-  const auto& sp = SAMPLES[idx];
+  if (idx < 0 || idx >= NUM_SAMPLES)
+    return;
+  const auto &sp = SAMPLES[idx];
   g_project = bopcore::ProjectManager::createDefault(sp.mcuId, sp.name);
   g_circuitSim.clear();
 
@@ -698,12 +709,18 @@ static void loadSampleProject(int idx) {
     g_circuitSim.loadPreset(0);
   } else if (sp.circuitMode == 1) {
     // ESP32 Omnibridge: GPIO2 -> 220 -> LED -> GND, plus DAC15 -> Buzzer -> GND
-    int p2 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "GPIO2", 80, 90, 0, 2);
-    int r1 = g_circuitSim.addComponent(bopcore::CompType::Resistor, "220", 210, 90, 220.0);
-    int led = g_circuitSim.addComponent(bopcore::CompType::Led, "BridgeLED", 340, 90, 0);
-    int gnd = g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 460, 140, 0);
-    int dac = g_circuitSim.addComponent(bopcore::CompType::McuPin, "DAC15", 80, 200, 0, 255);
-    int buz = g_circuitSim.addComponent(bopcore::CompType::Buzzer, "Speaker", 260, 200, 0);
+    int p2 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "GPIO2", 80,
+                                       90, 0, 2);
+    int r1 = g_circuitSim.addComponent(bopcore::CompType::Resistor, "220", 210,
+                                       90, 220.0);
+    int led = g_circuitSim.addComponent(bopcore::CompType::Led, "BridgeLED",
+                                        340, 90, 0);
+    int gnd = g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 460,
+                                        140, 0);
+    int dac = g_circuitSim.addComponent(bopcore::CompType::McuPin, "DAC15", 80,
+                                        200, 0, 255);
+    int buz = g_circuitSim.addComponent(bopcore::CompType::Buzzer, "Speaker",
+                                        260, 200, 0);
     g_circuitSim.connectPins(p2, 0, r1, 0);
     g_circuitSim.connectPins(r1, 1, led, 0);
     g_circuitSim.connectPins(led, 1, gnd, 0);
@@ -711,38 +728,57 @@ static void loadSampleProject(int idx) {
     g_circuitSim.connectPins(buz, 1, gnd, 0);
   } else if (sp.circuitMode == 2) {
     // 1,008-Component Mega-Circuit + Live Oscilloscope
-    int p0 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "GPIO0", 40, 40, 0, 0);
-    int gnd = g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 40, 220, 0);
+    int p0 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "GPIO0", 40,
+                                       40, 0, 0);
+    int gnd =
+        g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 40, 220, 0);
     for (int i = 0; i < 251; ++i) {
-      int rA = g_circuitSim.addComponent(bopcore::CompType::Resistor, "RA", 130 + (i % 16) * 40, 40 + (i / 16) * 35, 1000.0);
-      int rB = g_circuitSim.addComponent(bopcore::CompType::Resistor, "RB", 130 + (i % 16) * 40, 60 + (i / 16) * 35, 1000.0);
-      int rC = g_circuitSim.addComponent(bopcore::CompType::Resistor, "RC", 130 + (i % 16) * 40, 80 + (i / 16) * 35, 220.0);
-      int led = g_circuitSim.addComponent(bopcore::CompType::Led, "D", 130 + (i % 16) * 40, 100 + (i / 16) * 35, 0.0);
+      int rA = g_circuitSim.addComponent(bopcore::CompType::Resistor, "RA",
+                                         130 + (i % 16) * 40,
+                                         40 + (i / 16) * 35, 1000.0);
+      int rB = g_circuitSim.addComponent(bopcore::CompType::Resistor, "RB",
+                                         130 + (i % 16) * 40,
+                                         60 + (i / 16) * 35, 1000.0);
+      int rC = g_circuitSim.addComponent(bopcore::CompType::Resistor, "RC",
+                                         130 + (i % 16) * 40,
+                                         80 + (i / 16) * 35, 220.0);
+      int led = g_circuitSim.addComponent(bopcore::CompType::Led, "D",
+                                          130 + (i % 16) * 40,
+                                          100 + (i / 16) * 35, 0.0);
       g_circuitSim.connectPins(p0, 0, rA, 0);
       g_circuitSim.connectPins(rA, 1, rB, 0);
       g_circuitSim.connectPins(rB, 1, rC, 0);
       g_circuitSim.connectPins(rC, 1, led, 0);
       g_circuitSim.connectPins(led, 1, gnd, 0);
     }
-    int rTail = g_circuitSim.addComponent(bopcore::CompType::Resistor, "RTail", 420, 40, 470.0);
-    int cTail = g_circuitSim.addComponent(bopcore::CompType::Capacitor, "CTail", 420, 120, 1e-6);
+    int rTail = g_circuitSim.addComponent(bopcore::CompType::Resistor, "RTail",
+                                          420, 40, 470.0);
+    int cTail = g_circuitSim.addComponent(bopcore::CompType::Capacitor, "CTail",
+                                          420, 120, 1e-6);
     g_circuitSim.connectPins(p0, 0, rTail, 0);
     g_circuitSim.connectPins(rTail, 1, cTail, 0);
     g_circuitSim.connectPins(cTail, 1, gnd, 0);
   } else if (sp.circuitMode == 3) {
     g_circuitSim.loadPreset(4);
-    g_circuitSim.addComponent(bopcore::CompType::McuPin, "PWM_GPIO0", 60, 260, 0, 0);
+    g_circuitSim.addComponent(bopcore::CompType::McuPin, "PWM_GPIO0", 60, 260,
+                              0, 0);
   } else if (sp.circuitMode == 4) {
     g_circuitSim.loadPreset(0);
-    g_project.hidMatrix = bopcore::KeyboardMatrix::createDefault4x4Preset(sp.mcuId);
+    g_project.hidMatrix =
+        bopcore::KeyboardMatrix::createDefault4x4Preset(sp.mcuId);
     g_project.hidMatrix.enabled = true;
   } else if (sp.circuitMode == 5) {
     // I2C Pull-Up + Line Capacitance Lab (GPIO4 = SDA/SCL)
-    int vcc = g_circuitSim.addComponent(bopcore::CompType::Vcc33V, "3.3V", 60, 80, 0);
-    int p4 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "I2C_GPIO4", 60, 180, 0, 4);
-    int rpu = g_circuitSim.addComponent(bopcore::CompType::Resistor, "Rpu_4k7", 200, 80, 4700.0);
-    int cbus = g_circuitSim.addComponent(bopcore::CompType::Capacitor, "Cbus_50pF", 340, 80, 50e-12);
-    int gnd = g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 460, 80, 0);
+    int vcc =
+        g_circuitSim.addComponent(bopcore::CompType::Vcc33V, "3.3V", 60, 80, 0);
+    int p4 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "I2C_GPIO4",
+                                       60, 180, 0, 4);
+    int rpu = g_circuitSim.addComponent(bopcore::CompType::Resistor, "Rpu_4k7",
+                                        200, 80, 4700.0);
+    int cbus = g_circuitSim.addComponent(bopcore::CompType::Capacitor,
+                                         "Cbus_50pF", 340, 80, 50e-12);
+    int gnd =
+        g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 460, 80, 0);
     g_circuitSim.connectPins(vcc, 0, rpu, 0);
     g_circuitSim.connectPins(rpu, 1, cbus, 0);
     g_circuitSim.connectPins(p4, 0, cbus, 0);
@@ -752,7 +788,8 @@ static void loadSampleProject(int idx) {
   }
 
   g_project.circuit.bopcktJson = g_circuitSim.toJson();
-  if (auto* sf = g_project.activeSource()) sf->content = sp.code;
+  if (auto *sf = g_project.activeSource())
+    sf->content = sp.code;
   applyLoadedProject(false);
   applyEditorLanguage(static_cast<EditorLang>(sp.editorLang));
   setEditorText(sp.code);
@@ -768,7 +805,7 @@ static void doAssemble() {
     g_running = false;
   }
   std::string src = getEditorText();
-  if (auto* sf = g_project.activeSource()) {
+  if (auto *sf = g_project.activeSource()) {
     sf->content = src;
     sf->sha256 = bopcore::PackManager::sha256Hex(src);
   }
@@ -778,8 +815,8 @@ static void doAssemble() {
   std::string intelHex;
   std::vector<uint8_t> flatBin;
 
-  std::string out = "Build target '" + g_engine->archSummary() +
-                    "' via " + g_engine->engineName() + "\r\n";
+  std::string out = "Build target '" + g_engine->archSummary() + "' via " +
+                    g_engine->engineName() + "\r\n";
 
   if (sl != bopcore::SourceLang::Asm) {
     if (sl == bopcore::SourceLang::C || sl == bopcore::SourceLang::ArduinoIno) {
@@ -810,8 +847,9 @@ static void doAssemble() {
     bopcore::TranspileResult tx =
         bopcore::LangHandler::prepareForExecution(src, sl, g_activeMcuId);
     buildSrc = tx.code;
-    out += std::string("Auto-translated ") + bopcore::LangHandler::langName(sl) +
-           " -> " + bopcore::LangHandler::archName(tx.targetArch) + " ASM\r\n";
+    out += std::string("Auto-translated ") +
+           bopcore::LangHandler::langName(sl) + " -> " +
+           bopcore::LangHandler::archName(tx.targetArch) + " ASM\r\n";
   }
 
   g_asmOut = g_engine->assemble(buildSrc);
@@ -829,7 +867,8 @@ static void doAssemble() {
 
   auto pinReports = bopcore::PinRouter::analyzeCodePinUsage(
       src, g_activeDatasheet, g_circuitSim, g_project.circuit.bindings);
-  std::string pinSummary = bopcore::PinRouter::formatAnalysisSummary(pinReports);
+  std::string pinSummary =
+      bopcore::PinRouter::formatAnalysisSummary(pinReports);
   if (!pinSummary.empty()) {
     out += pinSummary;
   }
@@ -859,7 +898,8 @@ static void doAssemble() {
     std::vector<uint32_t> bps(g_breakpoints.begin(), g_breakpoints.end());
     bopcore::ProjectManager::updateFirmwareCache(
         g_project, compilerUsed, g_asmOut, buildSrc, intelHex, flatBin, bps);
-    out += "[Cache] Firmware binary cached in .bcproj (no rebuild needed until code/MCU changes)\r\n";
+    out += "[Cache] Firmware binary cached in .bopproj (no rebuild needed "
+           "until code/MCU changes)\r\n";
   }
 
   for (const auto &m : g_asmOut.messages) {
@@ -912,7 +952,8 @@ static void doStepInto() {
   g_matrix.applyMatrixSignalsToMcu(g_engine.get());
   g_engine->step();
   bopcore::PinRouter::syncStep(g_engine.get(), g_activeDatasheet, g_circuitSim,
-                               &g_ngspice, &g_bridge, 0.01, g_project.circuit.bindings);
+                               &g_ngspice, &g_bridge, 0.01,
+                               g_project.circuit.bindings);
   std::string u = g_engine->takeUartOutput();
   if (!u.empty()) {
     appendOutput("UART: " + u + "\r\n");
@@ -980,15 +1021,18 @@ static void doRun() {
   if (!g_engine || g_running)
     return;
   if (!g_asmOut.success) {
-    // Try loading zero-rebuild firmware cache from .bcproj before running
-    if (auto* sf = g_project.activeSource()) sf->content = getEditorText();
+    // Try loading zero-rebuild firmware cache from .bopproj before running
+    if (auto *sf = g_project.activeSource())
+      sf->content = getEditorText();
     if (bopcore::ProjectManager::isFirmwareCacheValid(g_project)) {
       std::string msg;
-      if (bopcore::ProjectManager::loadCachedFirmwareIntoEngine(g_project, g_engine.get(), g_asmOut, msg)) {
+      if (bopcore::ProjectManager::loadCachedFirmwareIntoEngine(
+              g_project, g_engine.get(), g_asmOut, msg)) {
         appendOutput("[Cache] " + msg + "\r\n");
       }
     }
-    if (!g_asmOut.success) return;
+    if (!g_asmOut.success)
+      return;
   }
   if (g_engine->isHalted()) {
     doReset();
@@ -1586,10 +1630,11 @@ static void createMenuBar(HWND hwnd) {
   AppendMenuA(hFile, MF_STRING, ID_FILE_SAVE, "&Save File\tCtrl+S");
   AppendMenuA(hFile, MF_STRING, ID_FILE_SAVEAS, "Save File &As...");
   AppendMenuA(hFile, MF_SEPARATOR, 0, nullptr);
-  AppendMenuA(hFile, MF_STRING, ID_PROJ_NEW, "New &Project (.bcproj)...");
-  AppendMenuA(hFile, MF_STRING, ID_PROJ_OPEN, "Open P&roject (.bcproj)...");
-  AppendMenuA(hFile, MF_STRING, ID_PROJ_SAVE, "Save Pro&ject (.bcproj)...");
-  AppendMenuA(hFile, MF_STRING, ID_PROJ_IMPORT, "&Import Industry Project / Circuit...");
+  AppendMenuA(hFile, MF_STRING, ID_PROJ_NEW, "New &Project (.bopproj)...");
+  AppendMenuA(hFile, MF_STRING, ID_PROJ_OPEN, "Open P&roject (.bopproj)...");
+  AppendMenuA(hFile, MF_STRING, ID_PROJ_SAVE, "Save Pro&ject (.bopproj)...");
+  AppendMenuA(hFile, MF_STRING, ID_PROJ_IMPORT,
+              "&Import Industry Project / Circuit...");
   AppendMenuA(hFile, MF_SEPARATOR, 0, nullptr);
   AppendMenuA(hFile, MF_STRING, ID_FILE_EXIT, "E&xit");
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hFile), "&File");
@@ -1605,7 +1650,8 @@ static void createMenuBar(HWND hwnd) {
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hEdit), "&Edit");
 
   HMENU hProj = CreatePopupMenu();
-  AppendMenuA(hProj, MF_STRING, ID_PROJ_MANAGER, "&Project Manager, Datasheet && Matrix...\tCtrl+Shift+P");
+  AppendMenuA(hProj, MF_STRING, ID_PROJ_MANAGER,
+              "&Project Manager, Datasheet && Matrix...\tCtrl+Shift+P");
   AppendMenuA(hProj, MF_STRING, ID_BUILD_ASM, "&Build / Assemble\tF7");
   HMENU hSamples = CreatePopupMenu();
   for (int i = 0; i < NUM_SAMPLES; ++i) {
@@ -1654,18 +1700,23 @@ static void createMenuBar(HWND hwnd) {
               "Translate to Active MCU &Assembly");
   AppendMenuA(hTx, MF_SEPARATOR, 0, nullptr);
   AppendMenuA(hTx, MF_STRING, ID_TX_ARM_ASM, "Translate -> ARMv4T ASM (.s)");
-  AppendMenuA(hTx, MF_STRING, ID_TX_8051_ASM, "Translate -> Intel 8051 ASM (.asm)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_8051_ASM,
+              "Translate -> Intel 8051 ASM (.asm)");
   AppendMenuA(hTx, MF_STRING, ID_TX_AVR_ASM, "Translate -> AVR8 ASM (.asm)");
-  AppendMenuA(hTx, MF_STRING, ID_TX_Z80_ASM, "Translate -> Zilog Z80 ASM (.asm)");
-  AppendMenuA(hTx, MF_STRING, ID_TX_RISCV_ASM, "Translate -> RISC-V RV32 ASM (.s)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_Z80_ASM,
+              "Translate -> Zilog Z80 ASM (.asm)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_RISCV_ASM,
+              "Translate -> RISC-V RV32 ASM (.s)");
   AppendMenuA(hTx, MF_SEPARATOR, 0, nullptr);
   AppendMenuA(hTx, MF_STRING, ID_TX_C, "Translate -> Embedded &C (.c)");
   AppendMenuA(hTx, MF_STRING, ID_TX_INO, "Translate -> &Arduino (.ino)");
   AppendMenuA(hTx, MF_STRING, ID_TX_PY, "Translate -> Micro&Python (.py)");
   AppendMenuA(hTx, MF_STRING, ID_TX_RUST, "Translate -> Embedded &Rust (.rs)");
-  AppendMenuA(hTx, MF_STRING, ID_TX_SPIN, "Translate -> Propeller &Spin2 (.spin2)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_SPIN,
+              "Translate -> Propeller &Spin2 (.spin2)");
   AppendMenuA(hTx, MF_SEPARATOR, 0, nullptr);
-  AppendMenuA(hTx, MF_STRING, ID_TX_TOOLCHAINS, "Probe Installed &Toolchains...");
+  AppendMenuA(hTx, MF_STRING, ID_TX_TOOLCHAINS,
+              "Probe Installed &Toolchains...");
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hTx), "&Translate");
 
   HMENU hLib = CreatePopupMenu();
@@ -1812,14 +1863,16 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     SendMessageA(g_hwndMemGo, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi),
                  TRUE);
 
-    g_project = bopcore::ProjectManager::createDefault(g_activeMcuId, "LPC2148_Demo");
+    g_project =
+        bopcore::ProjectManager::createDefault(g_activeMcuId, "LPC2148_Demo");
     g_activeDatasheet = bopcore::McuPinDatabase::getDatasheet(g_activeMcuId);
     g_matrix.configure(g_project.hidMatrix, g_activeDatasheet);
     g_engine = bopcore::createEngineForMcu(g_activeMcuId);
     g_engine->attachBridge(&g_bridge);
 
     if (!g_startupFilePath.empty()) {
-      bopcore::IndustryImportResult ir = bopcore::IndustryImporter::importAnyFile(g_startupFilePath);
+      bopcore::IndustryImportResult ir =
+          bopcore::IndustryImporter::importAnyFile(g_startupFilePath);
       if (ir.ok) {
         g_project = std::move(ir.project);
         applyLoadedProject(true);
@@ -1900,7 +1953,8 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
   case WM_DEVICECHANGE:
     if (wParam == DBT_DEVICEARRIVAL || wParam == DBT_DEVICEREMOVECOMPLETE) {
       appendOutput(wParam == DBT_DEVICEARRIVAL
-                       ? "[USB] Device connected - open Peripherals -> USB Driver Hub to inspect.\r\n"
+                       ? "[USB] Device connected - open Peripherals -> USB "
+                         "Driver Hub to inspect.\r\n"
                        : "[USB] Device disconnected.\r\n");
     }
     return 0;
@@ -1927,8 +1981,9 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
           break;
         }
       }
-      bopcore::PinRouter::syncStep(g_engine.get(), g_activeDatasheet, g_circuitSim,
-                                   &g_ngspice, &g_bridge, 0.015, g_project.circuit.bindings);
+      bopcore::PinRouter::syncStep(g_engine.get(), g_activeDatasheet,
+                                   g_circuitSim, &g_ngspice, &g_bridge, 0.015,
+                                   g_project.circuit.bindings);
       std::string u = g_engine->takeUartOutput();
       if (!u.empty()) {
         appendOutput("UART: " + u + "\r\n");
@@ -2013,7 +2068,8 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       break;
 
     case ID_PROJ_NEW: {
-      g_project = bopcore::ProjectManager::createDefault(g_activeMcuId, "New_BopCore_Project");
+      g_project = bopcore::ProjectManager::createDefault(g_activeMcuId,
+                                                         "New_BopCore_Project");
       applyLoadedProject(false);
       break;
     }
@@ -2022,7 +2078,8 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       OPENFILENAMEA ofn{};
       ofn.lStructSize = sizeof(ofn);
       ofn.hwndOwner = hwnd;
-      ofn.lpstrFilter = "BopCore Project (*.bcproj)\0*.bcproj\0All Files (*.*)\0*.*\0";
+      ofn.lpstrFilter =
+          "BopCore Project (*.bopproj)\0*.bopproj\0All Files (*.*)\0*.*\0";
       ofn.lpstrFile = path;
       ofn.nMaxFile = MAX_PATH;
       ofn.Flags = OFN_FILEMUSTEXIST;
@@ -2033,31 +2090,39 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
           g_project = std::move(loaded);
           applyLoadedProject(true);
         } else {
-          MessageBoxA(hwnd, err.c_str(), "Open .bcproj Failed", MB_OK | MB_ICONERROR);
+          MessageBoxA(hwnd, err.c_str(), "Open .bopproj Failed",
+                      MB_OK | MB_ICONERROR);
         }
       }
       break;
     }
     case ID_PROJ_SAVE: {
-      if (auto* sf = g_project.activeSource()) sf->content = getEditorText();
+      if (auto *sf = g_project.activeSource())
+        sf->content = getEditorText();
       g_project.circuit.bopcktJson = g_circuitSim.toJson();
-      g_project.circuit.spiceNetlist = bopcore::CircuitImporter::exportSpiceNetlist(g_circuitSim, g_project.circuit.bindings, g_project.name);
-      char path[MAX_PATH] = "project.bcproj";
-      if (!g_project.filePath.empty()) std::snprintf(path, sizeof(path), "%s", g_project.filePath.c_str());
+      g_project.circuit.spiceNetlist =
+          bopcore::CircuitImporter::exportSpiceNetlist(
+              g_circuitSim, g_project.circuit.bindings, g_project.name);
+      char path[MAX_PATH] = "project.bopproj";
+      if (!g_project.filePath.empty())
+        std::snprintf(path, sizeof(path), "%s", g_project.filePath.c_str());
       OPENFILENAMEA ofn{};
       ofn.lStructSize = sizeof(ofn);
       ofn.hwndOwner = hwnd;
-      ofn.lpstrFilter = "BopCore Project (*.bcproj)\0*.bcproj\0All Files (*.*)\0*.*\0";
+      ofn.lpstrFilter =
+          "BopCore Project (*.bopproj)\0*.bopproj\0All Files (*.*)\0*.*\0";
       ofn.lpstrFile = path;
       ofn.nMaxFile = MAX_PATH;
-      ofn.lpstrDefExt = "bcproj";
+      ofn.lpstrDefExt = "bopproj";
       ofn.Flags = OFN_OVERWRITEPROMPT;
       if (GetSaveFileNameA(&ofn)) {
         std::string err;
         if (bopcore::ProjectManager::saveProject(g_project, path, err)) {
-          appendOutput(std::string("[ProjectManager] Saved .bcproj -> ") + path + "\r\n");
+          appendOutput(std::string("[ProjectManager] Saved .bopproj -> ") +
+                       path + "\r\n");
         } else {
-          MessageBoxA(hwnd, err.c_str(), "Save .bcproj Failed", MB_OK | MB_ICONERROR);
+          MessageBoxA(hwnd, err.c_str(), "Save .bopproj Failed",
+                      MB_OK | MB_ICONERROR);
         }
       }
       break;
@@ -2068,30 +2133,38 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       ofn.lStructSize = sizeof(ofn);
       ofn.hwndOwner = hwnd;
       ofn.lpstrFilter =
-          "All Electrical & MCU Files\0*.bcproj;*.uvproj;*.uvprojx;*.ioc;*.ini;*.circ;*.asc;*.net;*.cir;*.kicad_sch;*.sch;*.dig;*.sim1;*.fzz;*.json;*.hex;*.ihx;*.srec;*.elf;*.ino;*.c;*.py;*.rs;*.s;*.asm\0All Files (*.*)\0*.*\0";
+          "All Electrical & MCU "
+          "Files\0*.bopproj;*.uvproj;*.uvprojx;*.ioc;*.ini;*.circ;*.asc;*.net;*"
+          ".cir;*.kicad_sch;*.sch;*.dig;*.sim1;*.fzz;*.json;*.hex;*.ihx;*.srec;"
+          "*.elf;*.ino;*.c;*.py;*.rs;*.s;*.asm\0All Files (*.*)\0*.*\0";
       ofn.lpstrFile = path;
       ofn.nMaxFile = MAX_PATH;
       ofn.Flags = OFN_FILEMUSTEXIST;
       if (GetOpenFileNameA(&ofn)) {
-        bopcore::IndustryImportResult ir = bopcore::IndustryImporter::importAnyFile(path);
+        bopcore::IndustryImportResult ir =
+            bopcore::IndustryImporter::importAnyFile(path);
         if (ir.ok) {
           g_project = std::move(ir.project);
           applyLoadedProject(true);
           appendOutput("[Import] " + ir.summary + "\r\n");
         } else {
-          MessageBoxA(hwnd, ir.summary.c_str(), "Import Failed", MB_OK | MB_ICONWARNING);
+          MessageBoxA(hwnd, ir.summary.c_str(), "Import Failed",
+                      MB_OK | MB_ICONWARNING);
         }
       }
       break;
     }
     case ID_PROJ_MANAGER: {
-      if (auto* sf = g_project.activeSource()) sf->content = getEditorText();
+      if (auto *sf = g_project.activeSource())
+        sf->content = getEditorText();
       g_project.circuit.bopcktJson = g_circuitSim.toJson();
-      auto res = bopcore::showProjectManagerDialog(hwnd, g_hInst, &g_project, &g_circuitSim, &g_matrix, g_engine.get());
+      auto res = bopcore::showProjectManagerDialog(
+          hwnd, g_hInst, &g_project, &g_circuitSim, &g_matrix, g_engine.get());
       if (res.loadedNewProject) {
         applyLoadedProject(true);
       } else if (res.datasheetUpdated) {
-        g_activeDatasheet = bopcore::McuPinDatabase::getDatasheet(g_activeMcuId);
+        g_activeDatasheet =
+            bopcore::McuPinDatabase::getDatasheet(g_activeMcuId);
         g_matrix.configure(g_project.hidMatrix, g_activeDatasheet);
       }
       refreshAllDebugViews(false);
@@ -2179,8 +2252,8 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       break;
     case ID_PERIPH_CIRCUIT:
       bopcore::showCircuitStudioDialog(hwnd, g_hInst, &g_circuitSim,
-                                       g_engine.get(), &g_bridge,
-                                       &g_project, &g_ngspice, &g_matrix);
+                                       g_engine.get(), &g_bridge, &g_project,
+                                       &g_ngspice, &g_matrix);
       refreshAllDebugViews(false);
       break;
     case ID_PERIPH_SENSORS:
@@ -2205,34 +2278,54 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       std::string src = getEditorText();
       bopcore::SourceLang fromL = editorLangToSourceLang(g_currentLang, src);
       bopcore::SourceLang toL = bopcore::SourceLang::Asm;
-      bopcore::TargetArch arch = bopcore::LangHandler::archForMcuId(g_activeMcuId);
+      bopcore::TargetArch arch =
+          bopcore::LangHandler::archForMcuId(g_activeMcuId);
       EditorLang edLang = LANG_ASM;
 
-      if (id == ID_TX_ARM_ASM) arch = bopcore::TargetArch::Arm;
-      else if (id == ID_TX_8051_ASM) arch = bopcore::TargetArch::Mcs51;
-      else if (id == ID_TX_AVR_ASM) arch = bopcore::TargetArch::Avr;
-      else if (id == ID_TX_Z80_ASM) arch = bopcore::TargetArch::Z80;
-      else if (id == ID_TX_RISCV_ASM) arch = bopcore::TargetArch::RiscV;
-      else if (id == ID_TX_C) { toL = bopcore::SourceLang::C; edLang = LANG_C; }
-      else if (id == ID_TX_INO) { toL = bopcore::SourceLang::ArduinoIno; edLang = LANG_C; }
-      else if (id == ID_TX_PY) { toL = bopcore::SourceLang::Python; edLang = LANG_PYTHON; }
-      else if (id == ID_TX_RUST) { toL = bopcore::SourceLang::Rust; edLang = LANG_RUST; }
-      else if (id == ID_TX_SPIN) { toL = bopcore::SourceLang::Spin; edLang = LANG_ASM; }
+      if (id == ID_TX_ARM_ASM)
+        arch = bopcore::TargetArch::Arm;
+      else if (id == ID_TX_8051_ASM)
+        arch = bopcore::TargetArch::Mcs51;
+      else if (id == ID_TX_AVR_ASM)
+        arch = bopcore::TargetArch::Avr;
+      else if (id == ID_TX_Z80_ASM)
+        arch = bopcore::TargetArch::Z80;
+      else if (id == ID_TX_RISCV_ASM)
+        arch = bopcore::TargetArch::RiscV;
+      else if (id == ID_TX_C) {
+        toL = bopcore::SourceLang::C;
+        edLang = LANG_C;
+      } else if (id == ID_TX_INO) {
+        toL = bopcore::SourceLang::ArduinoIno;
+        edLang = LANG_C;
+      } else if (id == ID_TX_PY) {
+        toL = bopcore::SourceLang::Python;
+        edLang = LANG_PYTHON;
+      } else if (id == ID_TX_RUST) {
+        toL = bopcore::SourceLang::Rust;
+        edLang = LANG_RUST;
+      } else if (id == ID_TX_SPIN) {
+        toL = bopcore::SourceLang::Spin;
+        edLang = LANG_ASM;
+      }
 
-      bopcore::TranspileResult tx = bopcore::LangHandler::transpile(src, fromL, toL, arch);
+      bopcore::TranspileResult tx =
+          bopcore::LangHandler::transpile(src, fromL, toL, arch);
       setEditorText(tx.code);
       applyEditorLanguage(edLang);
-      setOutputText(std::string("Translated ") + bopcore::LangHandler::langName(fromL) +
-                    " -> " + bopcore::LangHandler::langName(toL) + " (" +
+      setOutputText(std::string("Translated ") +
+                    bopcore::LangHandler::langName(fromL) + " -> " +
+                    bopcore::LangHandler::langName(toL) + " (" +
                     bopcore::LangHandler::archName(arch) + ")\r\n");
-      if (toL == bopcore::SourceLang::Asm) doAssemble();
+      if (toL == bopcore::SourceLang::Asm)
+        doAssemble();
       break;
     }
 
     case ID_TX_TOOLCHAINS: {
       auto list = bopcore::LangHandler::detectToolchains();
-      setOutputText(bopcore::CompilerRunner::toolchainInventoryReport() + "\r\n" +
-                    bopcore::LangHandler::formatToolchainReport(list));
+      setOutputText(bopcore::CompilerRunner::toolchainInventoryReport() +
+                    "\r\n" + bopcore::LangHandler::formatToolchainReport(list));
       break;
     }
 
@@ -2242,7 +2335,8 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       if (sel.accepted) {
         g_activeMcuId = sel.mcuId;
         g_project.mcuId = sel.mcuId;
-        g_activeDatasheet = bopcore::McuPinDatabase::getDatasheet(g_activeMcuId);
+        g_activeDatasheet =
+            bopcore::McuPinDatabase::getDatasheet(g_activeMcuId);
         g_project.clockHz = g_activeDatasheet.nominalClockHz;
         g_project.vccMv = g_activeDatasheet.vrefMv;
         g_project.adcBits = g_activeDatasheet.adcResolutionBits;
@@ -2282,26 +2376,28 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     }
 
     case ID_HELP_ABOUT:
-      MessageBoxA(hwnd,
-                  "BopCore v4.0.0 - Universal Microcontroller Emulator, Compiler & Circuit IDE\n"
-                  "by bopcello\n\n"
-                  "124+ MCUs across 8-bit, 16-bit, 32-bit ARM, Xtensa, RISC-V, "
-                  "and Automotive/Industrial families, with bundled TinyCC, SDCC, "
-                  "Arduino CLI, ngspice + XSPICE, .bcproj Project Manager, "
-                  "Any-to-Any Language Handler, Virtual Sensors, Hardware Bridge, "
-                  "and Tinkercad-style Circuit Studio.\n\n"
-                  "Shortcuts:\n"
-                  "  Ctrl+Shift+P : Project Manager, Datasheet & Matrix\n"
-                  "  Ctrl+Shift+L : MCU Library Explorer & Downloader\n"
-                  "  Ctrl+Shift+C : Interactive Circuit & MNA Simulator\n"
-                  "  Ctrl+Shift+S : Virtual Sensors & Hardware Bridge\n"
-                  "  Ctrl+Shift+D : USB Driver Hub & COM Ports\n"
-                  "  F7           : Build / Compile / Assemble\n"
-                  "  F5 / Esc     : Run / Stop\n"
-                  "  Ctrl+F5      : Reset CPU\n"
-                  "  F11 / F10    : Step Into / Step Over\n"
-                  "  F9           : Toggle Breakpoint",
-                  "About BopCore", MB_OK | MB_ICONINFORMATION);
+      MessageBoxA(
+          hwnd,
+          "BopCore v5.0.0 - Universal Microcontroller Emulator, Compiler & "
+          "Circuit IDE\n"
+          "by bopcello\n\n"
+          "124+ MCUs across 8-bit, 16-bit, 32-bit ARM, Xtensa, RISC-V, "
+          "and Automotive/Industrial families, with bundled TinyCC, SDCC, "
+          "Arduino CLI, ngspice + XSPICE, .bopproj Project Manager, "
+          "Any-to-Any Language Handler, Virtual Sensors, Hardware Bridge, "
+          "and Tinkercad-style Circuit Studio.\n\n"
+          "Shortcuts:\n"
+          "  Ctrl+Shift+P : Project Manager, Datasheet & Matrix\n"
+          "  Ctrl+Shift+L : MCU Library Explorer & Downloader\n"
+          "  Ctrl+Shift+C : Interactive Circuit & MNA Simulator\n"
+          "  Ctrl+Shift+S : Virtual Sensors & Hardware Bridge\n"
+          "  Ctrl+Shift+D : USB Driver Hub & COM Ports\n"
+          "  F7           : Build / Compile / Assemble\n"
+          "  F5 / Esc     : Run / Stop\n"
+          "  Ctrl+F5      : Reset CPU\n"
+          "  F11 / F10    : Step Into / Step Over\n"
+          "  F9           : Toggle Breakpoint",
+          "About BopCore", MB_OK | MB_ICONINFORMATION);
       break;
     }
     return 0;
@@ -2321,8 +2417,10 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR lpCmdLine, int nCmdShow) {
   enableDpiAwareness();
   if (lpCmdLine && lpCmdLine[0]) {
     std::string arg = lpCmdLine;
-    if (arg.size() >= 2 && arg.front() == '"' && arg.back() == '"') arg = arg.substr(1, arg.size() - 2);
-    if (!arg.empty()) g_startupFilePath = arg;
+    if (arg.size() >= 2 && arg.front() == '"' && arg.back() == '"')
+      arg = arg.substr(1, arg.size() - 2);
+    if (!arg.empty())
+      g_startupFilePath = arg;
   }
   g_hInst = hInst;
   INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_BAR_CLASSES};
@@ -2332,11 +2430,10 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR lpCmdLine, int nCmdShow) {
   g_hScintilla = LoadLibraryA("Scintilla.dll");
   g_hLexilla = LoadLibraryA("Lexilla.dll");
   if (!g_hScintilla || !g_hLexilla) {
-    MessageBoxA(
-        nullptr,
-        "Failed to load Scintilla.dll or Lexilla.dll.\n"
-        "Keep both DLL files in the same folder as BopCore.exe.",
-        "Missing Editor DLL", MB_OK | MB_ICONERROR);
+    MessageBoxA(nullptr,
+                "Failed to load Scintilla.dll or Lexilla.dll.\n"
+                "Keep both DLL files in the same folder as BopCore.exe.",
+                "Missing Editor DLL", MB_OK | MB_ICONERROR);
     return 1;
   }
   g_createLexer = reinterpret_cast<Lexilla::CreateLexerFn>(
@@ -2369,12 +2466,11 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR lpCmdLine, int nCmdShow) {
   int winW = std::min(S(1280), static_cast<int>(wa.right - wa.left));
   int winH = std::min(S(780), static_cast<int>(wa.bottom - wa.top));
 
-  g_hwndMain =
-      CreateWindowExA(0, "KeilMainWnd", "main.s [LPC2148] - BopCore",
-                      WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
-                      wa.left + (wa.right - wa.left - winW) / 2,
-                      wa.top + (wa.bottom - wa.top - winH) / 2, winW, winH,
-                      nullptr, nullptr, hInst, nullptr);
+  g_hwndMain = CreateWindowExA(0, "KeilMainWnd", "main.s [LPC2148] - BopCore",
+                               WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+                               wa.left + (wa.right - wa.left - winW) / 2,
+                               wa.top + (wa.bottom - wa.top - winH) / 2, winW,
+                               winH, nullptr, nullptr, hInst, nullptr);
 
   ShowWindow(g_hwndMain, nCmdShow);
   UpdateWindow(g_hwndMain);
