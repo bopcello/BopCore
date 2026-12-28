@@ -2,100 +2,131 @@
 
 struct SampleProg {
     const char* name;
+    const char* mcuId;
+    int editorLang;   // 0=ASM, 1=C/INO, 2=Python, 3=Rust
+    int circuitMode;  // 0=Preset0, 1=Esp32Bridge, 2=Mega1008, 3=Preset4Motor, 4=Matrix4x4, 5=I2cBus, 6=Preset1RC
     const char* code;
 };
 
 static const SampleProg SAMPLES[] = {
     {
-        "1. Factorial & Arithmetic (LPC2148)",
-        "; LPC2148 ARM7TDMI-S Assembly - Factorial of N\r\n"
-        "        AREA    RESET, CODE, READONLY\r\n"
-        "        ENTRY\r\n"
+        "1. ESP32 Omnibridge: Camera, 4-Corner Touch, Mic, DAC, WiFi & BLE",
+        "esp32",
+        1, // C / Arduino .ino
+        1, // Esp32Bridge circuit (GPIO2 LED + DAC15 Buzzer + Touch/Button)
+        "// BopCore Showcase 1: Full Windows Host Hardware Bridge on ESP32\r\n"
+        "// Open Virtual Sensors (Ctrl+Shift+S) & Circuit Studio (Ctrl+Shift+C)!\r\n"
+        "//   - Webcam Luma -> readCamera()\r\n"
+        "//   - PC Microphone -> readMicADC()\r\n"
+        "//   - PC Speakers <- writeDAC(sample)\r\n"
+        "//   - 4-Corner Touchpad / Keys -> readKeyboard() (bits 0..3 = Touch0..3)\r\n"
+        "//   - PC Wi-Fi & Bluetooth -> wifiStatus() / bleStatus()\r\n"
         "\r\n"
-        "START   MOV     R0, #5          ; N = 5\r\n"
-        "        MOV     R1, #1          ; Result = 1\r\n"
-        "LOOP    CMP     R0, #1          ; Compare R0 with 1\r\n"
-        "        BLE     DONE            ; If R0 <= 1, exit loop\r\n"
-        "        MUL     R2, R1, R0      ; R2 = R1 * R0\r\n"
-        "        MOV     R1, R2          ; R1 = R2\r\n"
-        "        SUB     R0, R0, #1      ; R0--\r\n"
-        "        B       LOOP\r\n"
-        "\r\n"
-        "DONE    LDR     R3, =0x40000000 ; SRAM base address\r\n"
-        "        STR     R1, [R3]        ; Store 5! = 120 (0x78) in SRAM\r\n"
-        "        SWI     0x11            ; Halt\r\n"
-        "        END\r\n"
+        "cam = readCamera()\r\n"
+        "mic = readMicADC()\r\n"
+        "touch = readKeyboard()\r\n"
+        "wf = wifiStatus()\r\n"
+        "ble = bleStatus()\r\n"
+        "dac_out = mic + 512\r\n"
+        "writeDAC(2048)\r\n"
+        "gpio 2 = HIGH\r\n"
+        "Serial.println(\"ESP32_OMNIBRIDGE_READY\")\r\n"
     },
     {
-        "2. Array Sum in SRAM (0x40000000)",
-        "; Sum 5 words in LPC2148 SRAM (0x40000000)\r\n"
-        "        AREA    PROG, CODE, READONLY\r\n"
-        "        ENTRY\r\n"
+        "2. Polyglot Calculator: Identical ASM Across C/Py/Rust/INO (STM32F4)",
+        "stm32f407vg",
+        2, // Python
+        0, // Preset 0 (GPIO0 LED)
+        "# BopCore Showcase 2: Any-Language to Identical Target ASM (STM32F407VG)\r\n"
+        "# Try Translate -> To Embedded C / Rust / Arduino .ino / Spin2 and hit F7!\r\n"
+        "# Every language lowers to identical ARM Cortex-M4 arithmetic & GPIO code.\r\n"
         "\r\n"
-        "        LDR     R0, =0x40000000 ; Destination in SRAM\r\n"
-        "        MOV     R1, #10\r\n"
-        "        STR     R1, [R0], #4\r\n"
-        "        MOV     R1, #20\r\n"
-        "        STR     R1, [R0], #4\r\n"
-        "        MOV     R1, #30\r\n"
-        "        STR     R1, [R0], #4\r\n"
-        "        MOV     R1, #40\r\n"
-        "        STR     R1, [R0], #4\r\n"
-        "\r\n"
-        "        LDR     R0, =0x40000000 ; Reset pointer\r\n"
-        "        MOV     R2, #4          ; Count = 4\r\n"
-        "        MOV     R3, #0          ; Sum = 0\r\n"
-        "SUM_LP  LDR     R4, [R0], #4\r\n"
-        "        ADD     R3, R3, R4\r\n"
-        "        SUBS    R2, R2, #1\r\n"
-        "        BNE     SUM_LP\r\n"
-        "        STR     R3, [R0]        ; Store sum (100 = 0x64) at 0x40000010\r\n"
-        "        SWI     0x11\r\n"
-        "        END\r\n"
+        "a = 15\r\n"
+        "b = 27\r\n"
+        "sum = a + b\r\n"
+        "diff = b - a\r\n"
+        "prod = a * 2\r\n"
+        "gpio 0 = HIGH\r\n"
+        "print(\"CALC_42\")\r\n"
     },
     {
-        "3. LPC2148 GPIO0 Blink (IOPIN0/IOSET0/IOCLR0)",
-        "; LPC2148 GPIO Port 0 Blink Example\r\n"
-        "        AREA    GPIO_DEMO, CODE, READONLY\r\n"
-        "        ENTRY\r\n"
+        "3. 1,008-Component Mega-Circuit & Live Oscilloscope (ATmega328P)",
+        "atmega328p",
+        1, // C / Arduino .ino
+        2, // Mega1008 (1,008-component parallel LED/Resistor/RC array + Scope)
+        "// BopCore Showcase 3: 1,008-Component MNA Circuit & Live Oscilloscope\r\n"
+        "// Press Ctrl+Shift+C to inspect 1,008 live parts + 2-channel Scope!\r\n"
         "\r\n"
-        "        LDR     R0, =PINSEL0    ; 0xE002C000\r\n"
-        "        MOV     R1, #0\r\n"
-        "        STR     R1, [R0]        ; P0.0..P0.15 as GPIO\r\n"
-        "\r\n"
-        "        LDR     R0, =IO0DIR     ; 0xE0028008\r\n"
-        "        LDR     R1, =0x000000FF ; P0.0..P0.7 Output\r\n"
-        "        STR     R1, [R0]\r\n"
-        "\r\n"
-        "        LDR     R2, =IO0SET     ; 0xE0028004\r\n"
-        "        LDR     R3, =IO0CLR     ; 0xE002800C\r\n"
-        "        MOV     R4, #0x55\r\n"
-        "        STR     R4, [R2]        ; Set bits 0x55 on IOPIN0\r\n"
-        "        MOV     R4, #0x05\r\n"
-        "        STR     R4, [R3]        ; Clear bits 0x05 -> IOPIN0 = 0x50\r\n"
-        "        SWI     0x11\r\n"
-        "        END\r\n"
+        "digitalWrite(0, HIGH)\r\n"
+        "Serial.println(\"MEGA_1008_ACTIVE\")\r\n"
     },
     {
-        "4. Subroutine Call & Stack (BL / PUSH / POP)",
-        "; Subroutine & Stack Demo (SP = 0x40008000)\r\n"
-        "        AREA    SUB_DEMO, CODE, READONLY\r\n"
-        "        ENTRY\r\n"
+        "4. PWM Servo & NPN DC Motor Driver Stage (LPC2148)",
+        "lpc2148",
+        1, // C / Arduino .ino
+        3, // Preset 4 Motor + McuPin 0
+        "// BopCore Showcase 4: PWM Duty Control & NPN DC Motor Driver (LPC2148)\r\n"
+        "// Press Ctrl+Shift+C and click the Gate Switch to spin the DC Fan!\r\n"
         "\r\n"
-        "MAIN    MOV     R0, #6\r\n"
-        "        MOV     R1, #7\r\n"
-        "        BL      CALC            ; R0 = (R0 * R1) + 10\r\n"
-        "        LDR     R2, =0x40000000\r\n"
-        "        STR     R0, [R2]        ; Store 52 (0x34)\r\n"
-        "        SWI     0x11\r\n"
+        "analogWrite(0, 192)\r\n"
+        "gpio 0 = HIGH\r\n"
+    },
+    {
+        "5. 4x4 Hardware Keyboard Matrix Scanner (RP2040)",
+        "rp2040",
+        2, // Python
+        4, // 4x4 Matrix pins
+        "# BopCore Showcase 5: 4x4 Electrical Keyboard Matrix Scan (RP2040)\r\n"
+        "# Open Project Manager (Ctrl+Shift+P) to click the 4x4 Virtual Keypad!\r\n"
         "\r\n"
-        "CALC    PUSH    {R4, LR}\r\n"
-        "        MUL     R4, R0, R1\r\n"
-        "        ADD     R0, R4, #10\r\n"
-        "        POP     {R4, PC}\r\n"
-        "        END\r\n"
+        "gpio 0 = LOW\r\n"
+        "kbd = readKeyboard()\r\n"
+        "print(\"MATRIX_SCAN_READY\")\r\n"
+    },
+    {
+        "6. I2C Bus & Line Capacitance Integrity Lab (ESP32-C3 RISC-V)",
+        "esp32c3",
+        2, // Python
+        5, // I2C Pull-Up + Capacitance Bus
+        "# BopCore Showcase 6: I2C Bus & Line Capacitance Rise-Time Lab (ESP32-C3)\r\n"
+        "# Circuit has 3.3V -> 4.7k Pull-Up -> I2C Bus Cap (50pF) -> GND.\r\n"
+        "# Open Ctrl+Shift+C to watch ngspice/MNA rise-time vs bus capacitance!\r\n"
+        "\r\n"
+        "i2c.writeto(0x3C, b'\\x00')\r\n"
+        "gpio 4 = HIGH\r\n"
+        "print(\"I2C_BUS_OK\")\r\n"
+    },
+    {
+        "7. Real SDCC C -> Intel HEX 8051 Firmware (AT89C51)",
+        "at89c51",
+        1, // C
+        0, // Preset 0
+        "/* BopCore Showcase 7: Real Bundled SDCC (-mmcs51) -> Intel HEX */\r\n"
+        "/* Hit F7 to compile with bundled sdcc.exe and run on Intel 8051! */\r\n"
+        "\r\n"
+        "gpio 0 = HIGH\r\n"
+        "a = 20\r\n"
+        "b = 22\r\n"
+        "res = a + b\r\n"
+    },
+    {
+        "8. Automotive TriCore Sensor Fusion: Temp, ToF, IMU & Pressure (TC397)",
+        "tc397",
+        3, // Rust
+        6, // Preset 1 RC Scope
+        "// BopCore Showcase 8: Embedded Rust Sensor Fusion on Infineon AURIX TC397\r\n"
+        "// Open Virtual Sensors (Ctrl+Shift+S) & set Sine/Triangle waveforms!\r\n"
+        "\r\n"
+        "fn main() {\r\n"
+        "    let mut temp = readTemp();\r\n"
+        "    let mut tof = readToF();\r\n"
+        "    let mut imu = readIMU();\r\n"
+        "    let mut press = readPressure();\r\n"
+        "    let mut pot = readPot();\r\n"
+        "    gpio 0 = HIGH\r\n"
+        "    println!(\"TC397_FUSION_OK\");\r\n"
+        "}\r\n"
     }
 };
 
 static constexpr int NUM_SAMPLES = sizeof(SAMPLES) / sizeof(SAMPLES[0]);
-

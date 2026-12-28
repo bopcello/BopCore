@@ -688,6 +688,78 @@ static void applyLoadedProject(bool preferCachedBinary = true) {
   doAssemble();
 }
 
+static void loadSampleProject(int idx) {
+  if (idx < 0 || idx >= NUM_SAMPLES) return;
+  const auto& sp = SAMPLES[idx];
+  g_project = bopcore::ProjectManager::createDefault(sp.mcuId, sp.name);
+  g_circuitSim.clear();
+
+  if (sp.circuitMode == 0) {
+    g_circuitSim.loadPreset(0);
+  } else if (sp.circuitMode == 1) {
+    // ESP32 Omnibridge: GPIO2 -> 220 -> LED -> GND, plus DAC15 -> Buzzer -> GND
+    int p2 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "GPIO2", 80, 90, 0, 2);
+    int r1 = g_circuitSim.addComponent(bopcore::CompType::Resistor, "220", 210, 90, 220.0);
+    int led = g_circuitSim.addComponent(bopcore::CompType::Led, "BridgeLED", 340, 90, 0);
+    int gnd = g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 460, 140, 0);
+    int dac = g_circuitSim.addComponent(bopcore::CompType::McuPin, "DAC15", 80, 200, 0, 255);
+    int buz = g_circuitSim.addComponent(bopcore::CompType::Buzzer, "Speaker", 260, 200, 0);
+    g_circuitSim.connectPins(p2, 0, r1, 0);
+    g_circuitSim.connectPins(r1, 1, led, 0);
+    g_circuitSim.connectPins(led, 1, gnd, 0);
+    g_circuitSim.connectPins(dac, 0, buz, 0);
+    g_circuitSim.connectPins(buz, 1, gnd, 0);
+  } else if (sp.circuitMode == 2) {
+    // 1,008-Component Mega-Circuit + Live Oscilloscope
+    int p0 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "GPIO0", 40, 40, 0, 0);
+    int gnd = g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 40, 220, 0);
+    for (int i = 0; i < 251; ++i) {
+      int rA = g_circuitSim.addComponent(bopcore::CompType::Resistor, "RA", 130 + (i % 16) * 40, 40 + (i / 16) * 35, 1000.0);
+      int rB = g_circuitSim.addComponent(bopcore::CompType::Resistor, "RB", 130 + (i % 16) * 40, 60 + (i / 16) * 35, 1000.0);
+      int rC = g_circuitSim.addComponent(bopcore::CompType::Resistor, "RC", 130 + (i % 16) * 40, 80 + (i / 16) * 35, 220.0);
+      int led = g_circuitSim.addComponent(bopcore::CompType::Led, "D", 130 + (i % 16) * 40, 100 + (i / 16) * 35, 0.0);
+      g_circuitSim.connectPins(p0, 0, rA, 0);
+      g_circuitSim.connectPins(rA, 1, rB, 0);
+      g_circuitSim.connectPins(rB, 1, rC, 0);
+      g_circuitSim.connectPins(rC, 1, led, 0);
+      g_circuitSim.connectPins(led, 1, gnd, 0);
+    }
+    int rTail = g_circuitSim.addComponent(bopcore::CompType::Resistor, "RTail", 420, 40, 470.0);
+    int cTail = g_circuitSim.addComponent(bopcore::CompType::Capacitor, "CTail", 420, 120, 1e-6);
+    g_circuitSim.connectPins(p0, 0, rTail, 0);
+    g_circuitSim.connectPins(rTail, 1, cTail, 0);
+    g_circuitSim.connectPins(cTail, 1, gnd, 0);
+  } else if (sp.circuitMode == 3) {
+    g_circuitSim.loadPreset(4);
+    g_circuitSim.addComponent(bopcore::CompType::McuPin, "PWM_GPIO0", 60, 260, 0, 0);
+  } else if (sp.circuitMode == 4) {
+    g_circuitSim.loadPreset(0);
+    g_project.hidMatrix = bopcore::KeyboardMatrix::createDefault4x4Preset(sp.mcuId);
+    g_project.hidMatrix.enabled = true;
+  } else if (sp.circuitMode == 5) {
+    // I2C Pull-Up + Line Capacitance Lab (GPIO4 = SDA/SCL)
+    int vcc = g_circuitSim.addComponent(bopcore::CompType::Vcc33V, "3.3V", 60, 80, 0);
+    int p4 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "I2C_GPIO4", 60, 180, 0, 4);
+    int rpu = g_circuitSim.addComponent(bopcore::CompType::Resistor, "Rpu_4k7", 200, 80, 4700.0);
+    int cbus = g_circuitSim.addComponent(bopcore::CompType::Capacitor, "Cbus_50pF", 340, 80, 50e-12);
+    int gnd = g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 460, 80, 0);
+    g_circuitSim.connectPins(vcc, 0, rpu, 0);
+    g_circuitSim.connectPins(rpu, 1, cbus, 0);
+    g_circuitSim.connectPins(p4, 0, cbus, 0);
+    g_circuitSim.connectPins(cbus, 1, gnd, 0);
+  } else {
+    g_circuitSim.loadPreset(1);
+  }
+
+  g_project.circuit.bopcktJson = g_circuitSim.toJson();
+  if (auto* sf = g_project.activeSource()) sf->content = sp.code;
+  applyLoadedProject(false);
+  applyEditorLanguage(static_cast<EditorLang>(sp.editorLang));
+  setEditorText(sp.code);
+  SendMessageA(g_hwndSampleCombo, CB_SETCURSEL, idx, 0);
+  doAssemble();
+}
+
 static void doAssemble() {
   if (!g_engine)
     return;
@@ -1755,9 +1827,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       }
     }
 
-    if (auto* sf = g_project.activeSource()) sf->content = SAMPLES[0].code;
-    setEditorText(SAMPLES[0].code);
-    doAssemble();
+    loadSampleProject(0);
     return 0;
   }
 
@@ -1904,9 +1974,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       int sel =
           static_cast<int>(SendMessageA(g_hwndSampleCombo, CB_GETCURSEL, 0, 0));
       if (sel >= 0 && sel < NUM_SAMPLES) {
-        setEditorText(SAMPLES[sel].code);
-        g_breakpoints.clear();
-        doAssemble();
+        loadSampleProject(sel);
       }
       return 0;
     }
@@ -1920,10 +1988,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     }
     if (id >= ID_SAMPLE_BASE && id < ID_SAMPLE_BASE + NUM_SAMPLES) {
       int idx = id - ID_SAMPLE_BASE;
-      SendMessageA(g_hwndSampleCombo, CB_SETCURSEL, idx, 0);
-      setEditorText(SAMPLES[idx].code);
-      g_breakpoints.clear();
-      doAssemble();
+      loadSampleProject(idx);
       return 0;
     }
 
