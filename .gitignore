@@ -13,6 +13,7 @@ tests/test_catalog.exe
 tests/test_engines.exe
 tests/test_circuit_compiler.exe
 tests/test_phase8.exe
+tests/test_comprehensive.exe
 imgui.ini
 .cache/
 INSTALL TEST/

@@ -232,7 +232,7 @@ bool CircuitSimulator::solveLinearSystem(std::vector<std::vector<double>>& A,
 }
 
 void CircuitSimulator::step(double dt, uint32_t mcuGpioState, uint32_t mcuDac12Bit, IBridgeBus* bridge) {
-    dt = std::clamp(dt, 1e-5, 0.05);
+    dt = std::clamp(dt, 1e-9, 0.05);
     time_ += dt;
     int numNodes = rebuildNets();
     int unknownNodes = std::max(0, numNodes - 1); // node 0 is GND
@@ -293,7 +293,7 @@ void CircuitSimulator::step(double dt, uint32_t mcuGpioState, uint32_t mcuDac12B
                 stampConductance(c.pinNodes[0], c.pinNodes[1], 1.0 / (rTotal * (1.0 - w)));
                 stampConductance(c.pinNodes[1], c.pinNodes[2], 1.0 / (rTotal * w));
             } else if (c.type == CompType::Capacitor && c.pinNodes.size() >= 2) {
-                double gc = std::max(1e-9, c.value) / dt;
+                double gc = std::max(1e-13, c.value) / dt;
                 stampConductance(c.pinNodes[0], c.pinNodes[1], gc);
                 stampCurrent(c.pinNodes[1], c.pinNodes[0], gc * c.capStateV);
             } else if (c.type == CompType::Led && c.pinNodes.size() >= 2) {
