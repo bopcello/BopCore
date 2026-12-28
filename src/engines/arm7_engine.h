@@ -32,6 +32,14 @@ public:
     std::vector<MemRegionInfo> memoryRegions() const override;
     std::string takeUartOutput() override;
 
+    uint64_t readGpioOutputMask() const override;
+    uint64_t readGpioDirMask() const override;
+    void writeGpioInputMask(uint64_t externalHighMask, uint64_t drivenMask) override;
+    void setExternalAnalogMv(int adcChannel, uint32_t mv) override;
+    uint32_t readDac12Bit() const override;
+    bool loadPrebuiltBinary(const std::vector<uint8_t>& image, uint32_t entryPoint = 0) override;
+    std::vector<uint8_t> dumpProgramBinary(uint32_t maxBytes = 65536) const override;
+
     ArmCpu& rawCpu() { return cpu_; }
     const AsmResult& lastAsm() const { return lastAsm_; }
 

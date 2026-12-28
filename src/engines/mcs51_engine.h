@@ -34,6 +34,10 @@ public:
     std::vector<MemRegionInfo> memoryRegions() const override;
     std::string takeUartOutput() override;
 
+    uint64_t readGpioOutputMask() const override;
+    uint64_t readGpioDirMask() const override { return 0xFFFFFFFFULL; }
+    void writeGpioInputMask(uint64_t externalHighMask, uint64_t drivenMask) override;
+
 private:
     enum class Op {
         NOP, MOV_R_IMM, MOV_A_IMM, MOV_A_R, MOV_R_A, MOV_SFR_IMM, MOV_SFR_A, MOV_A_SFR,

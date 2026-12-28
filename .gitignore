@@ -12,6 +12,9 @@ tests/test_cpu.exe
 tests/test_catalog.exe
 tests/test_engines.exe
 tests/test_circuit_compiler.exe
+tests/test_phase8.exe
+imgui.ini
+.cache/
 INSTALL TEST/
 
 # IDE / OS

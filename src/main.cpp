@@ -17,15 +17,24 @@
 #include "arm_asm.h"
 #include "arm_cpu.h"
 #include "bridge/bridge_manager.h"
+#include "bridge/keyboard_matrix.h"
+#include "circuit/circuit_importer.h"
 #include "circuit/circuit_sim.h"
+#include "circuit/ngspice_backend.h"
 #include "core/catalog.h"
 #include "core/compiler_runner.h"
+#include "core/industry_importer.h"
 #include "core/lang_handler.h"
 #include "core/mcu_engine.h"
+#include "core/pack_manager.h"
+#include "core/pin_database.h"
+#include "core/pin_router.h"
+#include "core/project_manager.h"
 #include "engines/universal_engine.h"
 #include "samples.h"
 #include "ui/circuit_panel.h"
 #include "ui/library_dialog.h"
+#include "ui/project_panel.h"
 #include "ui/sensor_panel.h"
 
 #include "ILexer.h"
@@ -47,6 +56,11 @@ enum {
   ID_FILE_SAVE,
   ID_FILE_SAVEAS,
   ID_FILE_EXIT,
+  ID_PROJ_NEW,
+  ID_PROJ_OPEN,
+  ID_PROJ_SAVE,
+  ID_PROJ_IMPORT,
+  ID_PROJ_MANAGER,
 
   ID_EDIT_UNDO = 1101,
   ID_EDIT_CUT,
@@ -154,7 +168,12 @@ static HFONT g_fontMono = nullptr;
 static std::unique_ptr<bopcore::IMcuEngine> g_engine;
 static bopcore::BridgeManager g_bridge;
 static bopcore::CircuitSimulator g_circuitSim;
+static bopcore::NgspiceBackend g_ngspice;
+static bopcore::KeyboardMatrix g_matrix;
+static bopcore::BopProject g_project;
+static bopcore::McuDatasheet g_activeDatasheet;
 static bopcore::AssembleOutput g_asmOut;
+static std::string g_startupFilePath;
 static std::unordered_map<uint32_t, int> g_addrToLineMap;
 static std::unordered_map<int, uint32_t> g_lineToAddrMap;
 static std::unordered_set<uint32_t> g_breakpoints;
@@ -610,6 +629,65 @@ static void refreshAllDebugViews(bool ensurePcVisible = true) {
 // ============================================================================
 // Assembler & Debugger Actions
 // ============================================================================
+static void doAssemble();
+
+static void applyLoadedProject(bool preferCachedBinary = true) {
+  g_activeMcuId = g_project.mcuId;
+  g_activeDatasheet = bopcore::McuPinDatabase::getDatasheet(g_activeMcuId);
+  g_engine = bopcore::createEngineForMcu(g_activeMcuId);
+  g_engine->attachBridge(&g_bridge);
+  g_breakpoints.clear();
+  for (uint32_t bp : g_project.firmware.breakpoints) g_breakpoints.insert(bp);
+
+  if (!g_project.circuit.bopcktJson.empty()) {
+    g_circuitSim.fromJson(g_project.circuit.bopcktJson);
+  }
+  if (!g_project.hidMatrix.rowPins.empty()) {
+    g_matrix.configure(g_project.hidMatrix, g_activeDatasheet);
+  } else {
+    g_project.hidMatrix = bopcore::KeyboardMatrix::createDefault4x4Preset(g_activeMcuId);
+    g_matrix.configure(g_project.hidMatrix, g_activeDatasheet);
+  }
+
+  auto regs = g_engine->memoryRegions();
+  if (!regs.empty()) {
+    g_memViewBase = regs[0].base;
+    g_memScroll = 0;
+    char mbuf[32];
+    std::snprintf(mbuf, sizeof(mbuf), "0x%08X", g_memViewBase);
+    SetWindowTextA(g_hwndMemAddr, mbuf);
+  }
+
+  if (auto* sf = g_project.activeSource()) {
+    g_currentFile = sf->path.empty() ? sf->name : sf->path;
+    setEditorText(sf->content);
+    EditorLang el = LANG_ASM;
+    if (sf->lang == "c" || sf->lang == "ino") el = LANG_C;
+    else if (sf->lang == "py") el = LANG_PYTHON;
+    else if (sf->lang == "rs") el = LANG_RUST;
+    applyEditorLanguage(el);
+  }
+
+  const bopcore::McuEntry *m = bopcore::McuCatalog::findById(g_activeMcuId);
+  std::string title = g_project.name + " [" + (m ? m->name : g_activeMcuId) + "] - BopCore";
+  SetWindowTextA(g_hwndMain, title.c_str());
+
+  if (preferCachedBinary && bopcore::ProjectManager::isFirmwareCacheValid(g_project)) {
+    std::string cacheMsg;
+    if (bopcore::ProjectManager::loadCachedFirmwareIntoEngine(g_project, g_engine.get(), g_asmOut, cacheMsg)) {
+      g_addrToLineMap.clear();
+      g_lineToAddrMap.clear();
+      for (const auto& kv : g_asmOut.addrToLine) g_addrToLineMap[kv.first] = kv.second;
+      for (const auto& kv : g_asmOut.lineToAddr) g_lineToAddrMap[kv.first] = kv.second;
+      setOutputText("[ProjectManager] " + cacheMsg + "\r\n");
+      g_disasmScroll = 0;
+      refreshAllDebugViews(true);
+      return;
+    }
+  }
+  doAssemble();
+}
+
 static void doAssemble() {
   if (!g_engine)
     return;
@@ -618,8 +696,16 @@ static void doAssemble() {
     g_running = false;
   }
   std::string src = getEditorText();
+  if (auto* sf = g_project.activeSource()) {
+    sf->content = src;
+    sf->sha256 = bopcore::PackManager::sha256Hex(src);
+  }
   bopcore::SourceLang sl = editorLangToSourceLang(g_currentLang, src);
   std::string buildSrc = src;
+  std::string compilerUsed = g_engine->engineName();
+  std::string intelHex;
+  std::vector<uint8_t> flatBin;
+
   std::string out = "Build target '" + g_engine->archSummary() +
                     "' via " + g_engine->engineName() + "\r\n";
 
@@ -630,6 +716,8 @@ static void doAssemble() {
                                                                g_activeMcuId);
       if (co.usedExternalCompiler) {
         if (co.ok) {
+          compilerUsed = co.compilerUsed;
+          flatBin = co.flatBinary;
           char cbuf[256];
           std::snprintf(cbuf, sizeof(cbuf),
                         "[Compiler] %s -> OK (%zu bytes, %zu HEX records)\r\n",
@@ -655,6 +743,9 @@ static void doAssemble() {
   }
 
   g_asmOut = g_engine->assemble(buildSrc);
+  if (flatBin.empty()) {
+    flatBin = g_engine->dumpProgramBinary();
+  }
   g_addrToLineMap.clear();
   g_lineToAddrMap.clear();
   if (sl == bopcore::SourceLang::Asm) {
@@ -664,7 +755,41 @@ static void doAssemble() {
       g_lineToAddrMap[kv.first] = kv.second;
   }
 
+  auto pinReports = bopcore::PinRouter::analyzeCodePinUsage(
+      src, g_activeDatasheet, g_circuitSim, g_project.circuit.bindings);
+  std::string pinSummary = bopcore::PinRouter::formatAnalysisSummary(pinReports);
+  if (!pinSummary.empty()) {
+    out += pinSummary;
+  }
+
   int errs = 0, warns = 0;
+  for (const auto &pr : pinReports) {
+    for (const auto &perr : pr.errors) {
+      char pbuf[512];
+      std::snprintf(pbuf, sizeof(pbuf), "source(%d): error: %s\r\n",
+                    pr.lineNumber > 0 ? pr.lineNumber : 1, perr.c_str());
+      out += pbuf;
+      errs++;
+    }
+    for (const auto &pwarn : pr.warnings) {
+      char pbuf[512];
+      std::snprintf(pbuf, sizeof(pbuf), "source(%d): warning: %s\r\n",
+                    pr.lineNumber > 0 ? pr.lineNumber : 1, pwarn.c_str());
+      out += pbuf;
+      warns++;
+    }
+  }
+  if (errs > 0) {
+    g_asmOut.success = false;
+  }
+
+  if (g_asmOut.success) {
+    std::vector<uint32_t> bps(g_breakpoints.begin(), g_breakpoints.end());
+    bopcore::ProjectManager::updateFirmwareCache(
+        g_project, compilerUsed, g_asmOut, buildSrc, intelHex, flatBin, bps);
+    out += "[Cache] Firmware binary cached in .bcproj (no rebuild needed until code/MCU changes)\r\n";
+  }
+
   for (const auto &m : g_asmOut.messages) {
     char lineBuf[512];
     std::snprintf(lineBuf, sizeof(lineBuf), "source(%d): %s: %s\r\n", m.line,
@@ -711,7 +836,11 @@ static void doStepInto() {
     return;
   }
   g_bridge.tick(0.01);
+  g_matrix.pollHostKeyboard();
+  g_matrix.applyMatrixSignalsToMcu(g_engine.get());
   g_engine->step();
+  bopcore::PinRouter::syncStep(g_engine.get(), g_activeDatasheet, g_circuitSim,
+                               &g_ngspice, &g_bridge, 0.01, g_project.circuit.bindings);
   std::string u = g_engine->takeUartOutput();
   if (!u.empty()) {
     appendOutput("UART: " + u + "\r\n");
@@ -776,8 +905,19 @@ static void doRunToCursor() {
 }
 
 static void doRun() {
-  if (!g_engine || g_running || !g_asmOut.success)
+  if (!g_engine || g_running)
     return;
+  if (!g_asmOut.success) {
+    // Try loading zero-rebuild firmware cache from .bcproj before running
+    if (auto* sf = g_project.activeSource()) sf->content = getEditorText();
+    if (bopcore::ProjectManager::isFirmwareCacheValid(g_project)) {
+      std::string msg;
+      if (bopcore::ProjectManager::loadCachedFirmwareIntoEngine(g_project, g_engine.get(), g_asmOut, msg)) {
+        appendOutput("[Cache] " + msg + "\r\n");
+      }
+    }
+    if (!g_asmOut.success) return;
+  }
   if (g_engine->isHalted()) {
     doReset();
   }
@@ -1369,10 +1509,15 @@ static void createMenuBar(HWND hwnd) {
   HMENU hMenu = CreateMenu();
 
   HMENU hFile = CreatePopupMenu();
-  AppendMenuA(hFile, MF_STRING, ID_FILE_NEW, "&New\tCtrl+N");
-  AppendMenuA(hFile, MF_STRING, ID_FILE_OPEN, "&Open...\tCtrl+O");
-  AppendMenuA(hFile, MF_STRING, ID_FILE_SAVE, "&Save\tCtrl+S");
-  AppendMenuA(hFile, MF_STRING, ID_FILE_SAVEAS, "Save &As...");
+  AppendMenuA(hFile, MF_STRING, ID_FILE_NEW, "&New File\tCtrl+N");
+  AppendMenuA(hFile, MF_STRING, ID_FILE_OPEN, "&Open File...\tCtrl+O");
+  AppendMenuA(hFile, MF_STRING, ID_FILE_SAVE, "&Save File\tCtrl+S");
+  AppendMenuA(hFile, MF_STRING, ID_FILE_SAVEAS, "Save File &As...");
+  AppendMenuA(hFile, MF_SEPARATOR, 0, nullptr);
+  AppendMenuA(hFile, MF_STRING, ID_PROJ_NEW, "New &Project (.bcproj)...");
+  AppendMenuA(hFile, MF_STRING, ID_PROJ_OPEN, "Open P&roject (.bcproj)...");
+  AppendMenuA(hFile, MF_STRING, ID_PROJ_SAVE, "Save Pro&ject (.bcproj)...");
+  AppendMenuA(hFile, MF_STRING, ID_PROJ_IMPORT, "&Import Industry Project / Circuit...");
   AppendMenuA(hFile, MF_SEPARATOR, 0, nullptr);
   AppendMenuA(hFile, MF_STRING, ID_FILE_EXIT, "E&xit");
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hFile), "&File");
@@ -1388,6 +1533,7 @@ static void createMenuBar(HWND hwnd) {
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hEdit), "&Edit");
 
   HMENU hProj = CreatePopupMenu();
+  AppendMenuA(hProj, MF_STRING, ID_PROJ_MANAGER, "&Project Manager, Datasheet && Matrix...\tCtrl+Shift+P");
   AppendMenuA(hProj, MF_STRING, ID_BUILD_ASM, "&Build / Assemble\tF7");
   HMENU hSamples = CreatePopupMenu();
   for (int i = 0; i < NUM_SAMPLES; ++i) {
@@ -1594,9 +1740,22 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     SendMessageA(g_hwndMemGo, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi),
                  TRUE);
 
+    g_project = bopcore::ProjectManager::createDefault(g_activeMcuId, "LPC2148_Demo");
+    g_activeDatasheet = bopcore::McuPinDatabase::getDatasheet(g_activeMcuId);
+    g_matrix.configure(g_project.hidMatrix, g_activeDatasheet);
     g_engine = bopcore::createEngineForMcu(g_activeMcuId);
     g_engine->attachBridge(&g_bridge);
 
+    if (!g_startupFilePath.empty()) {
+      bopcore::IndustryImportResult ir = bopcore::IndustryImporter::importAnyFile(g_startupFilePath);
+      if (ir.ok) {
+        g_project = std::move(ir.project);
+        applyLoadedProject(true);
+        return 0;
+      }
+    }
+
+    if (auto* sf = g_project.activeSource()) sf->content = SAMPLES[0].code;
     setEditorText(SAMPLES[0].code);
     doAssemble();
     return 0;
@@ -1679,6 +1838,8 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
   case WM_TIMER:
     if (wParam == TIMER_RUN && g_running && g_engine) {
       g_bridge.tick(0.015);
+      g_matrix.pollHostKeyboard();
+      g_matrix.applyMatrixSignalsToMcu(g_engine.get());
       for (int i = 0; i < 15000; ++i) {
         if (!g_engine->step() || g_engine->isHalted()) {
           KillTimer(hwnd, TIMER_RUN);
@@ -1696,6 +1857,8 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
           break;
         }
       }
+      bopcore::PinRouter::syncStep(g_engine.get(), g_activeDatasheet, g_circuitSim,
+                                   &g_ngspice, &g_bridge, 0.015, g_project.circuit.bindings);
       std::string u = g_engine->takeUartOutput();
       if (!u.empty()) {
         appendOutput("UART: " + u + "\r\n");
@@ -1784,6 +1947,92 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       PostQuitMessage(0);
       break;
 
+    case ID_PROJ_NEW: {
+      g_project = bopcore::ProjectManager::createDefault(g_activeMcuId, "New_BopCore_Project");
+      applyLoadedProject(false);
+      break;
+    }
+    case ID_PROJ_OPEN: {
+      char path[MAX_PATH] = "";
+      OPENFILENAMEA ofn{};
+      ofn.lStructSize = sizeof(ofn);
+      ofn.hwndOwner = hwnd;
+      ofn.lpstrFilter = "BopCore Project (*.bcproj)\0*.bcproj\0All Files (*.*)\0*.*\0";
+      ofn.lpstrFile = path;
+      ofn.nMaxFile = MAX_PATH;
+      ofn.Flags = OFN_FILEMUSTEXIST;
+      if (GetOpenFileNameA(&ofn)) {
+        bopcore::BopProject loaded;
+        std::string err;
+        if (bopcore::ProjectManager::loadProject(path, loaded, err)) {
+          g_project = std::move(loaded);
+          applyLoadedProject(true);
+        } else {
+          MessageBoxA(hwnd, err.c_str(), "Open .bcproj Failed", MB_OK | MB_ICONERROR);
+        }
+      }
+      break;
+    }
+    case ID_PROJ_SAVE: {
+      if (auto* sf = g_project.activeSource()) sf->content = getEditorText();
+      g_project.circuit.bopcktJson = g_circuitSim.toJson();
+      g_project.circuit.spiceNetlist = bopcore::CircuitImporter::exportSpiceNetlist(g_circuitSim, g_project.circuit.bindings, g_project.name);
+      char path[MAX_PATH] = "project.bcproj";
+      if (!g_project.filePath.empty()) std::snprintf(path, sizeof(path), "%s", g_project.filePath.c_str());
+      OPENFILENAMEA ofn{};
+      ofn.lStructSize = sizeof(ofn);
+      ofn.hwndOwner = hwnd;
+      ofn.lpstrFilter = "BopCore Project (*.bcproj)\0*.bcproj\0All Files (*.*)\0*.*\0";
+      ofn.lpstrFile = path;
+      ofn.nMaxFile = MAX_PATH;
+      ofn.lpstrDefExt = "bcproj";
+      ofn.Flags = OFN_OVERWRITEPROMPT;
+      if (GetSaveFileNameA(&ofn)) {
+        std::string err;
+        if (bopcore::ProjectManager::saveProject(g_project, path, err)) {
+          appendOutput(std::string("[ProjectManager] Saved .bcproj -> ") + path + "\r\n");
+        } else {
+          MessageBoxA(hwnd, err.c_str(), "Save .bcproj Failed", MB_OK | MB_ICONERROR);
+        }
+      }
+      break;
+    }
+    case ID_PROJ_IMPORT: {
+      char path[MAX_PATH] = "";
+      OPENFILENAMEA ofn{};
+      ofn.lStructSize = sizeof(ofn);
+      ofn.hwndOwner = hwnd;
+      ofn.lpstrFilter =
+          "All Electrical & MCU Files\0*.bcproj;*.uvproj;*.uvprojx;*.ioc;*.ini;*.circ;*.asc;*.net;*.cir;*.kicad_sch;*.sch;*.dig;*.sim1;*.fzz;*.json;*.hex;*.ihx;*.srec;*.elf;*.ino;*.c;*.py;*.rs;*.s;*.asm\0All Files (*.*)\0*.*\0";
+      ofn.lpstrFile = path;
+      ofn.nMaxFile = MAX_PATH;
+      ofn.Flags = OFN_FILEMUSTEXIST;
+      if (GetOpenFileNameA(&ofn)) {
+        bopcore::IndustryImportResult ir = bopcore::IndustryImporter::importAnyFile(path);
+        if (ir.ok) {
+          g_project = std::move(ir.project);
+          applyLoadedProject(true);
+          appendOutput("[Import] " + ir.summary + "\r\n");
+        } else {
+          MessageBoxA(hwnd, ir.summary.c_str(), "Import Failed", MB_OK | MB_ICONWARNING);
+        }
+      }
+      break;
+    }
+    case ID_PROJ_MANAGER: {
+      if (auto* sf = g_project.activeSource()) sf->content = getEditorText();
+      g_project.circuit.bopcktJson = g_circuitSim.toJson();
+      auto res = bopcore::showProjectManagerDialog(hwnd, g_hInst, &g_project, &g_circuitSim, &g_matrix, g_engine.get());
+      if (res.loadedNewProject) {
+        applyLoadedProject(true);
+      } else if (res.datasheetUpdated) {
+        g_activeDatasheet = bopcore::McuPinDatabase::getDatasheet(g_activeMcuId);
+        g_matrix.configure(g_project.hidMatrix, g_activeDatasheet);
+      }
+      refreshAllDebugViews(false);
+      break;
+    }
+
     case ID_EDIT_UNDO:
       sci(SCI_UNDO);
       break;
@@ -1865,7 +2114,8 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       break;
     case ID_PERIPH_CIRCUIT:
       bopcore::showCircuitStudioDialog(hwnd, g_hInst, &g_circuitSim,
-                                       g_engine.get(), &g_bridge);
+                                       g_engine.get(), &g_bridge,
+                                       &g_project, &g_ngspice, &g_matrix);
       refreshAllDebugViews(false);
       break;
     case ID_PERIPH_SENSORS:
@@ -1926,6 +2176,11 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
           bopcore::showLibraryExplorerDialog(hwnd, g_hInst, g_activeMcuId);
       if (sel.accepted) {
         g_activeMcuId = sel.mcuId;
+        g_project.mcuId = sel.mcuId;
+        g_activeDatasheet = bopcore::McuPinDatabase::getDatasheet(g_activeMcuId);
+        g_project.clockHz = g_activeDatasheet.nominalClockHz;
+        g_project.vccMv = g_activeDatasheet.vrefMv;
+        g_project.adcBits = g_activeDatasheet.adcResolutionBits;
         g_engine = bopcore::createEngineForMcu(g_activeMcuId);
         g_engine->attachBridge(&g_bridge);
         g_breakpoints.clear();
@@ -1963,13 +2218,15 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
 
     case ID_HELP_ABOUT:
       MessageBoxA(hwnd,
-                  "BopCore v3.0.0 - Universal Microcontroller Emulator, Compiler & Circuit IDE\n"
+                  "BopCore v4.0.0 - Universal Microcontroller Emulator, Compiler & Circuit IDE\n"
                   "by bopcello\n\n"
                   "124+ MCUs across 8-bit, 16-bit, 32-bit ARM, Xtensa, RISC-V, "
                   "and Automotive/Industrial families, with bundled TinyCC, SDCC, "
-                  "AVR-GCC, Arduino CLI, Any-to-Any Language Handler, Virtual "
-                  "Sensors, Hardware Bridge, and MNA Circuit Simulator.\n\n"
+                  "Arduino CLI, ngspice + XSPICE, .bcproj Project Manager, "
+                  "Any-to-Any Language Handler, Virtual Sensors, Hardware Bridge, "
+                  "and Tinkercad-style Circuit Studio.\n\n"
                   "Shortcuts:\n"
+                  "  Ctrl+Shift+P : Project Manager, Datasheet & Matrix\n"
                   "  Ctrl+Shift+L : MCU Library Explorer & Downloader\n"
                   "  Ctrl+Shift+C : Interactive Circuit & MNA Simulator\n"
                   "  Ctrl+Shift+S : Virtual Sensors & Hardware Bridge\n"
@@ -1995,8 +2252,13 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
 // ============================================================================
 // WinMain Entry Point
 // ============================================================================
-int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow) {
+int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR lpCmdLine, int nCmdShow) {
   enableDpiAwareness();
+  if (lpCmdLine && lpCmdLine[0]) {
+    std::string arg = lpCmdLine;
+    if (arg.size() >= 2 && arg.front() == '"' && arg.back() == '"') arg = arg.substr(1, arg.size() - 2);
+    if (!arg.empty()) g_startupFilePath = arg;
+  }
   g_hInst = hInst;
   INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_BAR_CLASSES};
   InitCommonControlsEx(&icc);
@@ -2066,6 +2328,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow) {
       {FVIRTKEY | FCONTROL, 'O', ID_FILE_OPEN},
       {FVIRTKEY | FCONTROL, 'S', ID_FILE_SAVE},
       {FVIRTKEY | FCONTROL | FSHIFT, 'L', ID_TOOLS_LIBRARY},
+      {FVIRTKEY | FCONTROL | FSHIFT, 'P', ID_PROJ_MANAGER},
       {FVIRTKEY | FCONTROL | FSHIFT, 'C', ID_PERIPH_CIRCUIT},
       {FVIRTKEY | FCONTROL | FSHIFT, 'S', ID_PERIPH_SENSORS},
       {FVIRTKEY | FCONTROL | FSHIFT, 'D', ID_PERIPH_DRIVERS},

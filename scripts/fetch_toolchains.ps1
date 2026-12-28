@@ -68,8 +68,28 @@ if (-not (Test-Path "$sdccDir\bin\sdcc.exe")) {
     Remove-Item "$absSdcc\uninstall.exe" -Force -ErrorAction SilentlyContinue
 }
 
+# 4. ngspice Windows x64 Shared Library + XSPICE mixed-signal code models (Modified BSD)
+$ngDir = "$stageDir\ngspice"
+if (-not (Test-Path "$ngDir\Spice64_dll\dll-vs\ngspice.dll")) {
+    Write-Host "[4/4] Fetching ngspice x64 DLL + XSPICE mixed-signal models..."
+    $sevenZr = "$cacheDir\7zr.exe"
+    if (-not (Test-Path $sevenZr)) {
+        & curl.exe -fsSL "https://www.7-zip.org/a/7zr.exe" -o $sevenZr
+    }
+    $ng7z = "$cacheDir\ngspice-47_dll_64.7z"
+    if (-not (Test-Path $ng7z)) {
+        Invoke-WebRequest -Uri "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/47/ngspice-47_dll_64.7z/download" -UserAgent "Wget/1.21.4" -OutFile $ng7z
+    }
+    New-Item -ItemType Directory -Force -Path $ngDir | Out-Null
+    & $sevenZr x $ng7z "-o$ngDir" -y | Out-Null
+    $sh = Get-ChildItem -Recurse $ngDir -Filter "sharedspice.h" | Select-Object -First 1
+    if ($sh) { Copy-Item $sh.FullName "$repoRoot\third_party\include\sharedspice.h" -Force }
+}
+
 Write-Host "=== Bundled Toolchains Ready ==="
 & "$tccDir\tcc.exe" -v
 & "$acliDir\arduino-cli.exe" version
 & "$sdccDir\bin\sdcc.exe" --version
+Get-ChildItem -Recurse $ngDir -Filter "ngspice.dll" | Select-Object FullName
+
 

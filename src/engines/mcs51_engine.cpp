@@ -461,5 +461,23 @@ std::string Mcs51Engine::takeUartOutput() {
     return s;
 }
 
+uint64_t Mcs51Engine::readGpioOutputMask() const {
+    return static_cast<uint64_t>(sfr_[0x80]) |
+           (static_cast<uint64_t>(sfr_[0x90]) << 8) |
+           (static_cast<uint64_t>(sfr_[0xA0]) << 16) |
+           (static_cast<uint64_t>(sfr_[0xB0]) << 24);
+}
+
+void Mcs51Engine::writeGpioInputMask(uint64_t externalHighMask, uint64_t drivenMask) {
+    uint8_t d0 = static_cast<uint8_t>(drivenMask & 0xFFu);
+    sfr_[0x80] = (sfr_[0x80] & ~d0) | (static_cast<uint8_t>(externalHighMask & 0xFFu) & d0);
+    uint8_t d1 = static_cast<uint8_t>((drivenMask >> 8) & 0xFFu);
+    sfr_[0x90] = (sfr_[0x90] & ~d1) | (static_cast<uint8_t>((externalHighMask >> 8) & 0xFFu) & d1);
+    uint8_t d2 = static_cast<uint8_t>((drivenMask >> 16) & 0xFFu);
+    sfr_[0xA0] = (sfr_[0xA0] & ~d2) | (static_cast<uint8_t>((externalHighMask >> 16) & 0xFFu) & d2);
+    uint8_t d3 = static_cast<uint8_t>((drivenMask >> 24) & 0xFFu);
+    sfr_[0xB0] = (sfr_[0xB0] & ~d3) | (static_cast<uint8_t>((externalHighMask >> 24) & 0xFFu) & d3);
+}
+
 } // namespace bopcore
 

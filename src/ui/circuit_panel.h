@@ -1,14 +1,20 @@
 #pragma once
 #define WIN32_LEAN_AND_MEAN
-#include <windows.h>
 #include "../bridge/bridge_manager.h"
+#include "../bridge/keyboard_matrix.h"
 #include "../circuit/circuit_sim.h"
+#include "../circuit/ngspice_backend.h"
 #include "../core/mcu_engine.h"
+#include "../core/project_manager.h"
+#include <windows.h>
 
 namespace bopcore {
 
-void showCircuitStudioDialog(HWND parent, HINSTANCE hInst, CircuitSimulator* sim,
-                             IMcuEngine* engine, BridgeManager* bridge);
+void showCircuitStudioDialog(HWND parent, HINSTANCE hInst,
+                             CircuitSimulator *sim, IMcuEngine *engine,
+                             BridgeManager *bridge,
+                             BopProject *project = nullptr,
+                             NgspiceBackend *ngspice = nullptr,
+                             KeyboardMatrix *matrix = nullptr);
 
 } // namespace bopcore
-

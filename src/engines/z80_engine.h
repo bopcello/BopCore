@@ -34,6 +34,17 @@ public:
     std::vector<MemRegionInfo> memoryRegions() const override;
     std::string takeUartOutput() override;
 
+    uint64_t readGpioOutputMask() const override {
+        return static_cast<uint64_t>(ports_[1]) | (static_cast<uint64_t>(ports_[2]) << 8);
+    }
+    uint64_t readGpioDirMask() const override { return 0xFFFFULL; }
+    void writeGpioInputMask(uint64_t externalHighMask, uint64_t drivenMask) override {
+        uint8_t d1 = static_cast<uint8_t>(drivenMask & 0xFFu);
+        ports_[1] = (ports_[1] & ~d1) | (static_cast<uint8_t>(externalHighMask & 0xFFu) & d1);
+        uint8_t d2 = static_cast<uint8_t>((drivenMask >> 8) & 0xFFu);
+        ports_[2] = (ports_[2] & ~d2) | (static_cast<uint8_t>((externalHighMask >> 8) & 0xFFu) & d2);
+    }
+
 private:
     enum class Op {
         NOP, LD_R_IMM, LD_R_R, ADD_A_IMM, ADD_A_R, SUB_IMM, SUB_R,

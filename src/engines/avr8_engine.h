@@ -34,6 +34,11 @@ public:
     std::vector<MemRegionInfo> memoryRegions() const override;
     std::string takeUartOutput() override;
 
+    uint64_t readGpioOutputMask() const override;
+    uint64_t readGpioDirMask() const override;
+    void writeGpioInputMask(uint64_t externalHighMask, uint64_t drivenMask) override;
+    void setExternalAnalogMv(int adcChannel, uint32_t mv) override;
+
 private:
     enum class Op {
         NOP, LDI, MOV, ADD, ADC, SUB, SUBI, AND, OR, EOR,

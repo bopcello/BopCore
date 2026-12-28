@@ -299,5 +299,27 @@ std::string RiscVEngine::takeUartOutput() {
     return s;
 }
 
+uint64_t RiscVEngine::readGpioOutputMask() const {
+    auto it = mmio_.find(0xE0028000u);
+    if (it != mmio_.end()) return it->second;
+    auto it2 = mmio_.find(0x60004004u);
+    return (it2 != mmio_.end()) ? it2->second : 0ULL;
+}
+
+uint64_t RiscVEngine::readGpioDirMask() const {
+    auto it = mmio_.find(0xE0028008u);
+    if (it != mmio_.end()) return it->second;
+    auto it2 = mmio_.find(0x60004020u);
+    return (it2 != mmio_.end()) ? it2->second : 0xFFFFFFFFULL;
+}
+
+void RiscVEngine::writeGpioInputMask(uint64_t externalHighMask, uint64_t drivenMask) {
+    uint32_t dir = static_cast<uint32_t>(readGpioDirMask() & 0xFFFFFFFFu);
+    uint32_t drv = static_cast<uint32_t>(drivenMask & 0xFFFFFFFFu) & ~dir;
+    uint32_t ext = static_cast<uint32_t>(externalHighMask & 0xFFFFFFFFu) & drv;
+    mmio_[0x6000403Cu] = (mmio_[0x6000403Cu] & ~drv) | ext;
+    mmio_[0xE0028000u] = (mmio_[0xE0028000u] & ~drv) | ext;
+}
+
 } // namespace bopcore
 

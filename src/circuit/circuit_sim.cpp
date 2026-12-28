@@ -101,6 +101,17 @@ void CircuitSimulator::connectPins(int compA, int pinA, int compB, int pinB) {
     wires_.push_back({compA, pinA, compB, pinB, 0});
 }
 
+void CircuitSimulator::removeWireBetween(int compA, int pinA, int compB, int pinB) {
+    wires_.erase(std::remove_if(wires_.begin(), wires_.end(),
+                                [&](const CircuitWire& w) {
+                                    return (w.fromCompId == compA && w.fromPin == pinA &&
+                                            w.toCompId == compB && w.toPin == pinB) ||
+                                           (w.fromCompId == compB && w.fromPin == pinB &&
+                                            w.toCompId == compA && w.toPin == pinA);
+                                }),
+                 wires_.end());
+}
+
 void CircuitSimulator::removeComponent(int compId) {
     comps_.erase(std::remove_if(comps_.begin(), comps_.end(),
                                 [compId](const CircuitComp& c) { return c.id == compId; }),
@@ -236,10 +247,10 @@ void CircuitSimulator::step(double dt, uint32_t mcuGpioState, uint32_t mcuDac12B
             vSources.push_back({c.pinNodes[0], 3.3});
         } else if (c.type == CompType::McuPin) {
             double v = 0.0;
-            if (c.mcuPinIndex == 15) { // DAC0 analog output
+            if (c.label.find("DAC") != std::string::npos || c.mcuPinIndex == 255) { // DAC analog output
                 v = 3.3 * (static_cast<double>(mcuDac12Bit & 0xFFFu) / 4095.0);
             } else {
-                v = ((mcuGpioState >> (c.mcuPinIndex & 15)) & 1u) ? 3.3 : 0.0;
+                v = ((mcuGpioState >> (c.mcuPinIndex & 31)) & 1u) ? 3.3 : 0.0;
             }
             vSources.push_back({c.pinNodes[0], v});
         } else if (c.type == CompType::FuncGen) {

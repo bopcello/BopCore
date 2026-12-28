@@ -70,6 +70,8 @@ public:
     std::unordered_map<uint32_t, uint32_t> periph; // LPC2148 VPB/AHB registers
     std::string uartOutput;
     bopcore::IBridgeBus* bridge = nullptr;
+    uint32_t externalAdcMv[16]{};
+    bool hasExternalAdc[16]{};
 
     Lpc2148Memory() : flash(FLASH_SIZE, 0xFF), sram(SRAM_SIZE, 0), prevSram(SRAM_SIZE, 0) {
         resetPeripherals();

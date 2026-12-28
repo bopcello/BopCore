@@ -90,5 +90,71 @@ std::string Arm7Engine::takeUartOutput() {
     return delta;
 }
 
+uint64_t Arm7Engine::readGpioOutputMask() const {
+    uint32_t p0 = cpu_.mem.read32(0xE0028000u);
+    uint32_t p1 = cpu_.mem.read32(0xE0028010u);
+    return static_cast<uint64_t>(p0) | (static_cast<uint64_t>(p1) << 32);
+}
+
+uint64_t Arm7Engine::readGpioDirMask() const {
+    uint32_t d0 = cpu_.mem.read32(0xE0028008u);
+    uint32_t d1 = cpu_.mem.read32(0xE0028018u);
+    return static_cast<uint64_t>(d0) | (static_cast<uint64_t>(d1) << 32);
+}
+
+void Arm7Engine::writeGpioInputMask(uint64_t externalHighMask, uint64_t drivenMask) {
+    uint32_t dir0 = cpu_.mem.read32(0xE0028008u);
+    uint32_t drv0 = static_cast<uint32_t>(drivenMask & 0xFFFFFFFFu) & ~dir0;
+    uint32_t ext0 = static_cast<uint32_t>(externalHighMask & 0xFFFFFFFFu) & drv0;
+    uint32_t cur0 = cpu_.mem.periph[0xE0028000u];
+    cpu_.mem.periph[0xE0028000u] = (cur0 & ~drv0) | ext0;
+
+    uint32_t dir1 = cpu_.mem.read32(0xE0028018u);
+    uint32_t drv1 = static_cast<uint32_t>((drivenMask >> 32) & 0xFFFFFFFFu) & ~dir1;
+    uint32_t ext1 = static_cast<uint32_t>((externalHighMask >> 32) & 0xFFFFFFFFu) & drv1;
+    uint32_t cur1 = cpu_.mem.periph[0xE0028010u];
+    cpu_.mem.periph[0xE0028010u] = (cur1 & ~drv1) | ext1;
+}
+
+void Arm7Engine::setExternalAnalogMv(int adcChannel, uint32_t mv) {
+    if (adcChannel >= 0 && adcChannel < 16) {
+        cpu_.mem.externalAdcMv[adcChannel] = mv;
+        cpu_.mem.hasExternalAdc[adcChannel] = true;
+    }
+}
+
+uint32_t Arm7Engine::readDac12Bit() const {
+    auto it = cpu_.mem.periph.find(0xE006C000u);
+    if (it == cpu_.mem.periph.end()) return 2048;
+    return ((it->second >> 6) & 0x3FFu) << 2;
+}
+
+bool Arm7Engine::loadPrebuiltBinary(const std::vector<uint8_t>& image, uint32_t entryPoint) {
+    if (image.empty() || image.size() > Lpc2148Memory::FLASH_SIZE) return false;
+    cpu_.mem.resetAll();
+    std::copy(image.begin(), image.end(), cpu_.mem.flash.begin());
+    lastAsm_ = AsmResult{};
+    lastAsm_.success = true;
+    lastAsm_.entryPoint = entryPoint;
+    lastAsm_.codeSize = static_cast<uint32_t>(image.size());
+    cpu_.state.reset();
+    cpu_.state.r[15] = entryPoint;
+    cpu_.state.prev_r[15] = entryPoint;
+    uartCursor_ = 0;
+    return true;
+}
+
+std::vector<uint8_t> Arm7Engine::dumpProgramBinary(uint32_t maxBytes) const {
+    size_t limit = std::min<size_t>(maxBytes, cpu_.mem.flash.size());
+    size_t lastNonEmpty = 0;
+    for (size_t i = 0; i < limit; ++i) {
+        if (cpu_.mem.flash[i] != 0xFFu) lastNonEmpty = i + 1;
+    }
+    if (lastNonEmpty == 0) return {};
+    // Round up to 4-byte boundary
+    lastNonEmpty = (lastNonEmpty + 3u) & ~3u;
+    return std::vector<uint8_t>(cpu_.mem.flash.begin(), cpu_.mem.flash.begin() + std::min(lastNonEmpty, limit));
+}
+
 } // namespace bopcore
 

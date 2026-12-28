@@ -4,17 +4,17 @@
 
 # BopCore
 
-**Universal Microcontroller Emulator, Bundled Compiler Suite, MNA Circuit Simulator & Windows Hardware Bridge**
+**Universal Microcontroller Emulator, Bundled Compiler Suite, ngspice/MNA Circuit Studio & Windows Hardware Bridge**
 
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6?style=flat-square&logo=windows)](https://github.com/bopcello/BopCore/releases/latest)
 [![Release](https://img.shields.io/github/v/release/bopcello/BopCore?style=flat-square&color=38BDF8)](https://github.com/bopcello/BopCore/releases/latest)
 [![MCUs](https://img.shields.io/badge/MCUs-124%20Devices%20(Tier%201%2F2)-22C55E?style=flat-square)](#-supported-microcontroller-families)
-[![Circuit Sim](https://img.shields.io/badge/Circuit-Real%20MNA%20Physics%20%2B%20Scope-38BDF8?style=flat-square)](#-interactive-mna-circuit-simulator)
+[![Circuit Sim](https://img.shields.io/badge/Circuit-ngspice%20%2B%20MNA%20%2B%20DX11%20ImGui-38BDF8?style=flat-square)](#-tinkercad-style-circuit--ngspice-studio)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?style=flat-square&logo=cplusplus)](src/main.cpp)
 [![Installer](https://img.shields.io/badge/installer-WiX%20MSI%20x64-0F172A?style=flat-square)](scripts/build_msi.ps1)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square)](LICENSE)
 
-[Download Latest MSI](https://github.com/bopcello/BopCore/releases/latest) · [Bundled Compilers](#-bundled-compilers--any-to-any-language-handler) · [MNA Circuit Simulator](#-interactive-mna-circuit-simulator) · [MCU Catalog](#-supported-microcontroller-families) · [Hardware Bridge](#-virtual-sensors--host-hardware-bridge) · [Build from Source](#-build-from-source)
+[Download Latest MSI](https://github.com/bopcello/BopCore/releases/latest) · [Tinkercad & ngspice Studio](#-tinkercad-style-circuit--ngspice-studio) · [Project Manager & PinRouter](#-project-manager-pin-database--importers) · [Bundled Compilers](#-bundled-compilers--any-to-any-language-handler) · [MCU Catalog](#-supported-microcontroller-families) · [Hardware Bridge](#-virtual-sensors--host-hardware-bridge) · [Build from Source](#-build-from-source)
 
 </div>
 
@@ -22,26 +22,28 @@
 
 ## ✨ What Makes BopCore Unique
 
-Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB X), CLI-only simulators (QEMU, Renode), or cloud-only playgrounds (Wokwi). **BopCore** unites everything inside one fast, native Win32 desktop workspace:
+Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB X), CLI-only simulators (QEMU, Renode), or cloud-only playgrounds (Wokwi). **BopCore v4.0.0** unites everything inside one fast, native Win32 + DirectX 11 desktop workspace:
 
 - **124+ Microcontrollers Across Every Major Architecture** — Searchable Library Explorer (`Ctrl+Shift+L`) covering 8-bit, 16-bit, 32-bit ARM Cortex-M, Xtensa, RISC-V, Automotive TriCore/RX/RH850/PowerPC, MIPS32 PIC32, TI C2000 DSP, and Parallax Propeller — **every device elevated to Tier 1 or Tier 2 live execution**.
-- **Bundled Native MCU Compilers + Intel HEX Pipeline** — Ships with portable **TinyCC (`tcc`)**, **SDCC (`8051`, `STM8`, `Z80`, `PIC14`, `Padauk`)**, and **Arduino CLI (`arduino-cli`)** right inside the installer, plus automatic probing of `arm-none-eabi-gcc`, `avr-gcc`, `riscv32-unknown-elf-gcc`, `rustc`, `python`, `Renode`, and `QEMU` with real-time diagnostics and Intel HEX (`.ihx`/`.hex`) parsing.
-- **Interactive MNA Circuit Simulator (`Ctrl+Shift+C`)** — Real Modified Nodal Analysis (MNA) DC + Backward-Euler transient & digital logic solver with live schematic wiring, animated LED glow, DC motor rotor, piezo buzzer audio, 2-channel live oscilloscope, 6 interactive presets, and `.bopckt` save/load.
+- **Tinkercad-Style Circuit & ngspice Mixed-Signal Studio (`Ctrl+Shift+C`)** — Hardware-accelerated **DirectX 11 + Dear ImGui + `imgui-node-editor`** schematic canvas coupled to **bundled `ngspice.dll` + XSPICE** mixed-signal simulation (with built-in MNA fallback), animated LED/motor/buzzer visuals, 2-channel live oscilloscope, 6 instant presets, and `.bopckt` persistence.
+- **MCU Pinout & Datasheet Database + Bidirectional `PinRouter`** — Real electrical specifications (`VCC`, `VREF`, `VIL`/`VIH`, ADC resolution & kSPS, DAC bits, 5V tolerance, port registers) with custom `.csv`/`.json`/`.svd`/`.xml`/`.atdf` import and live pin-to-circuit coupling.
+- **`.bcproj` XML Project Wrapper & Zero-Rebuild Firmware Cache** — Self-contained `.bcproj` project files (with Windows Explorer file association) that store sources, circuit netlists, pin bindings, HID matrix configs, and SHA-256-verified compiled binaries for instant zero-rebuild execution.
+- **Industry-Wide Project & Schematic Importers** — Open or import **Keil, STM32CubeMX, PlatformIO, Arduino, MPLAB X, Zephyr, Fritzing (`.fzz`), Wokwi (`diagram.json`), Logisim (`.circ`), LTspice (`.asc`), SPICE (`.cir`), KiCad (`.kicad_sch`), Eagle (`.sch`), S-Record (`.srec`/`.s19`), and ELF32 (`.elf`)**, plus export to SPICE, KiCad, and Wokwi.
+- **4x4 Keyboard Matrix Electrical Signal Synthesis (`Ctrl+Shift+P`)** — Simulates real electrical row-to-column matrix scanning against MCU GPIO direction/output/input registers.
+- **Bundled Native MCU Compilers + Intel HEX Pipeline** — Ships with portable **TinyCC (`tcc`)**, **SDCC (`8051`, `STM8`, `Z80`, `PIC14`, `Padauk`)**, **Arduino CLI (`arduino-cli`)**, and **`ngspice.dll` + XSPICE** right inside the installer, plus automatic probing of `arm-none-eabi-gcc`, `avr-gcc`, `riscv32-unknown-elf-gcc`, `rustc`, `python`, `Renode`, and `QEMU`.
 - **Any-Language to Any-Language Handler** — Write firmware in **Rust**, **MicroPython**, **Arduino (`.ino`)**, **Embedded C**, **Propeller Spin2**, or **Assembly**, translate between any of them on the fly, or hit **Build (`F7`)** to compile & execute on the active MCU.
-- **One-Click Config, Template & SVD Pack Downloader** — Downloads `device.json`, starter templates, and upstream `cmsis-svd-data` XML definitions over WinHTTP with CNG SHA-256 verification and offline caching.
-- **Host Hardware Bridging (Windows Native)** — Bridges emulated MCU peripherals directly to your PC's **Microphone (ADC)**, **Speakers (DAC)**, **Webcam (CSI Luma)**, **Wi-Fi (Sandboxed WinSock2)**, **Bluetooth/BLE**, **Keyboard**, and **USB / COM Ports**.
-- **Virtual Sensor Studio (`Ctrl+Shift+S`)** — Inject live **Temperature, Humidity, IR Proximity/NEC Remote, ToF Distance, 3-Axis IMU, Ambient Light, Barometric Pressure, and Analog Potentiometer** values via interactive sliders or **Sine / Triangle / Square / Noise** waveform generators.
+- **Host Hardware Bridging & Virtual Sensor Studio (`Ctrl+Shift+S`)** — Bridge emulated MCU peripherals directly to your PC's **Microphone (ADC)**, **Speakers (DAC)**, **Webcam (CSI Luma)**, **Wi-Fi (Sandboxed WinSock2)**, **Bluetooth/BLE**, **Keyboard**, and **USB / COM Ports**, or inject live **Temperature, Humidity, IR/NEC, ToF, 3-Axis IMU, Lux, Pressure, and Potentiometer** waveforms.
 - **USB & Serial Driver Hub (`Ctrl+Shift+D`)** — Hot-plug USB VID:PID detection (`FTDI`, `CP210x`, `CH340/341`, `ST-Link`, `RP2040`, `ESP32`, `Arduino`, `J-Link`, `Microchip`) with bundled Microsoft-signed inbox `WinUSB.sys` INF template and PowerShell driver helper.
 
 ---
 
-## ⚡ Interactive MNA Circuit Simulator
+## ⚡ Tinkercad-Style Circuit & ngspice Studio
 
-Press **`Ctrl+Shift+C`** (or **Peripherals → Interactive Circuit & MNA Simulator...**) to open BopCore's live physics studio:
+Press **`Ctrl+Shift+C`** (or **Peripherals → Interactive Circuit & MNA Simulator...**) to open BopCore's DirectX 11 + Dear ImGui node-editor studio:
 
-- **Real Modified Nodal Analysis Solver**: Solves DC operating points, Backward-Euler capacitor transients, nonlinear LED forward-drop & NPN BJT switching, and digital logic gates (`AND`, `OR`, `XOR`, `NOT`) in real time.
-- **Live MCU ↔ Circuit Coupling**: Connect **MCU GPIO / DAC pins** directly to resistors, LEDs, transistors, motors, buzzers, and potentiometers; nodes and wires color-code dynamically by voltage (`5V`, `3.3V`, intermediate, `0V`).
-- **Built-in 2-Channel Oscilloscope**: Plots source/MCU waveforms (CH1) and capacitor/load responses (CH2) live at 30 FPS.
+- **Dual Physics Backends (`ngspice` + MNA)**: Runs real **`ngspice.dll` + XSPICE** mixed-signal netlist solves alongside BopCore's fast MNA DC + Backward-Euler transient & digital logic solver.
+- **Live MCU ↔ Circuit Coupling via `PinRouter`**: Connect **MCU GPIO / ADC / DAC pins** directly to resistors, LEDs, transistors, motors, buzzers, and potentiometers; wires and nodes color-code dynamically by voltage (`5V`, `3.3V`, intermediate, `0V`), and circuit voltages feed back into MCU digital inputs and datasheet-quantized ADC channels.
+- **Built-in 2-Channel Oscilloscope**: Plots source/MCU waveforms (CH1) and capacitor/load responses (CH2) live at 30+ FPS.
 - **6 Instant Presets + `.bopckt` Persistence**:
   1. `MCU GPIO0 Blink -> 220 Ohm -> LED -> GND`
   2. `RC Low-Pass Filter & Oscilloscope Step Response`
@@ -49,6 +51,20 @@ Press **`Ctrl+Shift+C`** (or **Peripherals → Interactive Circuit & MNA Simulat
   4. `Potentiometer Voltage Divider + Analog Readout`
   5. `NPN Transistor DC Motor Driver Stage`
   6. `Logic Gate Playground (AND / OR / XOR / NOT)`
+
+---
+
+## 📦 Project Manager, Pin Database & Importers
+
+Press **`Ctrl+Shift+P`** (or **Project → Project Manager, Datasheet & Matrix...**) to manage self-contained projects, datasheets, and HID matrices:
+
+- **`.bcproj` XML Project Format**: Packages firmware sources, target MCU/clock/VCC settings, circuit schematics, pin bindings, keyboard matrix layout, and a **SHA-256-verified firmware cache** (`<firmware_cache>` + `<flat_binary>`) so reopening a project runs immediately without rebuilding until source code changes. Double-click `.bcproj` files in Windows Explorer to open them directly in BopCore.
+- **MCU Datasheet & Pin Database**: Inspect package pinouts, alternate functions, ADC bit depth/sample rate, DAC channels, `VIL`/`VIH` thresholds, and 5V tolerance, or import custom datasheets (`.csv`, `.json`, `.svd`, `.xml`, `.atdf`).
+- **Industry Importers & Exporters**:
+  - **Projects & Firmware**: Keil, STM32CubeMX, PlatformIO, Arduino, MPLAB X, Zephyr, Motorola S-Record (`.srec`/`.s19`), ELF32 (`.elf`).
+  - **Schematics & Netlists**: Fritzing (`.fzz`, including embedded `.ino`), Wokwi (`diagram.json`), Logisim (`.circ`), LTspice (`.asc`), SPICE (`.cir`), KiCad (`.kicad_sch`), Eagle (`.sch`).
+  - **Exports**: SPICE netlists (`.cir`), KiCad netlists, and Wokwi `diagram.json`.
+- **4x4 Keyboard Matrix Studio**: Configure row/column pins, diode direction (`COL2ROW`/`ROW2COL`), and key-to-VK mappings with live electrical row-to-column signal synthesis.
 
 ---
 
@@ -60,6 +76,7 @@ Use the **Translate** menu or write directly in your favorite language and press
    - **SDCC (`sdcc`)**: Compiles C firmware to Intel HEX (`.ihx`) for Intel MCS-51 (`8051`/`AT89C51`/`EFM8`/`N76E003`), `STM8`, `Z80`, `PIC14`, and `Padauk`.
    - **TinyCC (`tcc`)**: Instant C compiler for syntax validation and host builds.
    - **Arduino CLI (`arduino-cli`)**: Compiles `.ino` sketches for AVR, ESP32, RP2040, STM32, SAMD, and RA4M1 boards.
+   - **ngspice (`ngspice.dll` + XSPICE)**: Bundled Windows x64 shared library and mixed-signal code models for SPICE simulation.
 2. **Auto-Detection + Scintilla/Lexilla Syntax Highlighting**: `ASM (.s/.asm)`, `C / C++ / Arduino (.ino)`, `MicroPython (.py)`, `Rust (.rs)`, `Linker / Make`, `SVD / XML`, `JSON`, and `Plain Text`.
 3. **Cross-Language Transpiler**: Convert any source snippet cleanly between **ARMv4T ASM**, **8051 ASM**, **AVR8 ASM**, **Z80 ASM**, **RISC-V RV32 ASM**, **Embedded C**, **Arduino `.ino`**, **MicroPython**, **Embedded Rust**, and **Propeller Spin2**.
 4. **Hardware & Sensor Bridge Built-ins**: Calls like `readTemp()`, `readToF()`, `readIR()`, `readMicADC()`, `writeDAC(...)`, `digitalWrite(...)`, and `Serial.println(...)` automatically lower to the active MCU's registers or BopBridge MMIO (`0xE0100000`).
@@ -102,20 +119,20 @@ All sensors and host hardware bridges are mapped into **BopBridge MMIO (`0xE0100
 
 ## 📦 Installation (Recommended)
 
-1. Download **`BopCore_v3.0.0_Setup.msi`** from the [Releases page](https://github.com/bopcello/BopCore/releases/latest).
+1. Download **`BopCore_v4.0.0_Setup.msi`** from the [Releases page](https://github.com/bopcello/BopCore/releases/latest).
 2. Run the MSI installer — select any folder using the DPI-aware Windows Explorer picker (updates the displayed path immediately).
 3. Choose **Start Menu** / **Desktop** shortcuts and click **Install**.
-4. Bundled portable compilers (`Toolchains\`: TinyCC, SDCC, Arduino CLI) and USB sensor driver helpers (`Drivers\`: `bopcore_winusb.inf` + `install_usb_drivers.ps1`) are automatically installed alongside `BopCore.exe`.
+4. Bundled portable toolchains (`Toolchains\`: TinyCC, SDCC, Arduino CLI, `ngspice` + XSPICE), USB sensor driver helpers (`Drivers\`: `bopcore_winusb.inf` + `install_usb_drivers.ps1`), and `.bcproj` file association are automatically configured alongside `BopCore.exe`.
 
 ---
 
 ## 🏗️ Build from Source
 
 ```bat
-:: 1. (Optional) Stage portable compilers (tcc, sdcc, arduino-cli) into build\toolchains\
+:: 1. (Optional) Stage portable toolchains (tcc, sdcc, arduino-cli, ngspice) into build\toolchains\
 powershell -ExecutionPolicy Bypass -File .\scripts\fetch_toolchains.ps1
 
-:: 2. Build BopCore.exe (MinGW-w64 g++ + windres)
+:: 2. Build BopCore.exe (MinGW-w64 g++ + windres, links DX11, Dear ImGui, imgui-node-editor, pugixml, miniz)
 build.bat
 
 :: 3. Run all unit & integration tests
@@ -123,6 +140,7 @@ tests\test_cpu.exe
 tests\test_catalog.exe
 tests\test_engines.exe
 tests\test_circuit_compiler.exe
+tests\test_phase8.exe
 
 :: 4. Build the WiX x64 MSI Installer (bundles BopCore.exe, Drivers\, and Toolchains\)
 powershell -ExecutionPolicy Bypass -File .\scripts\build_msi.ps1
@@ -132,7 +150,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_msi.ps1
 
 ## 📜 License
 
-Licensed under the [MIT License](LICENSE). Includes Scintilla and Lexilla under their permissive open-source licenses. Bundled compilers (`tcc`, `sdcc`, `arduino-cli`) and downloaded upstream SVD files remain governed by their respective open-source/vendor licenses.
+Licensed under the [MIT License](LICENSE). Includes Scintilla, Lexilla, Dear ImGui, `imgui-node-editor`, `pugixml`, and `miniz` under their permissive open-source licenses. Bundled toolchains (`tcc`, `sdcc`, `arduino-cli`, `ngspice` under Modified BSD) and downloaded upstream SVD files remain governed by their respective open-source/vendor licenses.
 
 <div align="center">
   <sub>Built by <a href="https://github.com/bopcello">bopcello</a></sub>

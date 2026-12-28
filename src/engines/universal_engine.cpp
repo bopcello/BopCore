@@ -444,6 +444,22 @@ std::string UniversalEngine::takeUartOutput() {
     return s;
 }
 
+uint64_t UniversalEngine::readGpioOutputMask() const {
+    auto it = ports_.find(0);
+    return (it != ports_.end()) ? it->second : 0ULL;
+}
+
+uint64_t UniversalEngine::readGpioDirMask() const {
+    auto it = ports_.find(1);
+    return (it != ports_.end()) ? it->second : 0xFFFFFFFFULL;
+}
+
+void UniversalEngine::writeGpioInputMask(uint64_t externalHighMask, uint64_t drivenMask) {
+    uint32_t drv = static_cast<uint32_t>(drivenMask & 0xFFFFFFFFu);
+    uint32_t ext = static_cast<uint32_t>(externalHighMask & 0xFFFFFFFFu) & drv;
+    ports_[0] = (ports_[0] & ~drv) | ext;
+}
+
 std::unique_ptr<IMcuEngine> createEngineForMcu(const std::string& mcuId) {
     const McuEntry* m = McuCatalog::findById(mcuId);
     if (!m) return std::make_unique<Arm7Engine>("lpc2148", 60);

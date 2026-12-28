@@ -329,5 +329,38 @@ std::string Avr8Engine::takeUartOutput() {
     return s;
 }
 
+uint64_t Avr8Engine::readGpioOutputMask() const {
+    uint64_t pd = data_[0x2Bu]; // PORTD (bits 0..7)
+    uint64_t pb = data_[0x25u]; // PORTB (bits 8..13)
+    uint64_t pc = data_[0x28u]; // PORTC (bits 14..19)
+    return pd | ((pb & 0x3Fu) << 8) | ((pc & 0x3Fu) << 14);
+}
+
+uint64_t Avr8Engine::readGpioDirMask() const {
+    uint64_t dd = data_[0x2Au]; // DDRD
+    uint64_t db = data_[0x24u]; // DDRB
+    uint64_t dc = data_[0x27u]; // DDRC
+    return dd | ((db & 0x3Fu) << 8) | ((dc & 0x3Fu) << 14);
+}
+
+void Avr8Engine::writeGpioInputMask(uint64_t externalHighMask, uint64_t drivenMask) {
+    uint8_t drvD = static_cast<uint8_t>(drivenMask & 0xFFu) & ~data_[0x2Au];
+    data_[0x29u] = (data_[0x29u] & ~drvD) | (static_cast<uint8_t>(externalHighMask & 0xFFu) & drvD);
+
+    uint8_t drvB = static_cast<uint8_t>((drivenMask >> 8) & 0x3Fu) & ~data_[0x24u];
+    data_[0x23u] = (data_[0x23u] & ~drvB) | (static_cast<uint8_t>((externalHighMask >> 8) & 0x3Fu) & drvB);
+
+    uint8_t drvC = static_cast<uint8_t>((drivenMask >> 14) & 0x3Fu) & ~data_[0x27u];
+    data_[0x26u] = (data_[0x26u] & ~drvC) | (static_cast<uint8_t>((externalHighMask >> 14) & 0x3Fu) & drvC);
+}
+
+void Avr8Engine::setExternalAnalogMv(int adcChannel, uint32_t mv) {
+    if (adcChannel >= 0 && adcChannel < 8) {
+        uint16_t adc10 = static_cast<uint16_t>(std::min<uint32_t>(1023u, (mv * 1023u) / 5000u));
+        data_[0x78u] = static_cast<uint8_t>(adc10 & 0xFFu); // ADCL
+        data_[0x79u] = static_cast<uint8_t>((adc10 >> 8) & 0x03u); // ADCH
+    }
+}
+
 } // namespace bopcore
 

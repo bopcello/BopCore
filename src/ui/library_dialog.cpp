@@ -2,10 +2,12 @@
 #define NOMINMAX
 #include <windows.h>
 #include <commctrl.h>
+#include <commdlg.h>
 #include <shellapi.h>
 
 #include "library_dialog.h"
 #include "../core/pack_manager.h"
+#include "../core/pin_database.h"
 
 #include <sstream>
 #include <vector>
@@ -21,6 +23,7 @@ enum {
     IDC_LIB_LIST,
     IDC_LIB_DETAILS,
     IDC_LIB_DOWNLOAD,
+    IDC_LIB_IMPORT_DS,
     IDC_LIB_LOAD,
     IDC_LIB_OPEN_CACHE,
     IDC_LIB_CLOSE,
@@ -36,6 +39,7 @@ struct LibDialogState {
     HWND hDetails = nullptr;
     HWND hStatus = nullptr;
     HWND hBtnDownload = nullptr;
+    HWND hBtnImportDs = nullptr;
     HWND hBtnLoad = nullptr;
     HFONT hFont = nullptr;
     HFONT hFontBold = nullptr;
@@ -49,25 +53,28 @@ void updateDetails(LibDialogState* st) {
     if (!st->selected) {
         SetWindowTextA(st->hDetails, "Select a microcontroller from the list to inspect its architecture, peripherals, emulation tier, and pack status.");
         EnableWindow(st->hBtnDownload, FALSE);
+        EnableWindow(st->hBtnImportDs, FALSE);
         EnableWindow(st->hBtnLoad, FALSE);
         return;
     }
     const McuEntry& m = *st->selected;
     bool cached = PackManager::isCached(m.id);
+    McuDatasheet ds = McuPinDatabase::getDatasheet(m.id);
     std::ostringstream ss;
-    ss << m.name << "  (" << m.vendor << " - " << m.family << ")\r\n"
+    ss << m.name << "  (" << m.vendor << " - " << m.family << ", " << ds.packageName << ")\r\n"
        << "Core: " << m.core << " (" << m.bitWidth << "-bit)   |   Clock: " << m.clockMHz
        << " MHz   |   Flash: " << m.flashKB << " KB   |   SRAM: " << m.sramKB << " KB\r\n"
+       << "Pins: " << ds.pins.size() << "   |   VCC: " << (ds.vccMinMv / 1000.0) << ".." << (ds.vccMaxMv / 1000.0)
+       << "V   |   ADC: " << ds.adcResolutionBits << "-bit @ " << (ds.adcMaxSampleRateHz / 1000u)
+       << " kSPS   |   DAC: " << ds.dacResolutionBits << "-bit\r\n"
        << "Emulation: " << McuCatalog::tierLabel(m.tier) << "   |   Engine: " << m.engine
        << " (" << m.engineLicense << ")\r\n"
        << "Peripherals: " << m.peripherals << "\r\n"
-       << "Aliases: " << (m.aliases.empty() ? "-" : m.aliases)
-       << "   |   Default Template: main" << m.starterExt
-       << "   |   Cache: " << (cached ? "CACHED OFFLINE" : "Not downloaded") << "\r\n"
-       << "SVD Source: " << (m.svdOrConfigUrl.empty() ? "Built-in / Supplemental JSON spec" : m.svdOrConfigUrl) << "\r\n"
+       << "Datasheet Source: " << ds.sourceAttribution << "   |   Cache: " << (cached ? "CACHED OFFLINE" : "Not downloaded") << "\r\n"
        << "Notes: " << m.notes;
     SetWindowTextA(st->hDetails, ss.str().c_str());
     EnableWindow(st->hBtnDownload, TRUE);
+    EnableWindow(st->hBtnImportDs, TRUE);
     EnableWindow(st->hBtnLoad, TRUE);
 }
 
@@ -186,15 +193,19 @@ LRESULT CALLBACK LibDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         setF(st->hDetails);
 
         st->hStatus = CreateWindowA("STATIC", "", WS_CHILD | WS_VISIBLE,
-                                    14, 512, 400, 22, hwnd, reinterpret_cast<HMENU>(IDC_LIB_STATUS), nullptr, nullptr);
+                                    14, 512, 265, 22, hwnd, reinterpret_cast<HMENU>(IDC_LIB_STATUS), nullptr, nullptr);
         setF(st->hStatus);
 
-        st->hBtnDownload = CreateWindowA("BUTTON", "Download Config / SVD", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                                         418, 506, 175, 30, hwnd, reinterpret_cast<HMENU>(IDC_LIB_DOWNLOAD), nullptr, nullptr);
+        st->hBtnDownload = CreateWindowA("BUTTON", "Download SVD/Pack", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                                         284, 506, 145, 30, hwnd, reinterpret_cast<HMENU>(IDC_LIB_DOWNLOAD), nullptr, nullptr);
         setF(st->hBtnDownload);
 
+        st->hBtnImportDs = CreateWindowA("BUTTON", "Import Datasheet...", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                                         435, 506, 145, 30, hwnd, reinterpret_cast<HMENU>(IDC_LIB_IMPORT_DS), nullptr, nullptr);
+        setF(st->hBtnImportDs);
+
         st->hBtnLoad = CreateWindowA("BUTTON", "Use MCU & Load Template", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON,
-                                     602, 506, 175, 30, hwnd, reinterpret_cast<HMENU>(IDC_LIB_LOAD), nullptr, nullptr);
+                                     588, 506, 190, 30, hwnd, reinterpret_cast<HMENU>(IDC_LIB_LOAD), nullptr, nullptr);
         setF(st->hBtnLoad, true);
 
         HWND btnClose = CreateWindowA("BUTTON", "Close", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
@@ -218,6 +229,21 @@ LRESULT CALLBACK LibDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             PackResult pr = PackManager::downloadPack(*st->selected, true);
             SetWindowTextA(st->hStatus, pr.message.c_str());
             refreshList(st);
+        } else if (id == IDC_LIB_IMPORT_DS && st->selected) {
+            char path[MAX_PATH] = "";
+            OPENFILENAMEA ofn{};
+            ofn.lStructSize = sizeof(ofn);
+            ofn.hwndOwner = hwnd;
+            ofn.lpstrFilter = "Datasheet / Pinout (*.svd;*.xml;*.atdf;*.json;*.csv)\0*.svd;*.xml;*.atdf;*.json;*.csv\0All Files (*.*)\0*.*\0";
+            ofn.lpstrFile = path;
+            ofn.nMaxFile = MAX_PATH;
+            ofn.Flags = OFN_FILEMUSTEXIST;
+            if (GetOpenFileNameA(&ofn)) {
+                std::string msg;
+                McuPinDatabase::importFromFile(st->selected->id, path, msg);
+                SetWindowTextA(st->hStatus, msg.c_str());
+                updateDetails(st);
+            }
         } else if (id == IDC_LIB_LOAD && st->selected) {
             st->result.accepted = true;
             st->result.loadTemplate = true;

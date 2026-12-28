@@ -97,6 +97,23 @@ public:
     virtual std::string disassembleAt(uint32_t addr) const = 0;
     virtual std::vector<MemRegionInfo> memoryRegions() const = 0;
     virtual std::string takeUartOutput() = 0;
+
+    // Unified GPIO / Analog / Prebuilt Binary hooks for Circuit & .bcproj coupling
+    virtual uint64_t readGpioOutputMask() const { return 0; }
+    virtual uint64_t readGpioDirMask() const { return 0; }
+    virtual void writeGpioInputMask(uint64_t externalHighMask, uint64_t drivenMask) {
+        (void)externalHighMask; (void)drivenMask;
+    }
+    virtual void setExternalAnalogMv(int adcChannel, uint32_t mv) {
+        (void)adcChannel; (void)mv;
+    }
+    virtual uint32_t readDac12Bit() const { return 2048; }
+    virtual bool loadPrebuiltBinary(const std::vector<uint8_t>& image, uint32_t entryPoint = 0) {
+        (void)image; (void)entryPoint; return false;
+    }
+    virtual std::vector<uint8_t> dumpProgramBinary(uint32_t maxBytes = 65536) const {
+        (void)maxBytes; return {};
+    }
 };
 
 } // namespace bopcore

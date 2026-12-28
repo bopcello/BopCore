@@ -67,6 +67,7 @@ public:
     void clear();
     int addComponent(CompType type, const std::string& label, int x, int y, double value = 1000.0, int mcuPin = 0);
     void connectPins(int compA, int pinA, int compB, int pinB);
+    void removeWireBetween(int compA, int pinA, int compB, int pinB);
     void removeComponent(int compId);
     void toggleButton(int compId);
     void setPotentiometer(int compId, double wiper01);
