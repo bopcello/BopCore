@@ -24,7 +24,7 @@
 ## 🎬 Live Circuit & Multi-MCU Co-Simulation
 
 <div align="center">
-  <img src="docs/assets/circuit_flow.gif" alt="BopCore v5.1 Circuit Studio Current Flow" width="88%" />
+  <img src="docs/assets/circuit_flow.gif" alt="BopCore v5.2 Circuit Studio Current Flow" width="88%" />
   <p><em>Sample 9: AC Sine → Transformer → Bridge Rectifier → 3 DC Rails (5V, 3.3V, 1.8V) → 3 Live MCUs + MOSFET &amp; Zener Level Shifters with real-time current flow &amp; thermal telemetry.</em></p>
 </div>
 
@@ -144,7 +144,7 @@ All sensors and host hardware bridges are mapped into **BopBridge MMIO (`0xE0100
 
 ## 📦 Installation (Recommended)
 
-1. Download **`BopCore_v5.0.0_Setup.msi`** from the [Releases page](https://github.com/bopcello/BopCore/releases/latest).
+1. Download **`BopCore_v5.2.0_Setup.msi`** (or the latest installer) from the [Releases page](https://github.com/bopcello/BopCore/releases/latest).
 2. Run the MSI installer — select any folder using the DPI-aware Windows Explorer picker (updates the displayed path immediately).
 3. Choose **Start Menu** / **Desktop** shortcuts and click **Install**.
 4. Bundled portable toolchains (`Toolchains\`: TinyCC, SDCC, Arduino CLI, `ngspice` + XSPICE), USB sensor driver helpers (`Drivers\`: `bopcore_winusb.inf` + `install_usb_drivers.ps1`), and `.bopproj` file association are automatically configured alongside `BopCore.exe`.
