@@ -4,7 +4,7 @@ struct SampleProg {
     const char* name;
     const char* mcuId;
     int editorLang;   // 0=ASM, 1=C/INO, 2=Python, 3=Rust
-    int circuitMode;  // 0=Preset0, 1=Esp32Bridge, 2=Mega1008, 3=Preset4Motor, 4=Matrix4x4, 5=I2cBus, 6=Preset1RC
+    int circuitMode;  // 0=Gpio0Led, 1=Esp32Bridge, 2=Mega1008, 3=Preset4Motor, 4=Matrix4x4, 5=I2cBus, 6=Preset1RC_Gpio0, 7=8051Ports
     const char* code;
 };
 
@@ -125,7 +125,7 @@ static const SampleProg SAMPLES[] = {
         "7. Real SDCC C -> Intel HEX 8051 Firmware (AT89C51)",
         "at89c51",
         1, // Real 8051 C
-        0, // Preset 0
+        7, // 8051 P0 + P1 LEDs
         "/* BopCore Showcase 7: Genuine SDCC (-mmcs51) C -> Intel HEX */\r\n"
         "/* Compiles directly via bundled sdcc.exe on F7! */\r\n"
         "#include <8051.h>\r\n\r\n"
@@ -157,6 +157,28 @@ static const SampleProg SAMPLES[] = {
         "        gpio_write(0, 0);\r\n"
         "        println!(\"TC397_FUSION_OK\");\r\n"
         "    }\r\n"
+        "}\r\n"
+    },
+    {
+        "9. Multi-MCU Mixed-Signal Grid: AC->3 Rails, Level Shifters & 3 MCUs",
+        "stm32f407vg",
+        1, // Embedded C
+        8, // Multi-MCU AC->Transformer->Bridge->3 Rails (5V/3.3V/1.8V) + Level Shifters + 3 MCUs
+        "// BopCore Showcase 9: Multi-MCU Mixed-Signal Power Grid (3 MCUs)\r\n"
+        "// AC Sine -> Transformer -> Bridge Rectifier -> 3 DC Rails (5V, 3.3V, 1.8V)\r\n"
+        "// + Decoupling Caps, MOSFET & Zener Level Shifters, and 3 Live MCUs!\r\n"
+        "// Open Circuit Studio (Ctrl+Shift+C) and hit F5 (Run) to watch all 3 MCUs!\r\n"
+        "#include <stdint.h>\r\n\r\n"
+        "int main(void) {\r\n"
+        "    while (1) {\r\n"
+        "        digitalWrite(0, 1);  // 3.3V Heartbeat LED\r\n"
+        "        digitalWrite(3, 1);  // 3.3V -> 1.8V Zener Level Shifter to ESP32-C3\r\n"
+        "        delay(30);\r\n"
+        "        digitalWrite(0, 0);\r\n"
+        "        digitalWrite(3, 0);\r\n"
+        "        delay(30);\r\n"
+        "    }\r\n"
+        "    return 0;\r\n"
         "}\r\n"
     }
 };

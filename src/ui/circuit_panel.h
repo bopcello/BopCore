@@ -6,6 +6,7 @@
 #include "../circuit/ngspice_backend.h"
 #include "../core/mcu_engine.h"
 #include "../core/project_manager.h"
+#include <vector>
 #include <windows.h>
 
 namespace bopcore {
@@ -15,6 +16,7 @@ void showCircuitStudioDialog(HWND parent, HINSTANCE hInst,
                              BridgeManager *bridge,
                              BopProject *project = nullptr,
                              NgspiceBackend *ngspice = nullptr,
-                             KeyboardMatrix *matrix = nullptr);
+                             KeyboardMatrix *matrix = nullptr,
+                             const std::vector<IMcuEngine *> &extraEngines = {});
 
 } // namespace bopcore

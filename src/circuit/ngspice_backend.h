@@ -21,11 +21,20 @@ public:
     // Loads a SPICE netlist (returns true if ngspice accepted it)
     bool loadNetlist(const std::string& spiceText);
 
+    // Reloads the netlist only if spiceText changed since the last load
+    bool ensureNetlistLoaded(const std::string& spiceText);
+
+    // Executes an arbitrary ngspice interactive command (e.g. "op", "tran 100u 20m", "print all")
+    bool runCommand(const std::string& cmd);
+    void clearLog() { logBuf_.clear(); }
+
     // Sets a voltage source value (e.g. "v_p0.16" or "vmcu_16") before solving
     void setSourceVoltage(const std::string& sourceName, double volts);
 
     // Executes an operating-point or short transient solve and fills node voltages ("v(n1)" -> volts)
     bool solveStep(double dtSeconds, std::unordered_map<std::string, double>& outNodeVoltages);
+
+    const std::unordered_map<std::string, double>& latestNodes() const { return latestNodes_; }
 
     static std::string findNgspiceDll();
     static std::string probeStatus();
@@ -36,6 +45,7 @@ private:
     bool initialized_ = false;
     std::string dllPath_;
     std::string logBuf_;
+    std::string lastLoadedNetlist_;
     double simTime_ = 0.0;
     std::unordered_map<std::string, double> extSources_;
     std::unordered_map<std::string, double> latestNodes_;

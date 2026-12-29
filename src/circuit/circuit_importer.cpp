@@ -482,6 +482,8 @@ bool importLtspiceAsc(const std::string &text, CircuitSimulator &sim,
       s.type = CompType::Resistor;
     else if (toLower(s.symName) == "cap")
       s.type = CompType::Capacitor;
+    else if (toLower(s.symName) == "ind" || toLower(s.symName) == "ind2")
+      s.type = CompType::Inductor;
     else if (toLower(s.symName) == "voltage")
       s.type = CompType::Vcc5V;
     else if (toLower(s.symName) == "npn")
@@ -560,6 +562,8 @@ bool importSpiceNetlist(const std::string &text, CircuitSimulator &sim,
       CompType ct = CompType::Resistor;
       if (kind == 'C')
         ct = CompType::Capacitor;
+      else if (kind == 'L')
+        ct = CompType::Inductor;
       else if (kind == 'D')
         ct = (toUpper(line).find("LED") != std::string::npos) ? CompType::Led
                                                               : CompType::Led;
@@ -1266,38 +1270,166 @@ CircuitImporter::exportSpiceNetlist(const CircuitSimulator &sim,
     return "n" + std::to_string(node);
   };
   int idx = 1;
+  bool hasNpn = false, hasPnp = false, hasDiode = false, hasNmos = false, hasPmos = false, hasJfet = false;
+  std::unordered_map<std::string, std::string> dbModels;
+
+  auto tryAttachDbSpice = [&](const CircuitComp &c, std::string &outModelName) -> bool {
+    if (c.dbLibrary.empty() || c.dbPartName.empty()) return false;
+    DbSpiceModel m = ComponentDatabase::instance().getSpiceModel(c.dbLibrary, c.dbPartName);
+    if (!m.found || m.ngspiceNetlist.empty()) return false;
+    outModelName = m.spiceModelName;
+    if (dbModels.find(m.spiceModelName) == dbModels.end()) {
+      dbModels[m.spiceModelName] = m.ngspiceNetlist;
+    }
+    return true;
+  };
+
   for (const auto &c : sim.components()) {
     if (c.pinNodes.empty())
       continue;
     std::string n0 = netName(c.pinNodes[0]);
     std::string n1 = (c.pinNodes.size() >= 2) ? netName(c.pinNodes[1]) : "0";
+    std::string n2 = (c.pinNodes.size() >= 3) ? netName(c.pinNodes[2]) : "0";
+    std::string n3 = (c.pinNodes.size() >= 4) ? netName(c.pinNodes[3]) : "0";
+    std::string dbMod;
+
     if (c.type == CompType::Resistor) {
-      ss << "R" << idx++ << " " << n0 << " " << n1 << " " << c.value << "\n";
+      ss << "R" << idx++ << " " << n0 << " " << n1 << " "
+         << std::max(1e-6, c.value) << "\n";
+    } else if (c.type == CompType::PowerLine) {
+      ss << "RPL" << idx++ << " " << n0 << " " << n1 << " "
+         << std::max(0.01, c.value) << "\n";
+    } else if (c.type == CompType::Fuse) {
+      ss << "RFUSE" << idx++ << " " << n0 << " " << n1 << " "
+         << (c.fuseBlown ? "1e9" : "0.05") << "\n";
     } else if (c.type == CompType::Capacitor) {
-      ss << "C" << idx++ << " " << n0 << " " << n1 << " " << c.value << "\n";
+      ss << "C" << idx++ << " " << n0 << " " << n1 << " "
+         << std::max(1e-15, c.value) << "\n";
+    } else if (c.type == CompType::Inductor || c.type == CompType::Crystal) {
+      ss << "L" << idx++ << " " << n0 << " " << n1 << " "
+         << ((c.type == CompType::Crystal) ? 10e-3 : std::max(1e-12, c.value)) << "\n";
+    } else if (c.type == CompType::Potentiometer && c.pinNodes.size() >= 3) {
+      double w = std::clamp(c.value, 0.02, 0.98);
+      double rTotal = (c.param2 > 1.0) ? c.param2 : 10000.0;
+      ss << "R" << idx << "A " << n0 << " " << n1 << " " << (rTotal * (1.0 - w))
+         << "\n";
+      ss << "R" << idx++ << "B " << n1 << " " << n2 << " " << (rTotal * w)
+         << "\n";
     } else if (c.type == CompType::Vcc5V) {
       ss << "V" << idx++ << " " << n0 << " 0 DC 5\n";
     } else if (c.type == CompType::Vcc33V) {
       ss << "V" << idx++ << " " << n0 << " 0 DC 3.3\n";
+    } else if (c.type == CompType::FuncGen) {
+      ss << "V" << idx++ << " " << n0 << " 0 DC 2.5 SIN(2.5 2.5 "
+         << std::max(0.01, c.value) << ")\n";
     } else if (c.type == CompType::McuPin) {
-      std::string bName = "VMCU_" + std::to_string(c.mcuPinIndex);
-      for (const auto &b : bindings) {
-        if (b.gpioIndex == c.mcuPinIndex) {
-          bName = "V_" + b.mcuPin;
-          break;
+      std::string bName = (c.mcuInstance > 0)
+                              ? ("VMCU" + std::to_string(c.mcuInstance) + "_" + std::to_string(c.mcuPinIndex))
+                              : ("VMCU_" + std::to_string(c.mcuPinIndex));
+      if (c.mcuInstance == 0) {
+        for (const auto &b : bindings) {
+          if (b.gpioIndex == c.mcuPinIndex) {
+            bName = "V_" + b.mcuPin;
+            break;
+          }
         }
       }
       ss << bName << " " << n0 << " 0 DC 0\n";
     } else if (c.type == CompType::Led) {
       ss << "DLED" << idx++ << " " << n0 << " " << n1 << " BOPC_LED\n";
+    } else if (c.type == CompType::Diode || c.type == CompType::ZenerDiode) {
+      if (tryAttachDbSpice(c, dbMod)) {
+        ss << "D" << idx++ << " " << n0 << " " << n1 << " " << dbMod << "\n";
+      } else {
+        ss << "D" << idx++ << " " << n0 << " " << n1 << " BOPC_DIODE\n";
+        hasDiode = true;
+      }
+    } else if (c.type == CompType::NpnTransistor && c.pinNodes.size() >= 3) {
+      if (tryAttachDbSpice(c, dbMod)) {
+        ss << "Q" << idx++ << " " << n1 << " " << n0 << " " << n2 << " " << dbMod << "\n";
+      } else {
+        ss << "Q" << idx++ << " " << n1 << " " << n0 << " " << n2 << " BOPC_NPN\n";
+        hasNpn = true;
+      }
+    } else if (c.type == CompType::PnpTransistor && c.pinNodes.size() >= 3) {
+      if (tryAttachDbSpice(c, dbMod)) {
+        ss << "Q" << idx++ << " " << n1 << " " << n0 << " " << n2 << " " << dbMod << "\n";
+      } else {
+        ss << "Q" << idx++ << " " << n1 << " " << n0 << " " << n2 << " BOPC_PNP\n";
+        hasPnp = true;
+      }
+    } else if (c.type == CompType::NmosFet && c.pinNodes.size() >= 3) {
+      if (tryAttachDbSpice(c, dbMod)) {
+        ss << "M" << idx++ << " " << n1 << " " << n0 << " " << n2 << " " << n2 << " " << dbMod << "\n";
+      } else {
+        ss << "M" << idx++ << " " << n1 << " " << n0 << " " << n2 << " " << n2 << " BOPC_NMOS\n";
+        hasNmos = true;
+      }
+    } else if (c.type == CompType::PmosFet && c.pinNodes.size() >= 3) {
+      if (tryAttachDbSpice(c, dbMod)) {
+        ss << "M" << idx++ << " " << n1 << " " << n0 << " " << n2 << " " << n2 << " " << dbMod << "\n";
+      } else {
+        ss << "M" << idx++ << " " << n1 << " " << n0 << " " << n2 << " " << n2 << " BOPC_PMOS\n";
+        hasPmos = true;
+      }
+    } else if (c.type == CompType::Jfet && c.pinNodes.size() >= 3) {
+      if (tryAttachDbSpice(c, dbMod)) {
+        ss << "J" << idx++ << " " << n1 << " " << n0 << " " << n2 << " " << dbMod << "\n";
+      } else {
+        ss << "J" << idx++ << " " << n1 << " " << n0 << " " << n2 << " BOPC_NJF\n";
+        hasJfet = true;
+      }
+    } else if (c.type == CompType::LinearRegulator && c.pinNodes.size() >= 3) {
+      ss << "E_REG" << idx << " " << n1 << " " << n2 << " VALUE={MIN(" << std::max(1.2, c.value)
+         << ", MAX(0, V(" << n0 << "," << n2 << ")-1.2))}\n";
+      idx++;
+    } else if (c.type == CompType::OpAmp && c.pinNodes.size() >= 4) {
+      ss << "E_OP" << idx++ << " " << n2 << " " << n3 << " " << n0 << " " << n1 << " 1000\n";
+    } else if (c.type == CompType::Comparator && c.pinNodes.size() >= 4) {
+      ss << "E_CMP" << idx++ << " " << n2 << " " << n3 << " VALUE={V(" << n0 << ")>V(" << n1 << ") ? 5 : 0}\n";
+    } else if (c.type == CompType::Transformer && c.pinNodes.size() >= 4) {
+      double ratio = (c.value > 0.0) ? c.value : 0.1;
+      ss << "E_XF" << idx++ << " " << n2 << " " << n3 << " " << n0 << " " << n1 << " " << ratio << "\n";
     } else if (c.type == CompType::PushButton) {
       ss << "RSW" << idx++ << " " << n0 << " " << n1 << " "
          << (c.closed ? "0.01" : "1e9") << "\n";
+    } else if (c.type == CompType::RelaySwitch && c.pinNodes.size() >= 4) {
+      ss << "RCOIL" << idx << " " << n0 << " " << n1 << " 120\n";
+      ss << "RCONT" << idx++ << " " << n2 << " " << n3 << " " << (c.closed ? "0.05" : "1e9") << "\n";
     } else if (c.type == CompType::DcMotor || c.type == CompType::Buzzer) {
       ss << "RLOAD" << idx++ << " " << n0 << " " << n1 << " 32\n";
+    } else if (c.type == CompType::DiodeBridge && c.pinNodes.size() >= 4) {
+      ss << "DBR" << idx << "A " << n0 << " " << n2 << " BOPC_DIODE\n";
+      ss << "DBR" << idx << "B " << n1 << " " << n2 << " BOPC_DIODE\n";
+      ss << "DBR" << idx << "C " << n3 << " " << n0 << " BOPC_DIODE\n";
+      ss << "DBR" << idx++ << "D " << n3 << " " << n1 << " BOPC_DIODE\n";
+      hasDiode = true;
+    } else if (c.type == CompType::Varistor) {
+      ss << "RVAR" << idx++ << " " << n0 << " " << n1 << " 1e6\n";
+    } else if (c.type == CompType::Optocoupler && c.pinNodes.size() >= 4) {
+      ss << "DOPTO" << idx << " " << n0 << " " << n1 << " BOPC_DIODE\n";
+      ss << "ROPTO" << idx++ << " " << n2 << " " << n3 << " 100\n";
+      hasDiode = true;
+    } else if (c.type == CompType::DatabaseIc) {
+      if (tryAttachDbSpice(c, dbMod) && dbModels[dbMod].find(".SUBCKT") != std::string::npos) {
+        ss << "X" << idx++;
+        for (int pn : c.pinNodes) ss << " " << netName(pn);
+        ss << " " << dbMod << "\n";
+      } else {
+        ss << "RDB" << idx++ << " " << n0 << " " << n1 << " " << std::max(10.0, c.value) << "\n";
+      }
     }
   }
   ss << ".model BOPC_LED D(IS=1e-14 N=1.8 RS=25)\n";
+  if (hasDiode) ss << ".model BOPC_DIODE D(IS=1e-14 N=1.2 RS=0.5)\n";
+  if (hasNpn) ss << ".model BOPC_NPN NPN(IS=1e-14 BF=150)\n";
+  if (hasPnp) ss << ".model BOPC_PNP PNP(IS=1e-14 BF=150)\n";
+  if (hasNmos) ss << ".model BOPC_NMOS NMOS(LEVEL=1 VTO=2.0 KP=1.0)\n";
+  if (hasPmos) ss << ".model BOPC_PMOS PMOS(LEVEL=1 VTO=-2.0 KP=1.0)\n";
+  if (hasJfet) ss << ".model BOPC_NJF NJF(VTO=-2.0 BETA=1m)\n";
+  for (const auto &kv : dbModels) {
+    ss << kv.second << "\n";
+  }
   ss << ".end\n";
   return ss.str();
 }

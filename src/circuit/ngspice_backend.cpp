@@ -238,6 +238,24 @@ bool NgspiceBackend::loadNetlist(const std::string &spiceText) {
   ptrs.push_back(nullptr);
 
   int rc = reinterpret_cast<FnCirc>(fnCirc_)(ptrs.data());
+  if (rc == 0) {
+    lastLoadedNetlist_ = spiceText;
+    return true;
+  }
+  return false;
+}
+
+bool NgspiceBackend::ensureNetlistLoaded(const std::string &spiceText) {
+  if (initialized_ && spiceText == lastLoadedNetlist_)
+    return true;
+  return loadNetlist(spiceText);
+}
+
+bool NgspiceBackend::runCommand(const std::string &cmd) {
+  if (!init() || !fnCommand_)
+    return false;
+  std::string mutableCmd = cmd;
+  int rc = reinterpret_cast<FnCmd>(fnCommand_)(&mutableCmd[0]);
   return rc == 0;
 }
 

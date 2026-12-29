@@ -1,15 +1,16 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
-#include <algorithm>
+#include <windows.h>
 #include <commctrl.h>
 #include <commdlg.h>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <sstream>
 #include <string>
 #include <unordered_set>
 #include <vector>
-#include <windows.h>
 
 #include "arm_asm.h"
 #include "arm_cpu.h"
@@ -166,6 +167,8 @@ static HFONT g_fontUiBold = nullptr;
 static HFONT g_fontMono = nullptr;
 
 static std::unique_ptr<bopcore::IMcuEngine> g_engine;
+static std::vector<std::unique_ptr<bopcore::IMcuEngine>> g_extraEngines;
+static std::vector<bopcore::McuDatasheet> g_extraDatasheets;
 static bopcore::BridgeManager g_bridge;
 static bopcore::CircuitSimulator g_circuitSim;
 static bopcore::NgspiceBackend g_ngspice;
@@ -174,6 +177,9 @@ static bopcore::BopProject g_project;
 static bopcore::McuDatasheet g_activeDatasheet;
 static bopcore::AssembleOutput g_asmOut;
 static std::string g_startupFilePath;
+static int g_startupSampleIdx = -1;
+static bool g_startupOpenCircuit = false;
+static bool g_startupRun = false;
 static std::unordered_map<uint32_t, int> g_addrToLineMap;
 static std::unordered_map<int, uint32_t> g_lineToAddrMap;
 static std::unordered_set<uint32_t> g_breakpoints;
@@ -703,12 +709,26 @@ static void loadSampleProject(int idx) {
     return;
   const auto &sp = SAMPLES[idx];
   g_project = bopcore::ProjectManager::createDefault(sp.mcuId, sp.name);
+  g_extraEngines.clear();
+  g_extraDatasheets.clear();
   g_circuitSim.clear();
 
   if (sp.circuitMode == 0) {
-    g_circuitSim.loadPreset(0);
+    // GPIO0 -> 220 Ohm -> Cyan LED -> GND
+    int p0 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "GPIO0", 80,
+                                       120, 0, 0);
+    int r1 = g_circuitSim.addComponent(bopcore::CompType::Resistor, "220 Ohm",
+                                       230, 120, 220.0);
+    int led = g_circuitSim.addComponent(bopcore::CompType::Led, "Cyan LED", 390,
+                                        120, 0);
+    int gnd = g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 520,
+                                        180, 0);
+    g_circuitSim.connectPins(p0, 0, r1, 0);
+    g_circuitSim.connectPins(r1, 1, led, 0);
+    g_circuitSim.connectPins(led, 1, gnd, 0);
   } else if (sp.circuitMode == 1) {
-    // ESP32 Omnibridge: GPIO2 -> 220 -> LED -> GND, plus DAC15 -> Buzzer -> GND
+    // ESP32 Omnibridge: GPIO2 -> 220 -> LED -> GND, plus DAC (GPIO15) -> Buzzer
+    // -> GND
     int p2 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "GPIO2", 80,
                                        90, 0, 2);
     int r1 = g_circuitSim.addComponent(bopcore::CompType::Resistor, "220", 210,
@@ -718,7 +738,7 @@ static void loadSampleProject(int idx) {
     int gnd = g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 460,
                                         140, 0);
     int dac = g_circuitSim.addComponent(bopcore::CompType::McuPin, "DAC15", 80,
-                                        200, 0, 255);
+                                        200, 0, 15);
     int buz = g_circuitSim.addComponent(bopcore::CompType::Buzzer, "Speaker",
                                         260, 200, 0);
     g_circuitSim.connectPins(p2, 0, r1, 0);
@@ -760,19 +780,54 @@ static void loadSampleProject(int idx) {
     g_circuitSim.connectPins(cTail, 1, gnd, 0);
   } else if (sp.circuitMode == 3) {
     g_circuitSim.loadPreset(4);
-    g_circuitSim.addComponent(bopcore::CompType::McuPin, "PWM_GPIO0", 60, 260,
-                              0, 0);
+    int pwmPin = g_circuitSim.addComponent(bopcore::CompType::McuPin,
+                                           "PWM_GPIO0", 60, 260, 0, 0);
+    int rBase = g_circuitSim.addComponent(bopcore::CompType::Resistor,
+                                          "R_Base 1k", 160, 260, 1000.0);
+    g_circuitSim.connectPins(pwmPin, 0, rBase, 0);
+    for (const auto &c : g_circuitSim.components()) {
+      if (c.type == bopcore::CompType::NpnTransistor) {
+        g_circuitSim.connectPins(rBase, 1, c.id, 0);
+        break;
+      }
+    }
   } else if (sp.circuitMode == 4) {
-    g_circuitSim.loadPreset(0);
+    // 4x4 Keyboard Matrix: Row pins GP0..GP3 and Col pins GP4..GP7
+    int gnd = g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 480,
+                                        160, 0);
+    for (int r = 0; r < 4; ++r) {
+      int rowPin = g_circuitSim.addComponent(bopcore::CompType::McuPin,
+                                             "GP" + std::to_string(r), 60,
+                                             60 + r * 65, 0, r);
+      int res = g_circuitSim.addComponent(bopcore::CompType::Resistor,
+                                          "R_Row" + std::to_string(r), 220,
+                                          60 + r * 65, 1000.0);
+      g_circuitSim.connectPins(rowPin, 0, res, 0);
+      g_circuitSim.connectPins(res, 1, gnd, 0);
+    }
+    for (int c = 0; c < 4; ++c) {
+      int colPin = g_circuitSim.addComponent(bopcore::CompType::McuPin,
+                                             "GP" + std::to_string(4 + c), 340,
+                                             60 + c * 65, 0, 4 + c);
+      int res = g_circuitSim.addComponent(bopcore::CompType::Resistor,
+                                          "R_Col" + std::to_string(c), 410,
+                                          60 + c * 65, 10000.0);
+      g_circuitSim.connectPins(colPin, 0, res, 0);
+      g_circuitSim.connectPins(res, 1, gnd, 0);
+    }
     g_project.hidMatrix =
         bopcore::KeyboardMatrix::createDefault4x4Preset(sp.mcuId);
     g_project.hidMatrix.enabled = true;
   } else if (sp.circuitMode == 5) {
-    // I2C Pull-Up + Line Capacitance Lab (GPIO4 = SDA/SCL)
+    // I2C Pull-Up + Line Capacitance Lab (GPIO6/7 I2C + GPIO4 toggle)
     int vcc =
         g_circuitSim.addComponent(bopcore::CompType::Vcc33V, "3.3V", 60, 80, 0);
-    int p4 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "I2C_GPIO4",
-                                       60, 180, 0, 4);
+    int p4 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "GPIO4", 60,
+                                       160, 0, 4);
+    int p6 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "I2C_SDA_GP6",
+                                       60, 230, 0, 6);
+    int p7 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "I2C_SCL_GP7",
+                                       60, 300, 0, 7);
     int rpu = g_circuitSim.addComponent(bopcore::CompType::Resistor, "Rpu_4k7",
                                         200, 80, 4700.0);
     int cbus = g_circuitSim.addComponent(bopcore::CompType::Capacitor,
@@ -782,9 +837,161 @@ static void loadSampleProject(int idx) {
     g_circuitSim.connectPins(vcc, 0, rpu, 0);
     g_circuitSim.connectPins(rpu, 1, cbus, 0);
     g_circuitSim.connectPins(p4, 0, cbus, 0);
+    g_circuitSim.connectPins(p6, 0, cbus, 0);
+    g_circuitSim.connectPins(p7, 0, cbus, 0);
     g_circuitSim.connectPins(cbus, 1, gnd, 0);
+  } else if (sp.circuitMode == 7) {
+    // 8051 P0 (GPIO0) + P1 (GPIO8) LEDs
+    int p0 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "P0.0", 80,
+                                       90, 0, 0);
+    int r0 = g_circuitSim.addComponent(bopcore::CompType::Resistor, "220 Ohm",
+                                       220, 90, 220.0);
+    int led0 =
+        g_circuitSim.addComponent(bopcore::CompType::Led, "P0 LED", 360, 90, 0);
+    int p1 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "P1.0", 80,
+                                       190, 0, 8);
+    int r1 = g_circuitSim.addComponent(bopcore::CompType::Resistor, "220 Ohm",
+                                       220, 190, 220.0);
+    int led1 = g_circuitSim.addComponent(bopcore::CompType::Led, "P1 LED", 360,
+                                         190, 0);
+    int gnd = g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 490,
+                                        140, 0);
+    g_circuitSim.connectPins(p0, 0, r0, 0);
+    g_circuitSim.connectPins(r0, 1, led0, 0);
+    g_circuitSim.connectPins(led0, 1, gnd, 0);
+    g_circuitSim.connectPins(p1, 0, r1, 0);
+    g_circuitSim.connectPins(r1, 1, led1, 0);
+    g_circuitSim.connectPins(led1, 1, gnd, 0);
+  } else if (sp.circuitMode == 8) {
+    // 9th Sample: Multi-MCU Mixed-Signal Grid:
+    // AC Sine -> Transformer -> Bridge Rectifier -> Bulk Cap -> 3 DC Rails (5V, 3.3V, 1.8V)
+    // + Decoupling Caps, MOSFET & Zener Level Shifters, and 3 Live MCUs!
+    using CT = bopcore::CompType;
+    int gnd = g_circuitSim.addComponent(CT::Ground, "GND", 420, 420, 0);
+    int acSrc = g_circuitSim.addComponent(CT::FuncGen, "12V AC 60Hz", 40, 80, 60.0);
+    g_circuitSim.componentsMut().back().param2 = -12.0; // Bipolar 12Vpk AC sine
+    int xf = g_circuitSim.addComponent(CT::Transformer, "StepDown 2:1", 150, 80, 0.75);
+    int br = g_circuitSim.addComponent(CT::DiodeBridge, "1N4007 Bridge", 270, 80, 0.7);
+    int cBulk = g_circuitSim.addComponent(CT::Capacitor, "1000uF Bulk", 390, 80, 1000e-6);
+
+    g_circuitSim.connectPins(acSrc, 0, xf, 0);
+    g_circuitSim.connectPins(xf, 1, gnd, 0);
+    g_circuitSim.connectPins(xf, 2, br, 0);
+    g_circuitSim.connectPins(xf, 3, br, 1);
+    g_circuitSim.connectPins(br, 3, gnd, 0);
+    g_circuitSim.connectPins(br, 2, cBulk, 0);
+    g_circuitSim.connectPins(cBulk, 1, gnd, 0);
+
+    // 3 Regulated DC Rails + 100nF Decoupling Capacitors
+    int reg5 = g_circuitSim.addComponent(CT::LinearRegulator, "LM7805 5V", 510, 40, 5.0);
+    int cDec5 = g_circuitSim.addComponent(CT::Capacitor, "100nF Dec 5V", 630, 40, 100e-9);
+    g_circuitSim.attachDatabaseMetadata(reg5, "LM7805");
+    g_circuitSim.connectPins(br, 2, reg5, 0);
+    g_circuitSim.connectPins(reg5, 2, gnd, 0);
+    g_circuitSim.connectPins(reg5, 1, cDec5, 0);
+    g_circuitSim.connectPins(cDec5, 1, gnd, 0);
+
+    int reg33 = g_circuitSim.addComponent(CT::LinearRegulator, "AMS1117 3.3V", 510, 140, 3.3);
+    int cDec33 = g_circuitSim.addComponent(CT::Capacitor, "100nF Dec 3.3V", 630, 140, 100e-9);
+    g_circuitSim.attachDatabaseMetadata(reg33, "AMS1117-3.3");
+    g_circuitSim.connectPins(br, 2, reg33, 0);
+    g_circuitSim.connectPins(reg33, 2, gnd, 0);
+    g_circuitSim.connectPins(reg33, 1, cDec33, 0);
+    g_circuitSim.connectPins(cDec33, 1, gnd, 0);
+
+    int reg18 = g_circuitSim.addComponent(CT::LinearRegulator, "LDO 1.8V", 510, 240, 1.8);
+    int cDec18 = g_circuitSim.addComponent(CT::Capacitor, "100nF Dec 1.8V", 630, 240, 100e-9);
+    g_circuitSim.connectPins(br, 2, reg18, 0);
+    g_circuitSim.connectPins(reg18, 2, gnd, 0);
+    g_circuitSim.connectPins(reg18, 1, cDec18, 0);
+    g_circuitSim.connectPins(cDec18, 1, gnd, 0);
+
+    // 3 MCU Nodes (MCU#0 STM32F4 @ 3.3V, MCU#1 ATmega328P @ 5.0V, MCU#2 ESP32-C3 @ 1.8V)
+    g_circuitSim.addMcuNode("stm32f407vg", "STM32F4 (3.3V)", 3.3, -190, 20);
+    g_circuitSim.addMcuNode("atmega328p", "ATmega328P (5V)", 5.0, -190, 220);
+    g_circuitSim.addMcuNode("esp32c3", "ESP32-C3 (1.8V)", 1.8, -190, 420);
+
+    // MCU#0 (3.3V) Heartbeat LED
+    int m0_p0 = g_circuitSim.addComponent(CT::McuPin, "STM_GP0", 60, 170, 0, 0, 0);
+    g_circuitSim.componentsMut().back().mcuVdd = 3.3;
+    int rLed = g_circuitSim.addComponent(CT::Resistor, "220 Ohm", 180, 170, 220.0);
+    int led = g_circuitSim.addComponent(CT::Led, "3.3V Heartbeat", 300, 170, 0);
+    g_circuitSim.connectPins(m0_p0, 0, rLed, 0);
+    g_circuitSim.connectPins(rLed, 1, led, 0);
+    g_circuitSim.connectPins(led, 1, gnd, 0);
+
+    // 5V <-> 3.3V Bidirectional MOSFET Level Shifter (ATmega328P GPIO1 <-> STM32F4 GPIO2)
+    int m1_p1 = g_circuitSim.addComponent(CT::McuPin, "AVR_GP1_5V", 60, 250, 0, 1, 1);
+    g_circuitSim.componentsMut().back().mcuVdd = 5.0;
+    int m0_p2 = g_circuitSim.addComponent(CT::McuPin, "STM_GP2_3V3", 330, 250, 0, 2, 0);
+    g_circuitSim.componentsMut().back().mcuVdd = 3.3;
+    int fetLs = g_circuitSim.addComponent(CT::NmosFet, "BSS138 LShift", 200, 250, 1.5);
+    int rPu5 = g_circuitSim.addComponent(CT::Resistor, "Rpu 10k 5V", 120, 310, 10000.0);
+    int rPu3 = g_circuitSim.addComponent(CT::Resistor, "Rpu 10k 3V3", 280, 310, 10000.0);
+    g_circuitSim.connectPins(reg33, 1, fetLs, 0); // Gate to 3.3V rail
+    g_circuitSim.connectPins(m0_p2, 0, fetLs, 2); // Source to 3.3V side
+    g_circuitSim.connectPins(m1_p1, 0, fetLs, 1); // Drain to 5V side
+    g_circuitSim.connectPins(reg5, 1, rPu5, 0);
+    g_circuitSim.connectPins(rPu5, 1, m1_p1, 0);
+    g_circuitSim.connectPins(reg33, 1, rPu3, 0);
+    g_circuitSim.connectPins(rPu3, 1, m0_p2, 0);
+
+    // 3.3V -> 1.8V Zener-Clamped Level Shifter (STM32F4 GPIO3 -> ESP32-C3 GPIO4)
+    int m0_p3 = g_circuitSim.addComponent(CT::McuPin, "STM_GP3_3V3", 60, 360, 0, 3, 0);
+    g_circuitSim.componentsMut().back().mcuVdd = 3.3;
+    int rLim = g_circuitSim.addComponent(CT::Resistor, "1k Limit", 180, 360, 1000.0);
+    int zClamp = g_circuitSim.addComponent(CT::ZenerDiode, "1.8V Clamp", 280, 390, 1.8);
+    int m2_p4 = g_circuitSim.addComponent(CT::McuPin, "ESP_GP4_1V8", 350, 360, 0, 4, 2);
+    g_circuitSim.componentsMut().back().mcuVdd = 1.8;
+    g_circuitSim.connectPins(m0_p3, 0, rLim, 0);
+    g_circuitSim.connectPins(rLim, 1, m2_p4, 0);
+    g_circuitSim.connectPins(zClamp, 1, m2_p4, 0);
+    g_circuitSim.connectPins(zClamp, 0, gnd, 0);
+
+    // MCU#2 (1.8V) -> 2N2222 NPN Driver -> 5V Cooling Fan & Buzzer
+    int m2_p5 = g_circuitSim.addComponent(CT::McuPin, "ESP_GP5_1V8", 440, 360, 0, 5, 2);
+    g_circuitSim.componentsMut().back().mcuVdd = 1.8;
+    int rBase = g_circuitSim.addComponent(CT::Resistor, "1k Base", 530, 360, 1000.0);
+    int npn = g_circuitSim.addComponent(CT::NpnTransistor, "2N2222 Driver", 620, 360, 0);
+    g_circuitSim.attachDatabaseMetadata(npn, "2N2222");
+    int fan = g_circuitSim.addComponent(CT::DcMotor, "5V Fan", 720, 320, 0);
+    int buz = g_circuitSim.addComponent(CT::Buzzer, "Status Tone", 720, 400, 0);
+    g_circuitSim.connectPins(m2_p5, 0, rBase, 0);
+    g_circuitSim.connectPins(rBase, 1, npn, 0);
+    g_circuitSim.connectPins(npn, 2, gnd, 0);
+    g_circuitSim.connectPins(reg5, 1, fan, 0);
+    g_circuitSim.connectPins(fan, 1, npn, 1);
+    g_circuitSim.connectPins(reg5, 1, buz, 0);
+    g_circuitSim.connectPins(buz, 1, npn, 1);
+
+    // Instantiate & boot secondary MCUs (#1 ATmega328P, #2 ESP32-C3)
+    for (const char *extraId : {"atmega328p", "esp32c3"}) {
+      auto ee = bopcore::createEngineForMcu(extraId);
+      if (ee) {
+        ee->attachBridge(&g_bridge);
+        ee->reset();
+        g_extraDatasheets.push_back(bopcore::McuPinDatabase::getDatasheet(extraId));
+        g_extraEngines.push_back(std::move(ee));
+      }
+    }
+    if (g_extraEngines.size() >= 2) {
+      // Seed active GPIO outputs for visual/electrical demonstration
+      g_extraEngines[0]->writeGpioInputMask(0x2ULL, 0x2ULL);
+      g_extraEngines[1]->writeGpioInputMask(0x20ULL, 0x20ULL);
+    }
   } else {
     g_circuitSim.loadPreset(1);
+    int p0 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "GPIO0", 80,
+                                       260, 0, 0);
+    int r0 = g_circuitSim.addComponent(bopcore::CompType::Resistor, "220 Ohm",
+                                       230, 260, 220.0);
+    int led = g_circuitSim.addComponent(bopcore::CompType::Led, "Status LED",
+                                        380, 260, 0);
+    int gnd = g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 500,
+                                        260, 0);
+    g_circuitSim.connectPins(p0, 0, r0, 0);
+    g_circuitSim.connectPins(r0, 1, led, 0);
+    g_circuitSim.connectPins(led, 1, gnd, 0);
   }
 
   g_project.circuit.bopcktJson = g_circuitSim.toJson();
@@ -951,9 +1158,20 @@ static void doStepInto() {
   g_matrix.pollHostKeyboard();
   g_matrix.applyMatrixSignalsToMcu(g_engine.get());
   g_engine->step();
-  bopcore::PinRouter::syncStep(g_engine.get(), g_activeDatasheet, g_circuitSim,
-                               &g_ngspice, &g_bridge, 0.01,
-                               g_project.circuit.bindings);
+  for (auto &ee : g_extraEngines) {
+    if (ee && !ee->isHalted()) ee->step();
+  }
+  {
+    std::vector<bopcore::IMcuEngine *> allEng = {g_engine.get()};
+    std::vector<bopcore::McuDatasheet> allDs = {g_activeDatasheet};
+    for (size_t ei = 0; ei < g_extraEngines.size(); ++ei) {
+      allEng.push_back(g_extraEngines[ei].get());
+      allDs.push_back(ei < g_extraDatasheets.size() ? g_extraDatasheets[ei] : g_activeDatasheet);
+    }
+    bopcore::PinRouter::syncStepMulti(allEng, allDs, g_circuitSim,
+                                      &g_ngspice, &g_bridge, 0.01,
+                                      g_project.circuit.bindings);
+  }
   std::string u = g_engine->takeUartOutput();
   if (!u.empty()) {
     appendOutput("UART: " + u + "\r\n");
@@ -1971,6 +2189,9 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
           appendOutput(g_engine->haltReason() + "\r\n");
           break;
         }
+        for (auto &ee : g_extraEngines) {
+          if (ee && !ee->isHalted()) ee->step();
+        }
         if (g_breakpoints.count(g_engine->getPC())) {
           KillTimer(hwnd, TIMER_RUN);
           g_running = false;
@@ -1981,9 +2202,17 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
           break;
         }
       }
-      bopcore::PinRouter::syncStep(g_engine.get(), g_activeDatasheet,
-                                   g_circuitSim, &g_ngspice, &g_bridge, 0.015,
-                                   g_project.circuit.bindings);
+      {
+        std::vector<bopcore::IMcuEngine *> allEng = {g_engine.get()};
+        std::vector<bopcore::McuDatasheet> allDs = {g_activeDatasheet};
+        for (size_t ei = 0; ei < g_extraEngines.size(); ++ei) {
+          allEng.push_back(g_extraEngines[ei].get());
+          allDs.push_back(ei < g_extraDatasheets.size() ? g_extraDatasheets[ei] : g_activeDatasheet);
+        }
+        bopcore::PinRouter::syncStepMulti(allEng, allDs,
+                                          g_circuitSim, &g_ngspice, &g_bridge, 0.015,
+                                          g_project.circuit.bindings);
+      }
       std::string u = g_engine->takeUartOutput();
       if (!u.empty()) {
         appendOutput("UART: " + u + "\r\n");
@@ -2250,12 +2479,15 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       SetWindowTextA(g_hwndMemAddr, "0xE0100000");
       InvalidateRect(g_hwndMemView, nullptr, FALSE);
       break;
-    case ID_PERIPH_CIRCUIT:
+    case ID_PERIPH_CIRCUIT: {
+      std::vector<bopcore::IMcuEngine *> extraPtrs;
+      for (auto &ee : g_extraEngines) extraPtrs.push_back(ee.get());
       bopcore::showCircuitStudioDialog(hwnd, g_hInst, &g_circuitSim,
                                        g_engine.get(), &g_bridge, &g_project,
-                                       &g_ngspice, &g_matrix);
+                                       &g_ngspice, &g_matrix, extraPtrs);
       refreshAllDebugViews(false);
       break;
+    }
     case ID_PERIPH_SENSORS:
       bopcore::showSensorBridgeDialog(hwnd, g_hInst, &g_bridge);
       refreshAllDebugViews(false);
@@ -2416,11 +2648,22 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
 int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR lpCmdLine, int nCmdShow) {
   enableDpiAwareness();
   if (lpCmdLine && lpCmdLine[0]) {
-    std::string arg = lpCmdLine;
-    if (arg.size() >= 2 && arg.front() == '"' && arg.back() == '"')
-      arg = arg.substr(1, arg.size() - 2);
-    if (!arg.empty())
-      g_startupFilePath = arg;
+    std::string cmd = lpCmdLine;
+    std::istringstream iss(cmd);
+    std::string tok;
+    while (iss >> tok) {
+      if (tok == "--sample" && (iss >> tok)) {
+        g_startupSampleIdx = std::atoi(tok.c_str());
+      } else if (tok == "--circuit") {
+        g_startupOpenCircuit = true;
+      } else if (tok == "--run") {
+        g_startupRun = true;
+      } else if (g_startupFilePath.empty()) {
+        if (tok.size() >= 2 && tok.front() == '"' && tok.back() == '"')
+          tok = tok.substr(1, tok.size() - 2);
+        g_startupFilePath = tok;
+      }
+    }
   }
   g_hInst = hInst;
   INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_BAR_CLASSES};
@@ -2474,6 +2717,17 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR lpCmdLine, int nCmdShow) {
 
   ShowWindow(g_hwndMain, nCmdShow);
   UpdateWindow(g_hwndMain);
+
+  if (g_startupSampleIdx >= 0 && g_startupSampleIdx < NUM_SAMPLES) {
+    loadSampleProject(g_startupSampleIdx);
+    if (g_startupRun) {
+      PostMessageA(g_hwndMain, WM_COMMAND, ID_BUILD_ASM, 0);
+      PostMessageA(g_hwndMain, WM_COMMAND, ID_DBG_RUN, 0);
+    }
+  }
+  if (g_startupOpenCircuit) {
+    PostMessageA(g_hwndMain, WM_COMMAND, ID_PERIPH_CIRCUIT, 0);
+  }
 
   ACCEL accels[] = {
       {FVIRTKEY, VK_F7, ID_BUILD_ASM},

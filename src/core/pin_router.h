@@ -41,6 +41,14 @@ public:
                          double dtSeconds,
                          const std::vector<PinBinding>& bindings);
 
+    static void syncStepMulti(const std::vector<IMcuEngine*>& engines,
+                              const std::vector<McuDatasheet>& datasheets,
+                              CircuitSimulator& sim,
+                              NgspiceBackend* ngspice,
+                              BridgeManager* bridge,
+                              double dtSeconds,
+                              const std::vector<PinBinding>& bindings);
+
     // Helper: extracts GPIO index from tokens like "16", "P0.16", "GPIO16", "PA5", "GP4", "D13"
     static int resolvePinToken(const std::string& token, const McuDatasheet& ds);
 };

@@ -269,64 +269,122 @@ void PinRouter::syncStep(IMcuEngine* engine,
                          BridgeManager* bridge,
                          double dtSeconds,
                          const std::vector<PinBinding>& bindings) {
-    uint64_t outMask = engine ? engine->readGpioOutputMask() : 0ULL;
-    uint64_t dirMask = engine ? engine->readGpioDirMask() : 0xFFFFFFFFULL;
-    uint32_t dac12 = engine ? engine->readDac12Bit() : 2048u;
-    if (bridge) {
-        uint32_t bDac = bridge->readBridgeReg(0x30);
-        if (bDac != 0) dac12 = bDac;
+    syncStepMulti({engine}, {ds}, sim, ngspice, bridge, dtSeconds, bindings);
+}
+
+void PinRouter::syncStepMulti(const std::vector<IMcuEngine*>& engines,
+                              const std::vector<McuDatasheet>& datasheets,
+                              CircuitSimulator& sim,
+                              NgspiceBackend* ngspice,
+                              BridgeManager* bridge,
+                              double dtSeconds,
+                              const std::vector<PinBinding>& bindings) {
+    if (engines.empty() || datasheets.empty()) return;
+
+    std::vector<McuSimState> mcuStates(engines.size());
+    for (size_t i = 0; i < engines.size(); ++i) {
+        IMcuEngine* eng = engines[i];
+        const McuDatasheet& ds = (i < datasheets.size()) ? datasheets[i] : datasheets[0];
+        McuSimState& ms = mcuStates[i];
+        ms.gpioOutMask = eng ? eng->readGpioOutputMask() : 0ULL;
+        ms.gpioDirMask = eng ? eng->readGpioDirMask() : 0xFFFFFFFFULL;
+        ms.dac12Bit = eng ? eng->readDac12Bit() : 2048u;
+        if (i == 0 && bridge) {
+            uint32_t bDac = bridge->readBridgeReg(0x30);
+            if (bDac != 0) ms.dac12Bit = bDac;
+        }
+        double vHigh = static_cast<double>(ds.vrefMv) / 1000.0;
+        if (i < sim.mcuNodes().size() && sim.mcuNodes()[i].railVoltage > 0.5) {
+            vHigh = sim.mcuNodes()[i].railVoltage;
+        } else if (vHigh < 1.2) {
+            vHigh = 3.3;
+        }
+        ms.vHigh = vHigh;
     }
 
-    double vHigh = static_cast<double>(ds.vrefMv) / 1000.0;
-    if (vHigh < 1.8) vHigh = 3.3;
+    // 1. Step ngspice if available & netlist active (single-MCU or primary netlist)
+    bool solvedByNgspice = false;
+    bool hasReactive = false;
+    for (const auto& c : sim.components()) {
+        if (c.type == CompType::Capacitor || c.type == CompType::Inductor || c.type == CompType::FuncGen) {
+            hasReactive = true;
+            break;
+        }
+    }
 
-    // 1. Step ngspice if available & netlist active
-    if (ngspice && ngspice->isAvailable()) {
+    if (ngspice && ngspice->isAvailable() && engines.size() <= 1) {
+        sim.syncNets();
         std::string spice = CircuitImporter::exportSpiceNetlist(sim, bindings);
-        for (const auto& c : sim.components()) {
-            if (c.type == CompType::McuPin) {
-                int pIdx = c.mcuPinIndex & 63;
-                double v = ((outMask >> pIdx) & 1ULL) ? vHigh : 0.0;
-                if (pIdx == 15 && ds.dacResolutionBits > 0) {
-                    v = vHigh * (static_cast<double>(dac12 & 0xFFFu) / 4095.0);
+        if (ngspice->ensureNetlistLoaded(spice)) {
+            const McuSimState& ms = mcuStates[0];
+            const McuDatasheet& ds = datasheets[0];
+            for (const auto& c : sim.components()) {
+                if (c.type == CompType::McuPin) {
+                    int pIdx = c.mcuPinIndex & 63;
+                    double v = ((ms.gpioOutMask >> pIdx) & 1ULL) ? ms.vHigh : 0.0;
+                    if (pIdx == 15 && ds.dacResolutionBits > 0) {
+                        v = ms.vHigh * (static_cast<double>(ms.dac12Bit & 0xFFFu) / 4095.0);
+                    }
+                    std::string srcName = "VMCU_" + std::to_string(c.mcuPinIndex);
+                    for (const auto& b : bindings) {
+                        if (b.gpioIndex == c.mcuPinIndex) {
+                            srcName = "V_" + b.mcuPin;
+                            break;
+                        }
+                    }
+                    ngspice->setSourceVoltage(srcName, v);
                 }
-                ngspice->setSourceVoltage("VMCU_" + std::to_string(c.mcuPinIndex), v);
+            }
+            if (!hasReactive) {
+                std::unordered_map<std::string, double> ngNodes;
+                if (ngspice->solveStep(dtSeconds, ngNodes) && !ngNodes.empty()) {
+                    sim.applyExternalNodeVoltages(ngNodes, dtSeconds, bridge);
+                    solvedByNgspice = true;
+                }
             }
         }
-        std::unordered_map<std::string, double> ngNodes;
-        ngspice->solveStep(dtSeconds, ngNodes);
     }
 
-    // 2. Step MNA / behavioral circuit solver so live visual states, motors, LEDs & scope update
-    sim.step(dtSeconds, static_cast<uint32_t>(outMask & 0xFFFFFFFFu), dac12, bridge);
+    // 2. Step MNA / behavioral circuit solver for reactive / multi-MCU / fallback circuits
+    if (!solvedByNgspice) {
+        sim.step(dtSeconds, mcuStates, bridge);
+    }
 
-    // 3. Feed solved circuit node voltages back into MCU input pins & datasheet-accurate ADC channels
-    if (!engine) return;
-    uint64_t extHighMask = 0ULL;
-    uint64_t drivenMask = 0ULL;
-    double vih = static_cast<double>(ds.vihMinMv) / 1000.0;
+    // 3. Feed solved circuit node voltages back into each MCU's input pins & ADC channels
+    std::vector<uint64_t> extHighMasks(engines.size(), 0ULL);
+    std::vector<uint64_t> drivenMasks(engines.size(), 0ULL);
 
     for (const auto& c : sim.components()) {
         if (c.type != CompType::McuPin || c.pinNodes.empty()) continue;
+        size_t inst = (c.mcuInstance >= 0 && static_cast<size_t>(c.mcuInstance) < engines.size())
+                          ? static_cast<size_t>(c.mcuInstance)
+                          : 0;
+        IMcuEngine* eng = engines[inst];
+        if (!eng) continue;
+        const McuDatasheet& ds = (inst < datasheets.size()) ? datasheets[inst] : datasheets[0];
         int pIdx = c.mcuPinIndex;
         if (pIdx < 0 || pIdx >= 64) continue;
-        bool isOutput = ((dirMask >> pIdx) & 1ULL) != 0;
+
+        bool isOutput = ((mcuStates[inst].gpioDirMask >> pIdx) & 1ULL) != 0;
         double nodeV = sim.nodeVoltage(c.pinNodes[0]);
+        double vih = (c.mcuVdd > 0.5) ? (c.mcuVdd * 0.55) : (static_cast<double>(ds.vihMinMv) / 1000.0);
 
         if (!isOutput) {
-            drivenMask |= (1ULL << pIdx);
-            if (nodeV >= vih) extHighMask |= (1ULL << pIdx);
+            drivenMasks[inst] |= (1ULL << pIdx);
+            if (nodeV >= vih) extHighMasks[inst] |= (1ULL << pIdx);
         }
 
         const PinSpec* spec = ds.findPinByGpioIndex(pIdx);
         if (spec && spec->hasCap(PIN_CAP_ADC) && spec->adcChannel >= 0) {
             uint32_t mv = static_cast<uint32_t>(std::clamp(nodeV * 1000.0, 0.0, static_cast<double>(ds.vrefMv)));
-            engine->setExternalAnalogMv(spec->adcChannel, mv);
+            eng->setExternalAnalogMv(spec->adcChannel, mv);
         }
     }
 
-    if (drivenMask != 0ULL) {
-        engine->writeGpioInputMask(extHighMask, drivenMask);
+    for (size_t i = 0; i < engines.size(); ++i) {
+        if (engines[i] && drivenMasks[i] != 0ULL) {
+            engines[i]->writeGpioInputMask(extHighMasks[i], drivenMasks[i]);
+        }
     }
 }
 

@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BopCore — One Unified Workspace for Hardware, Firmware &amp; Reality</title>
+  <meta name="description" content="Stop jumping between 3 disconnected programs. BopCore unites circuit design, microcontroller code, 29,104+ real components, and live PC hardware in one native studio." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <style>
+    :root {
+      --bg: #050814;
+      --bg-elev: #0b1124;
+      --card: rgba(15, 23, 46, 0.72);
+      --border: rgba(99, 179, 237, 0.18);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --emerald: #22c55e;
+      --amber: #f59e0b;
+      --crimson: #f43f5e;
+      --gradient: linear-gradient(135deg, #38bdf8 0%, #818cf8 50%, #22c55e 100%);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, sans-serif; }
+    body { overflow-x: hidden; line-height: 1.65; }
+
+    /* Fixed 3D WebGL Background Canvas */
+    #bg-3d {
+      position: fixed; inset: 0; width: 100vw; height: 100vh;
+      z-index: 0; pointer-events: none;
+    }
+
+    /* Glass Nav */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 6vw;
+      background: rgba(5, 8, 20, 0.72);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 1.25rem; letter-spacing: -0.02em; text-decoration: none; color: var(--text); }
+    .brand-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--gradient); box-shadow: 0 0 18px var(--cyan); }
+    .nav-links { display: flex; gap: 26px; align-items: center; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-size: 0.92rem; font-weight: 500; transition: color .2s; }
+    .nav-links a:hover { color: var(--text); }
+    .btn-primary {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 12px 24px; border-radius: 999px; font-weight: 600; font-size: 0.95rem;
+      background: var(--gradient); color: #040814; text-decoration: none;
+      box-shadow: 0 8px 32px rgba(56, 189, 248, 0.35);
+      transition: transform .2s, box-shadow .2s;
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 40px rgba(56, 189, 248, 0.55); }
+    .btn-ghost {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 24px; border-radius: 999px; font-weight: 600; font-size: 0.95rem;
+      border: 1px solid var(--border); color: var(--text); text-decoration: none;
+      background: rgba(15, 23, 46, 0.55); backdrop-filter: blur(8px);
+      transition: border-color .2s, background .2s;
+    }
+    .btn-ghost:hover { border-color: var(--cyan); background: rgba(56, 189, 248, 0.12); }
+
+    /* Sections */
+    main { position: relative; z-index: 2; }
+    section { padding: 110px 7vw; max-width: 1320px; margin: 0 auto; }
+    .hero {
+      min-height: 100vh; display: flex; flex-direction: column; justify-content: center;
+      padding-top: 120px; max-width: 1320px;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px; width: fit-content;
+      padding: 6px 14px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+      letter-spacing: 0.06em; text-transform: uppercase;
+      background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.32); color: var(--cyan);
+      margin-bottom: 24px;
+    }
+    h1, h2, h3 { font-family: 'Space Grotesk', sans-serif; letter-spacing: -0.03em; }
+    .hero h1 { font-size: clamp(2.6rem, 5.6vw, 4.8rem); line-height: 1.06; max-width: 920px; margin-bottom: 24px; }
+    .grad-text { background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .hero p.lead { font-size: clamp(1.1rem, 1.8vw, 1.38rem); color: var(--muted); max-width: 720px; margin-bottom: 36px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 52px; }
+
+    /* Metric strip */
+    .metrics {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 18px;
+      max-width: 960px;
+    }
+    .metric {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px;
+      backdrop-filter: blur(12px);
+    }
+    .metric .num { font-family: 'Space Grotesk', sans-serif; font-size: 2rem; font-weight: 700; color: var(--cyan); }
+    .metric .lbl { font-size: 0.86rem; color: var(--muted); margin-top: 4px; }
+
+    /* Story cards */
+    .sec-head { max-width: 780px; margin-bottom: 48px; }
+    .sec-head h2 { font-size: clamp(2rem, 3.8vw, 3.1rem); line-height: 1.12; margin-bottom: 16px; }
+    .sec-head p { font-size: 1.12rem; color: var(--muted); }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 24px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 28px; align-items: center; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 28px;
+      backdrop-filter: blur(14px);
+      transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
+    }
+    .card:hover { transform: translateY(-6px); border-color: rgba(56, 189, 248, 0.5); box-shadow: 0 20px 50px rgba(0,0,0,0.45); }
+    .card-badge {
+      display: inline-block; padding: 4px 10px; border-radius: 8px; font-size: 0.78rem; font-weight: 600;
+      margin-bottom: 14px; background: rgba(244, 63, 94, 0.14); color: var(--crimson);
+    }
+    .card-badge.good { background: rgba(34, 197, 94, 0.14); color: var(--emerald); }
+    .card-badge.blue { background: rgba(56, 189, 248, 0.14); color: var(--cyan); }
+    .card h3 { font-size: 1.32rem; margin-bottom: 10px; }
+    .card p { color: var(--muted); font-size: 0.98rem; }
+
+    /* Interactive 3D Component Stage */
+    .stage-3d-wrap {
+      position: relative; height: 420px; border-radius: 24px; overflow: hidden;
+      border: 1px solid var(--border); background: radial-gradient(circle at 50% 40%, rgba(56,189,248,0.14), rgba(5,8,20,0.92));
+    }
+    #stage-3d { width: 100%; height: 100%; display: block; cursor: grab; }
+    .stage-caption {
+      position: absolute; bottom: 16px; left: 18px; right: 18px;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; font-size: 0.85rem; color: var(--muted);
+    }
+    .pill {
+      pointer-events: auto; padding: 6px 12px; border-radius: 999px;
+      background: rgba(5,8,20,0.78); border: 1px solid var(--border); color: var(--text);
+    }
+
+    /* Media showcase */
+    .media-frame {
+      border-radius: 20px; overflow: hidden; border: 1px solid var(--border);
+      background: #0b1124; box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+    }
+    .media-frame img { width: 100%; display: block; }
+    .media-cap { padding: 14px 20px; font-size: 0.9rem; color: var(--muted); border-top: 1px solid var(--border); }
+
+    /* Veteran vs Non-engineer comparison */
+    .quote-box {
+      border-left: 3px solid var(--cyan); padding: 18px 24px; border-radius: 0 16px 16px 0;
+      background: rgba(56, 189, 248, 0.06); margin-top: 24px;
+    }
+    .quote-box p { font-size: 1.05rem; color: #e2e8f0; font-style: italic; }
+    .quote-box span { display: block; margin-top: 8px; font-size: 0.86rem; color: var(--cyan); font-style: normal; font-weight: 600; }
+
+    /* Scroll reveal */
+    .reveal { opacity: 0; transform: translateY(28px); transition: opacity .7s ease, transform .7s ease; }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+
+    /* Footer CTA */
+    .final-cta {
+      text-align: center; padding: 110px 7vw 130px;
+      background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.14) 0%, transparent 70%);
+    }
+    .final-cta h2 { font-size: clamp(2.2rem, 4.2vw, 3.5rem); margin-bottom: 18px; }
+    .final-cta p { color: var(--muted); max-width: 660px; margin: 0 auto 34px; font-size: 1.15rem; }
+
+    footer {
+      text-align: center; padding: 28px; color: var(--muted); font-size: 0.85rem;
+      border-top: 1px solid var(--border); position: relative; z-index: 2;
+      background: rgba(5, 8, 20, 0.9);
+    }
+
+    @media (max-width: 760px) {
+      .nav-links a:not(.btn-primary) { display: none; }
+      section { padding: 78px 6vw; }
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="bg-3d"></canvas>
+
+<nav>
+  <a href="#" class="brand"><span class="brand-dot"></span> BopCore <span style="font-size:0.75rem;color:var(--cyan);font-weight:500;">v5.1</span></a>
+  <div class="nav-links">
+    <a href="#problem">The Problem</a>
+    <a href="#solution">One Workspace</a>
+    <a href="#live">Live Physics</a>
+    <a href="#veterans">For Veterans</a>
+    <a href="https://github.com/bopcello/BopCore/releases/latest" class="btn-primary">Download v5.1 MSI</a>
+  </div>
+</nav>
+
+<main>
+  <!-- HERO -->
+  <section class="hero">
+    <div class="eyebrow">Hardware + Firmware + Reality, Unified</div>
+    <h1>Stop Building Electronics Across <span class="grad-text">Three Broken Programs.</span></h1>
+    <p class="lead">
+      Every electronic product has a brain (software) and a body (circuits). Yet for 30 years, engineers have been forced to design the body in one program, simulate electricity in a second, and write code in a third. <strong>BopCore puts all three on one live desk.</strong>
+    </p>
+    <div class="cta-row">
+      <a href="https://github.com/bopcello/BopCore/releases/latest" class="btn-primary">Download BopCore v5.1 (Windows x64)</a>
+      <a href="#live" class="btn-ghost">Watch Live Current Flow ↓</a>
+    </div>
+    <div class="metrics">
+      <div class="metric"><div class="num">29,104+</div><div class="lbl">Real-world parts in one unified library</div></div>
+      <div class="metric"><div class="num">124+</div><div class="lbl">Microcontrollers ready to run live</div></div>
+      <div class="metric"><div class="num">Multi-MCU</div><div class="lbl">Run 3+ chips on different power rails</div></div>
+      <div class="metric"><div class="num">1 File</div><div class="lbl">Code, circuit, pins &amp; binaries together</div></div>
+    </div>
+  </section>
+
+  <!-- THE PROBLEM -->
+  <section id="problem" class="reveal">
+    <div class="sec-head">
+      <h2>Why Electronics Takes 3× Longer Than It Should</h2>
+      <p>Whether you are a founder funding a prototype, a student building your first robot, or an engineer with 25 years on the bench, you hit the same wall every single week.</p>
+    </div>
+    <div class="grid-3">
+      <div class="card">
+        <span class="card-badge">Program #1: Schematic Tools</span>
+        <h3>Great Drawings, Zero Brains</h3>
+        <p>Traditional schematic tools let you place thousands of parts, but they have no idea what your microcontroller code is doing. A wrong pin assignment goes unnoticed until the physical board arrives and fails.</p>
+      </div>
+      <div class="card">
+        <span class="card-badge">Program #2: Analog Simulators</span>
+        <h3>Blind to Software &amp; Logic</h3>
+        <p>Classic circuit simulators can calculate voltage on a resistor, but they can’t run C, Python, or Rust firmware, spin up an STM32 or ESP32, or react to a real keyboard or webcam.</p>
+      </div>
+      <div class="card">
+        <span class="card-badge">Program #3: Vendor Code IDEs</span>
+        <h3>Code in a Vacuum</h3>
+        <p>Every chip vendor forces you into a separate IDE with no real circuit attached. You end up guessing voltages, manually copying pin tables, and praying the hardware matches your code.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- THE SOLUTION + 3D STAGE -->
+  <section id="solution" class="reveal">
+    <div class="grid-2">
+      <div>
+        <div class="eyebrow">Tightly Integrated Core</div>
+        <h2 style="font-size: clamp(1.9rem, 3.4vw, 2.8rem); line-height: 1.12; margin-bottom: 18px;">
+          One Project Manager. <span class="grad-text">One Live PinRouter.</span> Zero Guesswork.
+        </h2>
+        <p style="color:var(--muted); font-size:1.05rem; margin-bottom:18px;">
+          In BopCore, your code and your circuit are not separate files that drift apart. They are fused together by two engines working behind the scenes:
+        </p>
+        <div class="card" style="margin-bottom:16px; padding:20px;">
+          <span class="card-badge good">Project Manager (.bopproj)</span>
+          <h3 style="font-size:1.12rem;">Everything Lives in One Self-Contained File</h3>
+          <p>Source code, circuit wiring, chip datasheets, keyboard matrices, and compiled binaries are bundled and SHA-256 cached—reopen any project and it runs instantly.</p>
+        </div>
+        <div class="card" style="padding:20px;">
+          <span class="card-badge blue">PinRouter &amp; 29,104-Part Catalog</span>
+          <h3 style="font-size:1.12rem;">Every Wire Knows Both Code &amp; Physics</h3>
+          <p>When your code flips a pin high, real current flows through the transformer, level shifter, and LED—and if a component overheats or a pin lacks ADC capability, BopCore tells you immediately.</p>
+        </div>
+      </div>
+
+      <div class="stage-3d-wrap">
+        <canvas id="stage-3d"></canvas>
+        <div class="stage-caption">
+          <span class="pill">Interactive 3D Multi-Rail Board (Drag to Orbit)</span>
+          <span class="pill" style="color:var(--cyan);">5V · 3.3V · 1.8V Live</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LIVE SCREENSHOTS & GIF -->
+  <section id="live" class="reveal">
+    <div class="sec-head">
+      <h2>Watch Electricity, Heat, and Code Move Together</h2>
+      <p>No mockups. These are real captures from BopCore v5.1 running Sample 9: an AC sine supply stepped down through a transformer and bridge rectifier into 3 regulated DC rails powering 3 different microcontrollers at once.</p>
+    </div>
+
+    <div class="media-frame" style="margin-bottom:32px;">
+      <img src="assets/circuit_flow.gif" alt="Live animated current flow in BopCore v5.1 Circuit Studio" />
+      <div class="media-cap"><strong>Live Circuit Studio (Sample 9):</strong> Animated current balls flow across color-coded voltage rails (5V crimson, 3.3V cobalt, 1.8V amber, 0V emerald) while 3 MCUs communicate across MOSFET and Zener level shifters.</div>
+    </div>
+
+    <div class="grid-2">
+      <div class="media-frame">
+        <img src="assets/ide_main.png" alt="BopCore IDE with Sample 9 firmware, registers and disassembly" />
+        <div class="media-cap"><strong>Code, Registers &amp; Disassembly:</strong> Write in C, Arduino, MicroPython, Rust, or Assembly with bundled compilers (`F7`) and live debugging (`F5`).</div>
+      </div>
+      <div class="media-frame">
+        <img src="assets/circuit_1008.png" alt="BopCore 1,008-component mega circuit simulation" />
+        <div class="media-cap"><strong>1,008-Component Scale:</strong> Built-in MNA + ngspice solver handles massive parallel arrays and live 2-channel oscilloscope plots at desktop speed.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOR VETERANS & NON-ENGINEERS -->
+  <section id="veterans" class="reveal">
+    <div class="sec-head">
+      <h2>Built for Beginners. <span class="grad-text">A Sigh of Relief for 25-Year Veterans.</span></h2>
+      <p>If you’ve spent decades bouncing between PSpice, KiCad, Logisim, and vendor IDEs, BopCore speaks every format you already own—and finally connects them.</p>
+    </div>
+    <div class="grid-3">
+      <div class="card">
+        <span class="card-badge blue">Bring Your Existing Work</span>
+        <h3>Opens KiCad, LTspice, Logisim &amp; Wokwi</h3>
+        <p>Import `.kicad_sch`, `.asc`, `.cir`, `.circ`, `.fzz`, `diagram.json`, Keil, STM32CubeMX, PlatformIO, and Arduino projects directly—and export back anytime.</p>
+      </div>
+      <div class="card">
+        <span class="card-badge good">8 Unified Part Tabs</span>
+        <h3>29,104+ Real Components Ready to Drop</h3>
+        <p>No hunting through separate "built-in" vs "external" menus. Search 4,230+ SPICE models, 20,724 KiCad symbols, STM32s, power grid transformers, and thermal specs in one bar.</p>
+      </div>
+      <div class="card">
+        <span class="card-badge blue">Real Thermal &amp; PC Bridge</span>
+        <h3>Junction Temp, Mic, Camera &amp; USB</h3>
+        <p>Catch over-temperature and over-power faults before burning silicon, or stream your PC’s real microphone, speakers, webcam, and Wi-Fi straight into your emulated chip.</p>
+      </div>
+    </div>
+
+    <div class="quote-box">
+      <p>“For the first time, I don’t have to draw a schematic in one app, test a power rail in another, and write firmware blind in a third. Everything is wired together in one place.”</p>
+      <span>— Designed for Hardware Teams, Educators, Makers &amp; 25-Year Bench Veterans</span>
+    </div>
+  </section>
+
+  <!-- FINAL CTA -->
+  <section class="final-cta reveal">
+    <h2>One Download. <span class="grad-text">Every Chip. Every Circuit.</span></h2>
+    <p>Install BopCore v5.1 on Windows x64 with bundled compilers, ngspice, and the 29,104+ component database included out of the box.</p>
+    <div class="cta-row" style="justify-content:center;">
+      <a href="https://github.com/bopcello/BopCore/releases/latest" class="btn-primary">Download BopCore v5.1.0 MSI</a>
+      <a href="https://github.com/bopcello/BopCore" class="btn-ghost">View Source on GitHub</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  BopCore v5.1.0 · MIT License · Native Win32 + DirectX 11 + ngspice + SQLite Component Catalog
+</footer>
+
+<script>
+// 1. Scroll Reveal Observer
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.12 });
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+// 2. Fullscreen Three.js Ambient 3D Circuit Field
+(function initBg3D() {
+  const canvas = document.getElementById('bg-3d');
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 200);
+  camera.position.set(0, 6, 22);
+
+  const ambient = new THREE.AmbientLight(0x60a5fa, 0.8);
+  scene.add(ambient);
+  const point = new THREE.PointLight(0x38bdf8, 2.5, 60);
+  point.position.set(6, 10, 12);
+  scene.add(point);
+
+  // 3D Grid + Floating IC Nodes + Current Particles
+  const grid = new THREE.GridHelper(60, 40, 0x1e3a5f, 0x0f172a);
+  grid.position.y = -4;
+  scene.add(grid);
+
+  const chips = [];
+  const chipGeo = new THREE.BoxGeometry(1.6, 0.28, 1.6);
+  for (let i = 0; i < 14; i++) {
+    const mat = new THREE.MeshStandardMaterial({
+      color: i % 3 === 0 ? 0x0f172a : 0x1e293b,
+      emissive: i % 2 === 0 ? 0x0284c7 : 0x15803d,
+      emissiveIntensity: 0.35,
+      metalness: 0.7, roughness: 0.3
+    });
+    const m = new THREE.Mesh(chipGeo, mat);
+    m.position.set((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 10 + 1, (Math.random() - 0.5) * 18 - 4);
+    m.rotation.set(Math.random() * 0.4, Math.random() * Math.PI, Math.random() * 0.4);
+    scene.add(m);
+    chips.push({ mesh: m, speed: 0.2 + Math.random() * 0.35 });
+  }
+
+  const pCount = 260;
+  const pPos = new Float32Array(pCount * 3);
+  for (let i = 0; i < pCount; i++) {
+    pPos[i * 3] = (Math.random() - 0.5) * 40;
+    pPos[i * 3 + 1] = (Math.random() - 0.5) * 16;
+    pPos[i * 3 + 2] = (Math.random() - 0.5) * 24;
+  }
+  const pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  const pMat = new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.14, transparent: true, opacity: 0.75 });
+  const pts = new THREE.Points(pGeo, pMat);
+  scene.add(pts);
+
+  let scrollY = 0;
+  window.addEventListener('scroll', () => { scrollY = window.scrollY; });
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  function animate(t) {
+    requestAnimationFrame(animate);
+    const s = t * 0.001;
+    chips.forEach((c, idx) => {
+      c.mesh.rotation.y += 0.003 * c.speed;
+      c.mesh.position.y += Math.sin(s + idx) * 0.004;
+    });
+    pts.rotation.y = s * 0.03;
+    camera.position.y = 6 - scrollY * 0.003;
+    camera.lookAt(0, -scrollY * 0.002, 0);
+    renderer.render(scene, camera);
+  }
+  animate(0);
+})();
+
+// 3. Interactive 3D Multi-Rail PCB Stage (Sample 9 in 3D!)
+(function initStage3D() {
+  const canvas = document.getElementById('stage-3d');
+  const wrap = canvas.parentElement;
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(42, wrap.clientWidth / wrap.clientHeight, 0.1, 100);
+  camera.position.set(0, 7.5, 11.5);
+  camera.lookAt(0, 0, 0);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+  const dl = new THREE.DirectionalLight(0x38bdf8, 2.0);
+  dl.position.set(5, 12, 8);
+  scene.add(dl);
+
+  const boardGroup = new THREE.Group();
+  scene.add(boardGroup);
+
+  // PCB Substrate
+  const pcb = new THREE.Mesh(
+    new THREE.BoxGeometry(9.6, 0.25, 5.8),
+    new THREE.MeshStandardMaterial({ color: 0x0a2e1f, metalness: 0.35, roughness: 0.5 })
+  );
+  boardGroup.add(pcb);
+
+  // 3D MCU Chips (STM32 3.3V, ATmega328P 5V, ESP32-C3 1.8V)
+  const mcuSpecs = [
+    { x: -2.4, z: -0.9, col: 0x38bdf8 },
+    { x: 0.2,  z: 1.2,  col: 0xf43f5e },
+    { x: 2.7,  z: -0.7, col: 0xf59e0b }
+  ];
+  mcuSpecs.forEach(s => {
+    const pkg = new THREE.Mesh(
+      new THREE.BoxGeometry(1.5, 0.35, 1.5),
+      new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.5, roughness: 0.4 })
+    );
+    pkg.position.set(s.x, 0.3, s.z);
+    boardGroup.add(pkg);
+    const ring = new THREE.Mesh(
+      new THREE.BoxGeometry(1.62, 0.08, 1.62),
+      new THREE.MeshStandardMaterial({ color: s.col, emissive: s.col, emissiveIntensity: 0.7 })
+    );
+    ring.position.set(s.x, 0.16, s.z);
+    boardGroup.add(ring);
+  });
+
+  // 3D Cylindrical Electrolytic & Decoupling Capacitors
+  const capGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.7, 20);
+  const capMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.6, roughness: 0.3 });
+  [[-3.8, 1.4], [-1.0, -1.8], [1.4, -1.8], [3.6, 1.4]].forEach(([x, z]) => {
+    const c = new THREE.Mesh(capGeo, capMat);
+    c.position.set(x, 0.48, z);
+    boardGroup.add(c);
+  });
+
+  // 3D Transformer Block
+  const xf = new THREE.Mesh(
+    new THREE.BoxGeometry(1.2, 0.9, 1.1),
+    new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.4, roughness: 0.4 })
+  );
+  xf.position.set(-3.7, 0.58, -1.2);
+  boardGroup.add(xf);
+
+  // Flowing Current Spheres along 3D traces
+  const ballGeo = new THREE.SphereGeometry(0.11, 12, 12);
+  const balls = [];
+  const paths = [
+    { x0: -3.7, z0: -1.2, x1: -2.4, z1: -0.9, col: 0x38bdf8 },
+    { x0: -2.4, z0: -0.9, x1: 0.2,  z1: 1.2,  col: 0xf43f5e },
+    { x0: 0.2,  z0: 1.2,  x1: 2.7,  z1: -0.7, col: 0xf59e0b },
+    { x0: -2.4, z0: -0.9, x1: 2.7,  z1: -0.7, col: 0x22c55e }
+  ];
+  paths.forEach(p => {
+    for (let k = 0; k < 4; k++) {
+      const b = new THREE.Mesh(ballGeo, new THREE.MeshBasicMaterial({ color: p.col }));
+      boardGroup.add(b);
+      balls.push({ mesh: b, p, offset: k / 4 });
+    }
+  });
+
+  let dragging = false, prevX = 0, rotY = -0.25;
+  canvas.addEventListener('mousedown', e => { dragging = true; prevX = e.clientX; });
+  window.addEventListener('mouseup', () => { dragging = false; });
+  window.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    rotY += (e.clientX - prevX) * 0.008;
+    prevX = e.clientX;
+  });
+
+  function renderStage(t) {
+    requestAnimationFrame(renderStage);
+    const s = t * 0.001;
+    if (!dragging) rotY += 0.003;
+    boardGroup.rotation.y = rotY;
+    balls.forEach(b => {
+      const u = (s * 0.45 + b.offset) % 1;
+      b.mesh.position.set(
+        b.p.x0 + (b.p.x1 - b.p.x0) * u,
+        0.22,
+        b.p.z0 + (b.p.z1 - b.p.z0) * u
+      );
+    });
+    renderer.render(scene, camera);
+  }
+  renderStage(0);
+})();
+</script>
+</body>
+</html>
+

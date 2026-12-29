@@ -49,6 +49,10 @@ if (Test-Path "build\toolchains") {
     New-Item -ItemType Directory -Force -Path "$releaseDir\Toolchains" | Out-Null
     Copy-Item "build\toolchains\*" -Destination "$releaseDir\Toolchains" -Recurse -Force
 }
+if (Test-Path "component_database\components.sqlite") {
+    New-Item -ItemType Directory -Force -Path "$releaseDir\component_database" | Out-Null
+    Copy-Item "component_database\components.sqlite" -Destination "$releaseDir\component_database\components.sqlite" -Force
+}
 
 $outputMsiName = "BopCore_v${appVersion}_Setup.msi"
 $outputMsi = "build\dist\$outputMsiName"

@@ -8,22 +8,35 @@
 
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D6?style=flat-square&logo=windows)](https://github.com/bopcello/BopCore/releases/latest)
 [![Release](https://img.shields.io/github/v/release/bopcello/BopCore?style=flat-square&color=38BDF8)](https://github.com/bopcello/BopCore/releases/latest)
-[![MCUs](https://img.shields.io/badge/MCUs-124%20Devices%20(Tier%201%2F2)-22C55E?style=flat-square)](#-supported-microcontroller-families)
+[![Components](https://img.shields.io/badge/Components-29%2C104%2B%20Unified%20DB-22C55E?style=flat-square)](#-tinkercad-style-circuit--ngspice-studio)
+[![MCUs](https://img.shields.io/badge/MCUs-124%20Devices%20(Multi--MCU)-22C55E?style=flat-square)](#-supported-microcontroller-families)
 [![Circuit Sim](https://img.shields.io/badge/Circuit-ngspice%20%2B%20MNA%20%2B%20DX11%20ImGui-38BDF8?style=flat-square)](#-tinkercad-style-circuit--ngspice-studio)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?style=flat-square&logo=cplusplus)](src/main.cpp)
 [![Installer](https://img.shields.io/badge/installer-WiX%20MSI%20x64-0F172A?style=flat-square)](scripts/build_msi.ps1)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square)](LICENSE)
 
-[Download Latest MSI](https://github.com/bopcello/BopCore/releases/latest) · [Tinkercad & ngspice Studio](#-tinkercad-style-circuit--ngspice-studio) · [Project Manager & PinRouter](#-project-manager-pin-database--importers) · [Bundled Compilers](#-bundled-compilers--any-to-any-language-handler) · [MCU Catalog](#-supported-microcontroller-families) · [Hardware Bridge](#-virtual-sensors--host-hardware-bridge) · [Build from Source](#-build-from-source)
+[Download Latest MSI](https://github.com/bopcello/BopCore/releases/latest) · [Interactive Pitch Website](https://bopcello.github.io/BopCore/) · [Circuit & ngspice Studio](#-tinkercad-style-circuit--ngspice-studio) · [Project Manager & PinRouter](#-project-manager-pin-database--importers) · [Bundled Compilers](#-bundled-compilers--any-to-any-language-handler) · [MCU Catalog](#-supported-microcontroller-families)
 
 </div>
 
 ---
 
-## ✨ What Makes BopCore Unique
+## 🎬 Live Circuit & Multi-MCU Co-Simulation
 
-Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB X), CLI-only simulators (QEMU, Renode), or cloud-only playgrounds (Wokwi). **BopCore v5.0.0** unites everything inside one fast, native Win32 + DirectX 11 desktop workspace:
+<div align="center">
+  <img src="docs/assets/circuit_flow.gif" alt="BopCore v5.1 Circuit Studio Current Flow" width="88%" />
+  <p><em>Sample 9: AC Sine → Transformer → Bridge Rectifier → 3 DC Rails (5V, 3.3V, 1.8V) → 3 Live MCUs + MOSFET &amp; Zener Level Shifters with real-time current flow &amp; thermal telemetry.</em></p>
+</div>
 
+---
+
+## ✨ What Makes BopCore v5.1 Unique
+
+Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB X), standalone schematic/SPICE tools (KiCad, LTspice, PSpice), or logic-only sandboxes (Logisim). **BopCore v5.1.0** unites firmware, analog/power/digital circuits, thermal physics, and real PC hardware inside one native Win32 + DirectX 11 desktop workspace:
+
+- **29,104+ Unified Component Database (`component_database/components.sqlite`)** — Every core primitive and 29k+ real-world **SPICE models, KiCad symbols (with 518k+ pins), STM32 MCUs, PlatformIO boards, pandapower grid elements, FEMM magnetic cores, OpenPLC targets, and Xilinx 7 FPGAs** are unified into a single SQLite `component_catalog` organized into **8 clean category tabs** (`All`, `Passives`, `Power & Sources`, `Semiconductors`, `Analog ICs`, `Digital Logic`, `Actuators & I/O`, `Power Grid`, `MCU Interface`). Update the database alone to ship new parts without recompiling!
+- **Multi-MCU Co-Simulation & Sample 9** — Run **multiple MCUs simultaneously** on different voltage rails (`5V`, `3.3V`, `1.8V`) in the same circuit! Sample 9 demonstrates an AC sine source, step-down transformer, diode bridge rectifier, 1000µF bulk filter, 3 regulated DC rails with decoupling capacitors, **3 live MCUs** (`STM32F407VG`, `ATmega328P`, `ESP32-C3`), a BSS138 MOSFET bidirectional level shifter, a 1.8V Zener clamp level shifter, and an NPN motor/buzzer stage.
+- **Live Thermal & Safe Operating Area (SOA) Physics** — Real-time junction temperature (`Tj`), `RthJA`, `PdMax`, and thermal/overpower fault detection across 29,098+ thermal specs.
 - **124+ Microcontrollers Across Every Major Architecture** — Searchable Library Explorer (`Ctrl+Shift+L`) covering 8-bit, 16-bit, 32-bit ARM Cortex-M, Xtensa, RISC-V, Automotive TriCore/RX/RH850/PowerPC, MIPS32 PIC32, TI C2000 DSP, and Parallax Propeller — **every device elevated to Tier 1 or Tier 2 live execution**.
 - **Tinkercad-Style Circuit & ngspice Mixed-Signal Studio (`Ctrl+Shift+C`)** — Hardware-accelerated **DirectX 11 + Dear ImGui + `imgui-node-editor`** schematic canvas coupled to **bundled `ngspice.dll` + XSPICE** mixed-signal simulation (with built-in MNA fallback), animated LED/motor/buzzer visuals, 2-channel live oscilloscope, 6 instant presets, and `.bopckt` persistence.
 - **MCU Pinout & Datasheet Database + Bidirectional `PinRouter`** — Real electrical specifications (`VCC`, `VREF`, `VIL`/`VIH`, ADC resolution & kSPS, DAC bits, 5V tolerance, port registers) with custom `.csv`/`.json`/`.svd`/`.xml`/`.atdf` import and live pin-to-circuit coupling.
