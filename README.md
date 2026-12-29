@@ -30,15 +30,15 @@
 
 ---
 
-## ✨ What Makes BopCore v5.1 Unique
+## ✨ What Makes BopCore v5.2 Unique
 
-Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB X), standalone schematic/SPICE tools (KiCad, LTspice, PSpice), or logic-only sandboxes (Logisim). **BopCore v5.1.0** unites firmware, analog/power/digital circuits, thermal physics, and real PC hardware inside one native Win32 + DirectX 11 desktop workspace:
+Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB X), standalone schematic/SPICE tools (KiCad, LTspice, PSpice), or logic-only sandboxes (Logisim). **BopCore v5.2.0** unites firmware, analog/power/digital circuits, thermal physics, and real PC hardware inside one native Win32 + DirectX 11 desktop workspace:
 
 - **29,104+ Unified Component Database (`component_database/components.sqlite`)** — Every core primitive and 29k+ real-world **SPICE models, KiCad symbols (with 518k+ pins), STM32 MCUs, PlatformIO boards, pandapower grid elements, FEMM magnetic cores, OpenPLC targets, and Xilinx 7 FPGAs** are unified into a single SQLite `component_catalog` organized into **8 clean category tabs** (`All`, `Passives`, `Power & Sources`, `Semiconductors`, `Analog ICs`, `Digital Logic`, `Actuators & I/O`, `Power Grid`, `MCU Interface`). Update the database alone to ship new parts without recompiling!
 - **Multi-MCU Co-Simulation & Sample 9** — Run **multiple MCUs simultaneously** on different voltage rails (`5V`, `3.3V`, `1.8V`) in the same circuit! Sample 9 demonstrates an AC sine source, step-down transformer, diode bridge rectifier, 1000µF bulk filter, 3 regulated DC rails with decoupling capacitors, **3 live MCUs** (`STM32F407VG`, `ATmega328P`, `ESP32-C3`), a BSS138 MOSFET bidirectional level shifter, a 1.8V Zener clamp level shifter, and an NPN motor/buzzer stage.
 - **Live Thermal & Safe Operating Area (SOA) Physics** — Real-time junction temperature (`Tj`), `RthJA`, `PdMax`, and thermal/overpower fault detection across 29,098+ thermal specs.
 - **124+ Microcontrollers Across Every Major Architecture** — Searchable Library Explorer (`Ctrl+Shift+L`) covering 8-bit, 16-bit, 32-bit ARM Cortex-M, Xtensa, RISC-V, Automotive TriCore/RX/RH850/PowerPC, MIPS32 PIC32, TI C2000 DSP, and Parallax Propeller — **every device elevated to Tier 1 or Tier 2 live execution**.
-- **Tinkercad-Style Circuit & ngspice Mixed-Signal Studio (`Ctrl+Shift+C`)** — Hardware-accelerated **DirectX 11 + Dear ImGui + `imgui-node-editor`** schematic canvas coupled to **bundled `ngspice.dll` + XSPICE** mixed-signal simulation (with built-in MNA fallback), animated LED/motor/buzzer visuals, 2-channel live oscilloscope, 6 instant presets, and `.bopckt` persistence.
+- **Tinkercad-Style Circuit & ngspice Mixed-Signal Studio (`Ctrl+Shift+C`)** — Hardware-accelerated **DirectX 11 + Dear ImGui + `imgui-node-editor`** schematic canvas coupled to **bundled `ngspice.dll` + XSPICE** mixed-signal simulation (with built-in MNA fallback), animated LED/motor/buzzer visuals, **unlimited-channel LTspice-style oscilloscope** (`V`, `I`, `P` click-to-probe), **high-resolution offline transient runs (`1ps` to `1Ts`)** with **CSV/SVG graph export**, 6+ instant presets, and `.bopckt` persistence.
 - **MCU Pinout & Datasheet Database + Bidirectional `PinRouter`** — Real electrical specifications (`VCC`, `VREF`, `VIL`/`VIH`, ADC resolution & kSPS, DAC bits, 5V tolerance, port registers) with custom `.csv`/`.json`/`.svd`/`.xml`/`.atdf` import and live pin-to-circuit coupling.
 - **`.bopproj` XML Project Wrapper & Zero-Rebuild Firmware Cache** — Self-contained `.bopproj` project files (with Windows Explorer file association) that store sources, circuit netlists, pin bindings, HID matrix configs, and SHA-256-verified compiled binaries for instant zero-rebuild execution.
 - **Industry-Wide Project & Schematic Importers** — Open or import **Keil, STM32CubeMX, PlatformIO, Arduino, MPLAB X, Zephyr, Fritzing (`.fzz`), Wokwi (`diagram.json`), Logisim (`.circ`), LTspice (`.asc`), SPICE (`.cir`), KiCad (`.kicad_sch`), Eagle (`.sch`), S-Record (`.srec`/`.s19`), and ELF32 (`.elf`)**, plus export to SPICE, KiCad, and Wokwi.
@@ -56,7 +56,9 @@ Press **`Ctrl+Shift+C`** (or **Peripherals → Interactive Circuit & MNA Simulat
 
 - **Dual Physics Backends (`ngspice` + MNA)**: Runs real **`ngspice.dll` + XSPICE** mixed-signal netlist solves alongside BopCore's fast MNA DC + Backward-Euler transient & digital logic solver.
 - **Live MCU ↔ Circuit Coupling via `PinRouter`**: Connect **MCU GPIO / ADC / DAC pins** directly to resistors, LEDs, transistors, motors, buzzers, and potentiometers; wires and nodes color-code dynamically by voltage (`5V`, `3.3V`, intermediate, `0V`), and circuit voltages feed back into MCU digital inputs and datasheet-quantized ADC channels.
-- **Built-in 2-Channel Oscilloscope**: Plots source/MCU waveforms (CH1) and capacitor/load responses (CH2) live at 30+ FPS.
+- **Unlimited-Channel LTspice-Style Oscilloscope & High-Res Graph (`1ps`–`1Ts`)**:
+  - **Probe Anything**: Toggle **Probe Mode** (or right-click any wire, pin, or component) to plot unlimited **Voltage `V`**, **Current `I`** (`Shift+Click`), or **Power `P`** (`Alt+Click`) channels with auto-assigned high-contrast colors, visibility toggles, mouse-wheel X-zoom, drag pan, and hover crosshair readouts.
+  - **High-Res Offline Transient**: Run isolated `ngspice` or MNA transient sweeps from **`1ps` to `1Ts`** (`Start`, `Stop`, `Step`) without disturbing the live real-time simulation, then export publication-ready **vector `.svg` graphs** or **`.csv` data**.
 - **6 Instant Presets + `.bopckt` Persistence**:
   1. `MCU GPIO0 Blink -> 220 Ohm -> LED -> GND`
   2. `RC Low-Pass Filter & Oscilloscope Step Response`

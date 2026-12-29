@@ -34,6 +34,13 @@ public:
     // Executes an operating-point or short transient solve and fills node voltages ("v(n1)" -> volts)
     bool solveStep(double dtSeconds, std::unordered_map<std::string, double>& outNodeVoltages);
 
+    // Executes a high-resolution transient simulation ("tran <tStep> <tStop> <tStart> <tStep>")
+    // and extracts the time vector plus any requested SPICE vectors (e.g. "v(n1)", "v(n2)").
+    bool runTransient(double tStep, double tStop, double tStart,
+                      std::vector<double>& outTime,
+                      const std::vector<std::string>& requestedVecs,
+                      std::unordered_map<std::string, std::vector<double>>& outVecs);
+
     const std::unordered_map<std::string, double>& latestNodes() const { return latestNodes_; }
 
     static std::string findNgspiceDll();

@@ -66,7 +66,7 @@ bool parseEngineeringValue(const std::string& input, double& outValue, bool requ
     if (s.empty()) return false;
 
     // Strip common trailing unit words (case-insensitive)
-    for (const char* unitWord : {"ohms", "ohm", "farads", "farad", "henries", "henry", "hz"}) {
+    for (const char* unitWord : {"ohms", "ohm", "farads", "farad", "henries", "henry", "seconds", "second", "secs", "sec", "hz"}) {
         if (endsWithIgnoreCase(s, unitWord) && s.size() > std::char_traits<char>::length(unitWord)) {
             s.resize(s.size() - std::char_traits<char>::length(unitWord));
             break;
@@ -88,7 +88,7 @@ bool parseEngineeringValue(const std::string& input, double& outValue, bool requ
         char prev = s[s.size() - 2];
         bool prevIsNumOrPrefix = std::isdigit(static_cast<unsigned char>(prev)) ||
                                  prev == '.' || suffixMultiplier(prev, true) > 0.0;
-        if (prevIsNumOrPrefix && (last == 'F' || last == 'H' || last == 'h' || last == 'V' || last == 'v' || last == 'A' || last == 'a')) {
+        if (prevIsNumOrPrefix && (last == 'F' || last == 'H' || last == 'h' || last == 'V' || last == 'v' || last == 'A' || last == 'a' || last == 'S' || last == 's')) {
             s.pop_back();
         }
     }

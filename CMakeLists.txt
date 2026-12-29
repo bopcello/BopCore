@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(BopCore VERSION 4.0.0 LANGUAGES C CXX)
+project(BopCore VERSION 5.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,6 +28,7 @@ add_executable(BopCore WIN32
     src/circuit/circuit_units.cpp
     src/circuit/circuit_importer.cpp
     src/circuit/ngspice_backend.cpp
+    src/circuit/scope_engine.cpp
     src/bridge/bridge_manager.cpp
     src/bridge/usb_driver_hub.cpp
     src/bridge/keyboard_matrix.cpp

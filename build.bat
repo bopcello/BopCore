@@ -39,7 +39,7 @@ g++ -O2 -std=c++17 -Wall -Wextra -Ithird_party/include -Ithird_party/imgui -Ithi
     src/core/pin_database.cpp src/core/project_manager.cpp src/core/industry_importer.cpp src/core/pin_router.cpp ^
     src/engines/arm7_engine.cpp src/engines/mcs51_engine.cpp src/engines/avr8_engine.cpp ^
     src/engines/z80_engine.cpp src/engines/riscv_engine.cpp src/engines/universal_engine.cpp ^
-    src/circuit/circuit_sim.cpp src/circuit/circuit_importer.cpp src/circuit/circuit_units.cpp src/circuit/ngspice_backend.cpp ^
+    src/circuit/circuit_sim.cpp src/circuit/circuit_importer.cpp src/circuit/circuit_units.cpp src/circuit/ngspice_backend.cpp src/circuit/scope_engine.cpp ^
     src/bridge/bridge_manager.cpp src/bridge/usb_driver_hub.cpp src/bridge/keyboard_matrix.cpp ^
     src/ui/library_dialog.cpp src/ui/sensor_panel.cpp src/ui/circuit_panel.cpp src/ui/project_panel.cpp ^
     build/obj_tp/pugixml.o build/obj_tp/miniz.o build/obj_tp/sqlite3.o ^

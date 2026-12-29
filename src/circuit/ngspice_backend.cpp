@@ -294,4 +294,43 @@ bool NgspiceBackend::solveStep(
   return !outNodeVoltages.empty();
 }
 
+bool NgspiceBackend::runTransient(
+    double tStep, double tStop, double tStart, std::vector<double> &outTime,
+    const std::vector<std::string> &requestedVecs,
+    std::unordered_map<std::string, std::vector<double>> &outVecs) {
+  outTime.clear();
+  outVecs.clear();
+  if (!initialized_ || !fnCommand_ || !fnGetVec_)
+    return false;
+  if (tStop <= 0.0 || tStep <= 0.0 || tStart < 0.0 || tStart >= tStop)
+    return false;
+
+  char cmd[256]{};
+  std::snprintf(cmd, sizeof(cmd), "tran %.12g %.12g %.12g %.12g",
+                tStep, tStop, tStart, tStep);
+  int rc = reinterpret_cast<FnCmd>(fnCommand_)(cmd);
+  if (rc != 0)
+    return false;
+
+  auto getVec = reinterpret_cast<FnGetVec>(fnGetVec_);
+  pvector_info tInfo = getVec(const_cast<char *>("time"));
+  if (!tInfo || !tInfo->v_realdata || tInfo->v_length <= 0)
+    return false;
+
+  outTime.assign(tInfo->v_realdata, tInfo->v_realdata + tInfo->v_length);
+  for (const auto &vName : requestedVecs) {
+    std::string low = toLowerNg(vName);
+    pvector_info vInfo = getVec(const_cast<char *>(low.c_str()));
+    if (!vInfo && low.rfind("v(", 0) == 0 && low.back() == ')') {
+      std::string bare = low.substr(2, low.size() - 3);
+      vInfo = getVec(const_cast<char *>(bare.c_str()));
+    }
+    if (vInfo && vInfo->v_realdata && vInfo->v_length > 0) {
+      outVecs[vName].assign(vInfo->v_realdata,
+                            vInfo->v_realdata + vInfo->v_length);
+    }
+  }
+  return !outTime.empty();
+}
+
 } // namespace bopcore
