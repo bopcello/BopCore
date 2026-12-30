@@ -1,8 +1,8 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
+#include <windows.h>
 #include <commdlg.h>
 #include <d3d11.h>
-#include <windows.h>
 
 #include "../circuit/circuit_importer.h"
 #include "../circuit/circuit_units.h"

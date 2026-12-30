@@ -16,7 +16,9 @@ struct LibrarySelection {
 };
 
 // Opens the modal BopCore MCU Library Explorer & Pack Downloader dialog.
-LibrarySelection showLibraryExplorerDialog(HWND parent, HINSTANCE hInst, const std::string& activeMcuId);
+LibrarySelection showLibraryExplorerDialog(HWND parent, HINSTANCE hInst, const std::string& activeMcuId,
+                                           const char* dialogTitle = nullptr,
+                                           const char* acceptBtnText = nullptr);
 
 } // namespace bopcore
 

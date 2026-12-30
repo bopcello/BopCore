@@ -1073,11 +1073,17 @@ bool McuPinDatabase::fromJson(const std::string &json, McuDatasheet &outDs) {
         std::strtoul(sec.c_str() + p + pat.size(), nullptr, 10));
   };
   auto exStr = [&](const std::string &sec, const char *k) -> std::string {
-    std::string pat = std::string("\"") + k + "\":\"";
+    std::string pat = std::string("\"") + k + "\":";
     size_t p = sec.find(pat);
     if (p == std::string::npos)
       return "";
     p += pat.size();
+    while (p < sec.size() && (sec[p] == ' ' || sec[p] == '\t' ||
+                              sec[p] == '\r' || sec[p] == '\n'))
+      ++p;
+    if (p >= sec.size() || sec[p] != '"')
+      return "";
+    ++p;
     size_t q = sec.find('"', p);
     return (q == std::string::npos) ? "" : sec.substr(p, q - p);
   };

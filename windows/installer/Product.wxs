@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Product Id="*" Name="BopCore" Language="1033" Version="$(var.Version)" Manufacturer="bopcello" UpgradeCode="6a79504e-1016-495e-ad9f-efac5a35f04c">
-    <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine" Platform="x64" />
+    <Package InstallerVersion="500" Compressed="yes" Platform="x64" InstallScope="perMachine" InstallPrivileges="elevated" />
+    <Property Id="MSIFASTINSTALL" Value="7" />
 
-    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
-    <MediaTemplate EmbedCab="yes" />
+    <MajorUpgrade Schedule="afterInstallValidate" AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="mszip" />
 
     <!-- Application Icon & Control Panel Branding -->
     <Icon Id="AppIcon.ico" SourceFile="windows\installer\resources\app_icon.ico"/>
@@ -14,6 +15,10 @@
     <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" Secure="yes" />
     <Property Id="INSTALL_DESKTOP_SHORTCUT" Value="1" Secure="yes" />
     <Property Id="INSTALL_STARTMENU_SHORTCUT" Value="1" Secure="yes" />
+    <Property Id="DETECTED_INSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="FindInstallFolder" Root="HKLM" Key="Software\bopcello\BopCore" Name="InstallFolder" Type="raw" Win64="yes" />
+    </Property>
+    <SetDirectory Id="INSTALLFOLDER" Value="[DETECTED_INSTALLFOLDER]">DETECTED_INSTALLFOLDER</SetDirectory>
 
     <!-- Launch Application on Exit Dialog -->
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch BopCore" />
@@ -21,9 +26,14 @@
     <SetProperty Id="WixShellExecTarget" Value="[INSTALLFOLDER]BopCore.exe" After="CostFinalize" />
     <CustomAction Id="LaunchApplication" BinaryKey="WixCA" DllEntry="WixShellExec" Impersonate="yes" />
 
-    <!-- Modern Folder Browser Custom Action -->
+    <!-- Modern Folder Browser & Installer Custom Actions -->
     <Binary Id="BrowseCA" SourceFile="build\BrowseFolderCA.CA.dll" />
+    <CustomAction Id="EnsureElevated" BinaryKey="BrowseCA" DllEntry="EnsureElevated" Execute="immediate" Return="check" />
     <CustomAction Id="InvokeBrowseForFolder" BinaryKey="BrowseCA" DllEntry="BrowseForFolder" Execute="immediate" Return="check" />
+    <CustomAction Id="SetExtractToolchainsData" Property="ExtractToolchains" Value="INSTALLFOLDER=[INSTALLFOLDER]" />
+    <CustomAction Id="ExtractToolchains" BinaryKey="BrowseCA" DllEntry="ExtractToolchains" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="SetRemoveToolchainsData" Property="RemoveToolchains" Value="INSTALLFOLDER=[INSTALLFOLDER]" />
+    <CustomAction Id="RemoveToolchains" BinaryKey="BrowseCA" DllEntry="RemoveToolchains" Execute="deferred" Impersonate="no" Return="ignore" />
     <CustomAction Id="CleanupOnUninstall" BinaryKey="BrowseCA" DllEntry="CleanupOnUninstall" Execute="immediate" Return="ignore" />
 
     <!-- Custom Banner & Dialog Graphics -->
@@ -62,7 +72,6 @@
                   Icon="AppIcon.ico"/>
         <RemoveFolder Id="CleanUpShortCut" On="uninstall"/>
         <RegistryValue Root="HKCU" Key="Software\bopcello\BopCore" Name="installed" Type="integer" Value="1" KeyPath="yes"/>
-        <RemoveRegistryKey Root="HKCU" Key="Software\bopcello\BopCore" Action="removeOnUninstall"/>
       </Component>
     </DirectoryRef>
 
@@ -85,15 +94,15 @@
       preserving any unrelated files a user may have placed there.
     -->
     <DirectoryRef Id="INSTALLFOLDER">
-      <Component Id="InstallFolderCleanup" Guid="125b1be3-3466-4cc2-b810-6977d80c7dbc">
-        <RegistryValue Root="HKLM" Key="Software\bopcello\BopCore" Name="InstallFolderCleanup" Type="integer" Value="1" KeyPath="yes" />
+      <Component Id="InstallFolderCleanup" Guid="125b1be3-3466-4cc2-b810-6977d80c7dbc" Win64="yes">
+        <RegistryValue Root="HKLM" Key="Software\bopcello\BopCore" Name="InstallFolder" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
         <RemoveFolder Id="RemoveEmptyInstallFolder" On="uninstall" />
       </Component>
       <Component Id="BopprojFileAssoc" Guid="9b21e8f1-4c72-4a2b-8f1d-772a30a41901">
-        <RegistryValue Root="HKCU" Key="Software\Classes\.bopproj" Value="BopCore.Project" Type="string" KeyPath="yes" />
-        <RegistryValue Root="HKCU" Key="Software\Classes\BopCore.Project" Value="BopCore Project File" Type="string" />
-        <RegistryValue Root="HKCU" Key="Software\Classes\BopCore.Project\DefaultIcon" Value="[INSTALLFOLDER]BopCore.exe,0" Type="string" />
-        <RegistryValue Root="HKCU" Key="Software\Classes\BopCore.Project\shell\open\command" Value="&quot;[INSTALLFOLDER]BopCore.exe&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.bopproj" Value="BopCore.Project" Type="string" KeyPath="yes" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\BopCore.Project" Value="BopCore Project File" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\BopCore.Project\DefaultIcon" Value="[INSTALLFOLDER]BopCore.exe,0" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\BopCore.Project\shell\open\command" Value="&quot;[INSTALLFOLDER]BopCore.exe&quot; &quot;%1&quot;" Type="string" />
       </Component>
     </DirectoryRef>
 
@@ -121,6 +130,23 @@
     <UI Id="WixUI_CustomInstallDir">
       <UIRef Id="WixUI_InstallDir" />
 
+      <Dialog Id="CustomUpdateDlg" Width="370" Height="270" Title="[ProductName] Setup" NoMinimize="yes">
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" Text="WixUI_Bmp_Banner" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="15" Y="15" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}Update [ProductName]" />
+        <Control Id="Description" Type="Text" X="25" Y="60" Width="320" Height="30" Text="An existing installation of [ProductName] was detected. Setup will update it in-place at:" />
+        <Control Id="InstallPath" Type="Text" X="25" Y="95" Width="320" Height="25" NoPrefix="yes" Text="[INSTALLFOLDER]" />
+        <Control Id="ReadyText" Type="Text" X="25" Y="130" Width="320" Height="30" Text="Click Update to upgrade to [ProductName] v[ProductVersion], or Cancel to exit." />
+
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Update" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="&amp;Update">
+          <Publish Event="EndDialog" Value="Return">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+        </Control>
+      </Dialog>
+
       <Dialog Id="CustomVerifyReadyDlg" Width="370" Height="270" Title="[ProductName] Setup" NoMinimize="yes">
         <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" Text="WixUI_Bmp_Banner" />
         <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
@@ -134,7 +160,7 @@
         <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="&amp;Back">
           <Publish Event="NewDialog" Value="InstallDirDlg">1</Publish>
         </Control>
-        <Control Id="Install" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" ElevationShield="yes" Text="&amp;Install">
+        <Control Id="Install" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="&amp;Install">
           <Publish Event="EndDialog" Value="Return">1</Publish>
         </Control>
         <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
@@ -156,8 +182,17 @@
       <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication" Order="2">WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed</Publish>
     </UI>
 
-    <!-- Execute cleanup on uninstall -->
+    <InstallUISequence>
+      <Custom Action="EnsureElevated" Before="PrepareDlg">UILevel &gt;= 4</Custom>
+      <Show Dialog="CustomUpdateDlg" Before="ProgressDlg">NOT Installed AND WIX_UPGRADE_DETECTED</Show>
+    </InstallUISequence>
+
+    <!-- Execute toolchain extraction/cleanup and uninstall cleanup -->
     <InstallExecuteSequence>
+      <Custom Action="SetExtractToolchainsData" After="InstallFiles">NOT REMOVE="ALL"</Custom>
+      <Custom Action="ExtractToolchains" After="SetExtractToolchainsData">NOT REMOVE="ALL"</Custom>
+      <Custom Action="SetRemoveToolchainsData" Before="RemoveFiles">REMOVE="ALL"</Custom>
+      <Custom Action="RemoveToolchains" After="SetRemoveToolchainsData">REMOVE="ALL"</Custom>
       <Custom Action="CleanupOnUninstall" After="InstallInitialize">Installed AND (REMOVE="ALL")</Custom>
     </InstallExecuteSequence>
   </Product>

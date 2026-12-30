@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bopcore_project version="1.0" schemaVersion="1" name="Polyglot Calculator: Identical ASM Across C/Py/Rust/INO (STM32F4)" origin="bopcore">
+  <metadata author="bopcello" created="2026-12-30T11:49:57Z" modified="2026-12-30T11:49:57Z" bopcore_version="5.0.0" />
+  <mcu id="stm32f407vg" clock_hz="168000000" vcc_mv="3300" adc_bits="12" />
+  <datasheet_pack source="BopCore Parametric Datasheet (STMicroelectronics Cortex-M4F)" url="https://raw.githubusercontent.com/cmsis-svd/cmsis-svd-data/main/data/STMicro/STM32F407.svd" local_file="" sha256="" />
+  <sources active="main.py">
+    <file name="main.py" path="" lang="py" sha256="eaaacd303802f964ff087998e73e32f31ebb8fc9e4a39b549d5764ca32c535fc" embedded="true"><![CDATA[# BopCore Showcase 2: Standard MicroPython -> ARM Cortex-M4 ASM
+# Try Translate -> To Embedded C / Rust / Arduino .ino and hit F7!
+from machine import Pin
+
+a = 15
+b = 27
+total = a + b
+diff = b - a
+prod = a * 2
+Pin(0, Pin.OUT).value(1)
+print("CALC_42")
+]]></file>
+  </sources>
+  <firmware_cache valid="false" source_sha256="" mcu_id="" compiler="" entry_point="0x00000000" code_size="0" data_size="0" />
+  <circuit format="bopckt" engine="ngspice" source_file="">
+    <bopckt_json><![CDATA[{
+  "components": [
+    {"id":1,"type":3,"label":"MCU P0.4","x":80,"y":120,"value":0,"mcuPin":4,"mcuInst":0},
+    {"id":2,"type":4,"label":"220 Ohm","x":230,"y":120,"value":220,"mcuPin":0,"mcuInst":0},
+    {"id":3,"type":7,"label":"Cyan LED","x":390,"y":120,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":4,"type":0,"label":"GND","x":520,"y":180,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":5,"type":3,"label":"GPIO0","x":80,"y":120,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":6,"type":4,"label":"220 Ohm","x":230,"y":120,"value":220,"mcuPin":0,"mcuInst":0},
+    {"id":7,"type":7,"label":"Cyan LED","x":390,"y":120,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":8,"type":0,"label":"GND","x":520,"y":180,"value":0,"mcuPin":0,"mcuInst":0}
+  ],
+  "mcus": [
+  ],
+  "wires": [
+    {"a":1,"pa":0,"b":2,"pb":0},
+    {"a":2,"pa":1,"b":3,"pb":0},
+    {"a":3,"pa":1,"b":4,"pb":0},
+    {"a":5,"pa":0,"b":6,"pb":0},
+    {"a":6,"pa":1,"b":7,"pb":0},
+    {"a":7,"pa":1,"b":8,"pb":0}
+  ]
+}
+]]></bopckt_json>
+  </circuit>
+  <hid_matrix enabled="false" rows="4" cols="4" diode="COL2ROW" active_low="true">
+    <row_pins />
+    <col_pins />
+  </hid_matrix>
+</bopcore_project>

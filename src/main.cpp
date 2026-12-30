@@ -29,7 +29,6 @@
 #include "core/pin_router.h"
 #include "core/project_manager.h"
 #include "engines/universal_engine.h"
-#include "samples.h"
 #include "ui/circuit_panel.h"
 #include "ui/library_dialog.h"
 #include "ui/project_panel.h"
@@ -62,6 +61,8 @@ enum {
   ID_PROJ_SAVE,
   ID_PROJ_IMPORT,
   ID_PROJ_MANAGER,
+  ID_PROJ_ADD_FILE,
+  ID_PROJ_REMOVE_FILE,
 
   ID_EDIT_UNDO = 1101,
   ID_EDIT_CUT,
@@ -70,7 +71,7 @@ enum {
   ID_EDIT_SELECTALL,
 
   ID_BUILD_ASM = 1201,
-  ID_SAMPLE_BASE = 1210, // +0..9
+  ID_BUILD_ALL,
 
   ID_DBG_RUN = 1301,
   ID_DBG_STOP,
@@ -111,12 +112,14 @@ enum {
 
   ID_HELP_ABOUT = 1501,
   ID_TOOLS_LIBRARY = 1502,
+  ID_VIEW_RESET = 1503,
 
   ID_CTRL_EDITOR = 2001,
   ID_CTRL_OUTPUT,
   ID_CTRL_MEM_ADDR,
   ID_CTRL_MEM_GO,
-  ID_CTRL_SAMPLE_COMBO,
+  ID_CTRL_FILE_COMBO,
+  ID_CTRL_RUNMODE_COMBO,
   ID_CTRL_LANG_COMBO,
   ID_CTRL_STATUSBAR,
   ID_CTRL_TOOLBAR,
@@ -154,7 +157,10 @@ static HWND g_hwndOutput = nullptr;
 static HWND g_hwndMemView = nullptr;
 static HWND g_hwndMemAddr = nullptr;
 static HWND g_hwndMemGo = nullptr;
-static HWND g_hwndSampleCombo = nullptr;
+static HWND g_hwndFileCombo = nullptr;
+static HWND g_hwndAddFileBtn = nullptr;
+static HWND g_hwndRemFileBtn = nullptr;
+static HWND g_hwndRunModeCombo = nullptr;
 static HWND g_hwndLangCombo = nullptr;
 
 static HMODULE g_hScintilla = nullptr;
@@ -177,7 +183,7 @@ static bopcore::BopProject g_project;
 static bopcore::McuDatasheet g_activeDatasheet;
 static bopcore::AssembleOutput g_asmOut;
 static std::string g_startupFilePath;
-static int g_startupSampleIdx = -1;
+static bool g_runAllFiles = false;
 static bool g_startupOpenCircuit = false;
 static bool g_startupRun = false;
 static std::unordered_map<uint32_t, int> g_addrToLineMap;
@@ -189,6 +195,7 @@ static bool g_running = false;
 static bool g_cpsrExpanded = true;
 static bool g_coreExpanded = true;
 static uint32_t g_memViewBase = 0x40000000;
+static int g_regScroll = 0;
 static int g_disasmScroll = 0;
 static int g_memScroll = 0;
 
@@ -197,9 +204,32 @@ static int g_dpi = 96;
 static inline int S(int px) { return MulDiv(px, g_dpi, 96); }
 
 // Layout dimensions (logical 96-DPI base values)
+enum MainPaneId {
+  PANE_REGS = 0,
+  PANE_EDITOR = 1,
+  PANE_DISASM = 2,
+  PANE_OUTPUT = 3,
+  PANE_MEMORY = 4
+};
+enum { WM_START_PANE_DRAG = WM_USER + 50 };
+
+static int g_paneOrder[5] = {PANE_REGS, PANE_EDITOR, PANE_DISASM, PANE_OUTPUT,
+                             PANE_MEMORY};
 static int g_leftPaneW = 248;
 static int g_bottomPaneH = 200;
 static double g_centerSplit = 0.50; // editor vs disassembly
+static double g_bottomSplit = 0.45; // output vs memory
+
+enum DragMode {
+  DRAG_NONE = 0,
+  DRAG_SPLIT_LEFT = 1,
+  DRAG_SPLIT_CENTER = 2,
+  DRAG_SPLIT_HORIZ = 3,
+  DRAG_SPLIT_BOT = 4,
+  DRAG_PANE_SWAP = 5
+};
+static int g_dragMode = DRAG_NONE;
+static int g_dragSourceSlot = -1;
 
 static void enableDpiAwareness() {
   HMODULE hUser = GetModuleHandleA("user32.dll");
@@ -508,7 +538,7 @@ static bopcore::SourceLang editorLangToSourceLang(EditorLang el,
                : bopcore::SourceLang::C;
   }
   if (el == LANG_ASM)
-    return bopcore::LangHandler::detectLanguage(code, g_currentFile);
+    return bopcore::SourceLang::Asm;
   return bopcore::LangHandler::detectLanguage(code, g_currentFile);
 }
 
@@ -635,13 +665,46 @@ static void refreshAllDebugViews(bool ensurePcVisible = true) {
 // ============================================================================
 // Assembler & Debugger Actions
 // ============================================================================
-static void doAssemble();
+static void doAssemble(bool forceAllFiles = false);
+static void refreshFileCombo();
+
+static int getMcuCoreCount(const std::string &mcuId) {
+  std::string id = mcuId;
+  std::transform(id.begin(), id.end(), id.begin(),
+                 [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+  if (id == "p8x32a" || id.find("propeller") != std::string::npos)
+    return 8;
+  if (id == "esp32" || id == "esp32s3" || id == "rp2040" ||
+      id.find("stm32h747") != std::string::npos ||
+      id.find("stm32h745") != std::string::npos ||
+      id.find("lpc43") != std::string::npos)
+    return 2;
+  return 1;
+}
+
+static void refreshFileCombo() {
+  if (!g_hwndFileCombo)
+    return;
+  SendMessageA(g_hwndFileCombo, CB_RESETCONTENT, 0, 0);
+  int activeIdx = 0;
+  for (size_t i = 0; i < g_project.sources.size(); ++i) {
+    SendMessageA(g_hwndFileCombo, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>(g_project.sources[i].name.c_str()));
+    if (g_project.sources[i].name == g_project.activeSourceName)
+      activeIdx = static_cast<int>(i);
+  }
+  if (!g_project.sources.empty()) {
+    SendMessageA(g_hwndFileCombo, CB_SETCURSEL, activeIdx, 0);
+  }
+}
 
 static void applyLoadedProject(bool preferCachedBinary = true) {
   g_activeMcuId = g_project.mcuId;
   g_activeDatasheet = bopcore::McuPinDatabase::getDatasheet(g_activeMcuId);
   g_engine = bopcore::createEngineForMcu(g_activeMcuId);
   g_engine->attachBridge(&g_bridge);
+  g_extraEngines.clear();
+  g_extraDatasheets.clear();
   g_breakpoints.clear();
   for (uint32_t bp : g_project.firmware.breakpoints)
     g_breakpoints.insert(bp);
@@ -678,6 +741,7 @@ static void applyLoadedProject(bool preferCachedBinary = true) {
       el = LANG_RUST;
     applyEditorLanguage(el);
   }
+  refreshFileCombo();
 
   const bopcore::McuEntry *m = bopcore::McuCatalog::findById(g_activeMcuId);
   std::string title =
@@ -704,336 +768,383 @@ static void applyLoadedProject(bool preferCachedBinary = true) {
   doAssemble();
 }
 
-static void loadSampleProject(int idx) {
-  if (idx < 0 || idx >= NUM_SAMPLES)
-    return;
-  const auto &sp = SAMPLES[idx];
-  g_project = bopcore::ProjectManager::createDefault(sp.mcuId, sp.name);
-  g_extraEngines.clear();
-  g_extraDatasheets.clear();
-  g_circuitSim.clear();
-
-  if (sp.circuitMode == 0) {
-    // GPIO0 -> 220 Ohm -> Cyan LED -> GND
-    int p0 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "GPIO0", 80,
-                                       120, 0, 0);
-    int r1 = g_circuitSim.addComponent(bopcore::CompType::Resistor, "220 Ohm",
-                                       230, 120, 220.0);
-    int led = g_circuitSim.addComponent(bopcore::CompType::Led, "Cyan LED", 390,
-                                        120, 0);
-    int gnd = g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 520,
-                                        180, 0);
-    g_circuitSim.connectPins(p0, 0, r1, 0);
-    g_circuitSim.connectPins(r1, 1, led, 0);
-    g_circuitSim.connectPins(led, 1, gnd, 0);
-  } else if (sp.circuitMode == 1) {
-    // ESP32 Omnibridge: GPIO2 -> 220 -> LED -> GND, plus DAC (GPIO15) -> Buzzer
-    // -> GND
-    int p2 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "GPIO2", 80,
-                                       90, 0, 2);
-    int r1 = g_circuitSim.addComponent(bopcore::CompType::Resistor, "220", 210,
-                                       90, 220.0);
-    int led = g_circuitSim.addComponent(bopcore::CompType::Led, "BridgeLED",
-                                        340, 90, 0);
-    int gnd = g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 460,
-                                        140, 0);
-    int dac = g_circuitSim.addComponent(bopcore::CompType::McuPin, "DAC15", 80,
-                                        200, 0, 15);
-    int buz = g_circuitSim.addComponent(bopcore::CompType::Buzzer, "Speaker",
-                                        260, 200, 0);
-    g_circuitSim.connectPins(p2, 0, r1, 0);
-    g_circuitSim.connectPins(r1, 1, led, 0);
-    g_circuitSim.connectPins(led, 1, gnd, 0);
-    g_circuitSim.connectPins(dac, 0, buz, 0);
-    g_circuitSim.connectPins(buz, 1, gnd, 0);
-  } else if (sp.circuitMode == 2) {
-    // 1,008-Component Mega-Circuit + Live Oscilloscope
-    int p0 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "GPIO0", 40,
-                                       40, 0, 0);
-    int gnd =
-        g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 40, 220, 0);
-    for (int i = 0; i < 251; ++i) {
-      int rA = g_circuitSim.addComponent(bopcore::CompType::Resistor, "RA",
-                                         130 + (i % 16) * 40,
-                                         40 + (i / 16) * 35, 1000.0);
-      int rB = g_circuitSim.addComponent(bopcore::CompType::Resistor, "RB",
-                                         130 + (i % 16) * 40,
-                                         60 + (i / 16) * 35, 1000.0);
-      int rC = g_circuitSim.addComponent(bopcore::CompType::Resistor, "RC",
-                                         130 + (i % 16) * 40,
-                                         80 + (i / 16) * 35, 220.0);
-      int led = g_circuitSim.addComponent(bopcore::CompType::Led, "D",
-                                          130 + (i % 16) * 40,
-                                          100 + (i / 16) * 35, 0.0);
-      g_circuitSim.connectPins(p0, 0, rA, 0);
-      g_circuitSim.connectPins(rA, 1, rB, 0);
-      g_circuitSim.connectPins(rB, 1, rC, 0);
-      g_circuitSim.connectPins(rC, 1, led, 0);
-      g_circuitSim.connectPins(led, 1, gnd, 0);
-    }
-    int rTail = g_circuitSim.addComponent(bopcore::CompType::Resistor, "RTail",
-                                          420, 40, 470.0);
-    int cTail = g_circuitSim.addComponent(bopcore::CompType::Capacitor, "CTail",
-                                          420, 120, 1e-6);
-    g_circuitSim.connectPins(p0, 0, rTail, 0);
-    g_circuitSim.connectPins(rTail, 1, cTail, 0);
-    g_circuitSim.connectPins(cTail, 1, gnd, 0);
-  } else if (sp.circuitMode == 3) {
-    g_circuitSim.loadPreset(4);
-    int pwmPin = g_circuitSim.addComponent(bopcore::CompType::McuPin,
-                                           "PWM_GPIO0", 60, 260, 0, 0);
-    int rBase = g_circuitSim.addComponent(bopcore::CompType::Resistor,
-                                          "R_Base 1k", 160, 260, 1000.0);
-    g_circuitSim.connectPins(pwmPin, 0, rBase, 0);
-    for (const auto &c : g_circuitSim.components()) {
-      if (c.type == bopcore::CompType::NpnTransistor) {
-        g_circuitSim.connectPins(rBase, 1, c.id, 0);
-        break;
-      }
-    }
-  } else if (sp.circuitMode == 4) {
-    // 4x4 Keyboard Matrix: Row pins GP0..GP3 and Col pins GP4..GP7
-    int gnd = g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 480,
-                                        160, 0);
-    for (int r = 0; r < 4; ++r) {
-      int rowPin = g_circuitSim.addComponent(bopcore::CompType::McuPin,
-                                             "GP" + std::to_string(r), 60,
-                                             60 + r * 65, 0, r);
-      int res = g_circuitSim.addComponent(bopcore::CompType::Resistor,
-                                          "R_Row" + std::to_string(r), 220,
-                                          60 + r * 65, 1000.0);
-      g_circuitSim.connectPins(rowPin, 0, res, 0);
-      g_circuitSim.connectPins(res, 1, gnd, 0);
-    }
-    for (int c = 0; c < 4; ++c) {
-      int colPin = g_circuitSim.addComponent(bopcore::CompType::McuPin,
-                                             "GP" + std::to_string(4 + c), 340,
-                                             60 + c * 65, 0, 4 + c);
-      int res = g_circuitSim.addComponent(bopcore::CompType::Resistor,
-                                          "R_Col" + std::to_string(c), 410,
-                                          60 + c * 65, 10000.0);
-      g_circuitSim.connectPins(colPin, 0, res, 0);
-      g_circuitSim.connectPins(res, 1, gnd, 0);
-    }
-    g_project.hidMatrix =
-        bopcore::KeyboardMatrix::createDefault4x4Preset(sp.mcuId);
-    g_project.hidMatrix.enabled = true;
-  } else if (sp.circuitMode == 5) {
-    // I2C Pull-Up + Line Capacitance Lab (GPIO6/7 I2C + GPIO4 toggle)
-    int vcc =
-        g_circuitSim.addComponent(bopcore::CompType::Vcc33V, "3.3V", 60, 80, 0);
-    int p4 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "GPIO4", 60,
-                                       160, 0, 4);
-    int p6 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "I2C_SDA_GP6",
-                                       60, 230, 0, 6);
-    int p7 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "I2C_SCL_GP7",
-                                       60, 300, 0, 7);
-    int rpu = g_circuitSim.addComponent(bopcore::CompType::Resistor, "Rpu_4k7",
-                                        200, 80, 4700.0);
-    int cbus = g_circuitSim.addComponent(bopcore::CompType::Capacitor,
-                                         "Cbus_50pF", 340, 80, 50e-12);
-    int gnd =
-        g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 460, 80, 0);
-    g_circuitSim.connectPins(vcc, 0, rpu, 0);
-    g_circuitSim.connectPins(rpu, 1, cbus, 0);
-    g_circuitSim.connectPins(p4, 0, cbus, 0);
-    g_circuitSim.connectPins(p6, 0, cbus, 0);
-    g_circuitSim.connectPins(p7, 0, cbus, 0);
-    g_circuitSim.connectPins(cbus, 1, gnd, 0);
-  } else if (sp.circuitMode == 7) {
-    // 8051 P0 (GPIO0) + P1 (GPIO8) LEDs
-    int p0 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "P0.0", 80,
-                                       90, 0, 0);
-    int r0 = g_circuitSim.addComponent(bopcore::CompType::Resistor, "220 Ohm",
-                                       220, 90, 220.0);
-    int led0 =
-        g_circuitSim.addComponent(bopcore::CompType::Led, "P0 LED", 360, 90, 0);
-    int p1 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "P1.0", 80,
-                                       190, 0, 8);
-    int r1 = g_circuitSim.addComponent(bopcore::CompType::Resistor, "220 Ohm",
-                                       220, 190, 220.0);
-    int led1 = g_circuitSim.addComponent(bopcore::CompType::Led, "P1 LED", 360,
-                                         190, 0);
-    int gnd = g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 490,
-                                        140, 0);
-    g_circuitSim.connectPins(p0, 0, r0, 0);
-    g_circuitSim.connectPins(r0, 1, led0, 0);
-    g_circuitSim.connectPins(led0, 1, gnd, 0);
-    g_circuitSim.connectPins(p1, 0, r1, 0);
-    g_circuitSim.connectPins(r1, 1, led1, 0);
-    g_circuitSim.connectPins(led1, 1, gnd, 0);
-  } else if (sp.circuitMode == 8) {
-    // 9th Sample: Multi-MCU Mixed-Signal Grid:
-    // AC Sine -> Transformer -> Bridge Rectifier -> Bulk Cap -> 3 DC Rails
-    // (5V, 3.3V, 1.8V)
-    // + Decoupling Caps, MOSFET & Zener Level Shifters, and 3 Live MCUs!
-    using CT = bopcore::CompType;
-    int gnd = g_circuitSim.addComponent(CT::Ground, "GND", 420, 420, 0);
-    int acSrc =
-        g_circuitSim.addComponent(CT::FuncGen, "12V AC 60Hz", 40, 80, 60.0);
-    g_circuitSim.componentsMut().back().param2 = -12.0; // Bipolar 12Vpk AC sine
-    int xf = g_circuitSim.addComponent(CT::Transformer, "StepDown 2:1", 150, 80,
-                                       0.75);
-    int br = g_circuitSim.addComponent(CT::DiodeBridge, "1N4007 Bridge", 270,
-                                       80, 0.7);
-    int cBulk = g_circuitSim.addComponent(CT::Capacitor, "1000uF Bulk", 390, 80,
-                                          1000e-6);
-
-    g_circuitSim.connectPins(acSrc, 0, xf, 0);
-    g_circuitSim.connectPins(xf, 1, gnd, 0);
-    g_circuitSim.connectPins(xf, 2, br, 0);
-    g_circuitSim.connectPins(xf, 3, br, 1);
-    g_circuitSim.connectPins(br, 3, gnd, 0);
-    g_circuitSim.connectPins(br, 2, cBulk, 0);
-    g_circuitSim.connectPins(cBulk, 1, gnd, 0);
-
-    // 3 Regulated DC Rails + 100nF Decoupling Capacitors
-    int reg5 = g_circuitSim.addComponent(CT::LinearRegulator, "LM7805 5V", 510,
-                                         40, 5.0);
-    int cDec5 = g_circuitSim.addComponent(CT::Capacitor, "100nF Dec 5V", 630,
-                                          40, 100e-9);
-    g_circuitSim.attachDatabaseMetadata(reg5, "LM7805");
-    g_circuitSim.connectPins(br, 2, reg5, 0);
-    g_circuitSim.connectPins(reg5, 2, gnd, 0);
-    g_circuitSim.connectPins(reg5, 1, cDec5, 0);
-    g_circuitSim.connectPins(cDec5, 1, gnd, 0);
-
-    int reg33 = g_circuitSim.addComponent(CT::LinearRegulator, "AMS1117 3.3V",
-                                          510, 140, 3.3);
-    int cDec33 = g_circuitSim.addComponent(CT::Capacitor, "100nF Dec 3.3V", 630,
-                                           140, 100e-9);
-    g_circuitSim.attachDatabaseMetadata(reg33, "AMS1117-3.3");
-    g_circuitSim.connectPins(br, 2, reg33, 0);
-    g_circuitSim.connectPins(reg33, 2, gnd, 0);
-    g_circuitSim.connectPins(reg33, 1, cDec33, 0);
-    g_circuitSim.connectPins(cDec33, 1, gnd, 0);
-
-    int reg18 = g_circuitSim.addComponent(CT::LinearRegulator, "LDO 1.8V", 510,
-                                          240, 1.8);
-    int cDec18 = g_circuitSim.addComponent(CT::Capacitor, "100nF Dec 1.8V", 630,
-                                           240, 100e-9);
-    g_circuitSim.connectPins(br, 2, reg18, 0);
-    g_circuitSim.connectPins(reg18, 2, gnd, 0);
-    g_circuitSim.connectPins(reg18, 1, cDec18, 0);
-    g_circuitSim.connectPins(cDec18, 1, gnd, 0);
-
-    // 3 MCU Nodes (MCU#0 STM32F4 @ 3.3V, MCU#1 ATmega328P @ 5.0V, MCU#2
-    // ESP32-C3 @ 1.8V)
-    g_circuitSim.addMcuNode("stm32f407vg", "STM32F4 (3.3V)", 3.3, -190, 20);
-    g_circuitSim.addMcuNode("atmega328p", "ATmega328P (5V)", 5.0, -190, 220);
-    g_circuitSim.addMcuNode("esp32c3", "ESP32-C3 (1.8V)", 1.8, -190, 420);
-
-    // MCU#0 (3.3V) Heartbeat LED
-    int m0_p0 =
-        g_circuitSim.addComponent(CT::McuPin, "STM_GP0", 60, 170, 0, 0, 0);
-    g_circuitSim.componentsMut().back().mcuVdd = 3.3;
-    int rLed =
-        g_circuitSim.addComponent(CT::Resistor, "220 Ohm", 180, 170, 220.0);
-    int led = g_circuitSim.addComponent(CT::Led, "3.3V Heartbeat", 300, 170, 0);
-    g_circuitSim.connectPins(m0_p0, 0, rLed, 0);
-    g_circuitSim.connectPins(rLed, 1, led, 0);
-    g_circuitSim.connectPins(led, 1, gnd, 0);
-
-    // 5V <-> 3.3V Bidirectional MOSFET Level Shifter (ATmega328P GPIO1 <->
-    // STM32F4 GPIO2)
-    int m1_p1 =
-        g_circuitSim.addComponent(CT::McuPin, "AVR_GP1_5V", 60, 250, 0, 1, 1);
-    g_circuitSim.componentsMut().back().mcuVdd = 5.0;
-    int m0_p2 =
-        g_circuitSim.addComponent(CT::McuPin, "STM_GP2_3V3", 330, 250, 0, 2, 0);
-    g_circuitSim.componentsMut().back().mcuVdd = 3.3;
-    int fetLs =
-        g_circuitSim.addComponent(CT::NmosFet, "BSS138 LShift", 200, 250, 1.5);
-    int rPu5 = g_circuitSim.addComponent(CT::Resistor, "Rpu 10k 5V", 120, 310,
-                                         10000.0);
-    int rPu3 = g_circuitSim.addComponent(CT::Resistor, "Rpu 10k 3V3", 280, 310,
-                                         10000.0);
-    g_circuitSim.connectPins(reg33, 1, fetLs, 0); // Gate to 3.3V rail
-    g_circuitSim.connectPins(m0_p2, 0, fetLs, 2); // Source to 3.3V side
-    g_circuitSim.connectPins(m1_p1, 0, fetLs, 1); // Drain to 5V side
-    g_circuitSim.connectPins(reg5, 1, rPu5, 0);
-    g_circuitSim.connectPins(rPu5, 1, m1_p1, 0);
-    g_circuitSim.connectPins(reg33, 1, rPu3, 0);
-    g_circuitSim.connectPins(rPu3, 1, m0_p2, 0);
-
-    // 3.3V -> 1.8V Zener-Clamped Level Shifter (STM32F4 GPIO3 -> ESP32-C3
-    // GPIO4)
-    int m0_p3 =
-        g_circuitSim.addComponent(CT::McuPin, "STM_GP3_3V3", 60, 360, 0, 3, 0);
-    g_circuitSim.componentsMut().back().mcuVdd = 3.3;
-    int rLim =
-        g_circuitSim.addComponent(CT::Resistor, "1k Limit", 180, 360, 1000.0);
-    int zClamp =
-        g_circuitSim.addComponent(CT::ZenerDiode, "1.8V Clamp", 280, 390, 1.8);
-    int m2_p4 =
-        g_circuitSim.addComponent(CT::McuPin, "ESP_GP4_1V8", 350, 360, 0, 4, 2);
-    g_circuitSim.componentsMut().back().mcuVdd = 1.8;
-    g_circuitSim.connectPins(m0_p3, 0, rLim, 0);
-    g_circuitSim.connectPins(rLim, 1, m2_p4, 0);
-    g_circuitSim.connectPins(zClamp, 1, m2_p4, 0);
-    g_circuitSim.connectPins(zClamp, 0, gnd, 0);
-
-    // MCU#2 (1.8V) -> 2N2222 NPN Driver -> 5V Cooling Fan & Buzzer
-    int m2_p5 =
-        g_circuitSim.addComponent(CT::McuPin, "ESP_GP5_1V8", 440, 360, 0, 5, 2);
-    g_circuitSim.componentsMut().back().mcuVdd = 1.8;
-    int rBase =
-        g_circuitSim.addComponent(CT::Resistor, "1k Base", 530, 360, 1000.0);
-    int npn = g_circuitSim.addComponent(CT::NpnTransistor, "2N2222 Driver", 620,
-                                        360, 0);
-    g_circuitSim.attachDatabaseMetadata(npn, "2N2222");
-    int fan = g_circuitSim.addComponent(CT::DcMotor, "5V Fan", 720, 320, 0);
-    int buz = g_circuitSim.addComponent(CT::Buzzer, "Status Tone", 720, 400, 0);
-    g_circuitSim.connectPins(m2_p5, 0, rBase, 0);
-    g_circuitSim.connectPins(rBase, 1, npn, 0);
-    g_circuitSim.connectPins(npn, 2, gnd, 0);
-    g_circuitSim.connectPins(reg5, 1, fan, 0);
-    g_circuitSim.connectPins(fan, 1, npn, 1);
-    g_circuitSim.connectPins(reg5, 1, buz, 0);
-    g_circuitSim.connectPins(buz, 1, npn, 1);
-
-    // Instantiate & boot secondary MCUs (#1 ATmega328P, #2 ESP32-C3)
-    for (const char *extraId : {"atmega328p", "esp32c3"}) {
-      auto ee = bopcore::createEngineForMcu(extraId);
-      if (ee) {
-        ee->attachBridge(&g_bridge);
-        ee->reset();
-        g_extraDatasheets.push_back(
-            bopcore::McuPinDatabase::getDatasheet(extraId));
-        g_extraEngines.push_back(std::move(ee));
-      }
-    }
-    if (g_extraEngines.size() >= 2) {
-      // Seed active GPIO outputs for visual/electrical demonstration
-      g_extraEngines[0]->writeGpioInputMask(0x2ULL, 0x2ULL);
-      g_extraEngines[1]->writeGpioInputMask(0x20ULL, 0x20ULL);
-    }
-  } else {
-    g_circuitSim.loadPreset(1);
-    int p0 = g_circuitSim.addComponent(bopcore::CompType::McuPin, "GPIO0", 80,
-                                       260, 0, 0);
-    int r0 = g_circuitSim.addComponent(bopcore::CompType::Resistor, "220 Ohm",
-                                       230, 260, 220.0);
-    int led = g_circuitSim.addComponent(bopcore::CompType::Led, "Status LED",
-                                        380, 260, 0);
-    int gnd = g_circuitSim.addComponent(bopcore::CompType::Ground, "GND", 500,
-                                        260, 0);
-    g_circuitSim.connectPins(p0, 0, r0, 0);
-    g_circuitSim.connectPins(r0, 1, led, 0);
-    g_circuitSim.connectPins(led, 1, gnd, 0);
-  }
-
-  g_project.circuit.bopcktJson = g_circuitSim.toJson();
-  if (auto *sf = g_project.activeSource())
-    sf->content = sp.code;
-  applyLoadedProject(false);
-  applyEditorLanguage(static_cast<EditorLang>(sp.editorLang));
-  setEditorText(sp.code);
-  SendMessageA(g_hwndSampleCombo, CB_SETCURSEL, idx, 0);
-  doAssemble();
+static std::string langFromExtension(const std::string &name) {
+  std::string lower = name;
+  std::transform(lower.begin(), lower.end(), lower.begin(),
+                 [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+  auto ends = [&](const char *ext) {
+    size_t el = std::strlen(ext);
+    return lower.size() >= el && lower.compare(lower.size() - el, el, ext) == 0;
+  };
+  if (ends(".c") || ends(".h"))
+    return "c";
+  if (ends(".ino") || ends(".cpp"))
+    return "ino";
+  if (ends(".py"))
+    return "py";
+  if (ends(".rs"))
+    return "rs";
+  if (ends(".spin") || ends(".spin2"))
+    return "spin";
+  return "asm";
 }
 
-static void doAssemble() {
+static EditorLang editorLangFromStr(const std::string &lang) {
+  if (lang == "c" || lang == "ino")
+    return LANG_C;
+  if (lang == "py")
+    return LANG_PYTHON;
+  if (lang == "rs")
+    return LANG_RUST;
+  return LANG_ASM;
+}
+
+static void switchToProjectFile(int idx) {
+  if (idx < 0 || static_cast<size_t>(idx) >= g_project.sources.size())
+    return;
+  if (auto *cur = g_project.activeSource()) {
+    cur->content = getEditorText();
+    cur->sha256 = bopcore::PackManager::sha256Hex(cur->content);
+  }
+  const auto &next = g_project.sources[static_cast<size_t>(idx)];
+  g_project.activeSourceName = next.name;
+  g_currentFile = next.path.empty() ? next.name : next.path;
+  setEditorText(next.content);
+  applyEditorLanguage(editorLangFromStr(next.lang));
+  InvalidateRect(g_hwndMain, nullptr, TRUE);
+}
+
+namespace {
+struct AddFileDlgState {
+  HWND hwnd = nullptr;
+  HWND hEdit = nullptr;
+  HFONT hFont = nullptr;
+  bool accepted = false;
+  bool fromDisk = false;
+  std::string fileName;
+  std::string diskPath;
+  bool done = false;
+};
+
+enum {
+  IDC_AF_EDIT = 7501,
+  IDC_AF_BROWSE = 7502,
+  IDC_AF_OK = 7503,
+  IDC_AF_CANCEL = 7504
+};
+
+LRESULT CALLBACK AddFileDlgProc(HWND hwnd, UINT msg, WPARAM wParam,
+                                  LPARAM lParam) {
+  auto *st =
+      reinterpret_cast<AddFileDlgState *>(GetWindowLongPtrA(hwnd, GWLP_USERDATA));
+  switch (msg) {
+  case WM_CREATE: {
+    auto *cs = reinterpret_cast<CREATESTRUCTA *>(lParam);
+    st = reinterpret_cast<AddFileDlgState *>(cs->lpCreateParams);
+    st->hwnd = hwnd;
+    SetWindowLongPtrA(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
+    st->hFont = CreateFontA(-13, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                            CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                            DEFAULT_PITCH, "Segoe UI");
+
+    HWND lbl = CreateWindowA(
+        "STATIC",
+        "Enter new source file name (e.g. sensor.c, driver.s, task.py):",
+        WS_CHILD | WS_VISIBLE, 14, 14, 390, 20, hwnd, nullptr, nullptr,
+        nullptr);
+    SendMessageA(lbl, WM_SETFONT, reinterpret_cast<WPARAM>(st->hFont), TRUE);
+
+    st->hEdit = CreateWindowExA(
+        WS_EX_CLIENTEDGE, "EDIT", st->fileName.c_str(),
+        WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 14, 38, 390, 24, hwnd,
+        reinterpret_cast<HMENU>(IDC_AF_EDIT), nullptr, nullptr);
+    SendMessageA(st->hEdit, WM_SETFONT, reinterpret_cast<WPARAM>(st->hFont),
+                 TRUE);
+
+    HWND bBrowse = CreateWindowA(
+        "BUTTON", "Browse Existing File...",
+        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 14, 74, 160, 28, hwnd,
+        reinterpret_cast<HMENU>(IDC_AF_BROWSE), nullptr, nullptr);
+    SendMessageA(bBrowse, WM_SETFONT, reinterpret_cast<WPARAM>(st->hFont),
+                 TRUE);
+
+    HWND bOk = CreateWindowA("BUTTON", "Add File",
+                             WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON, 224, 74,
+                             86, 28, hwnd, reinterpret_cast<HMENU>(IDC_AF_OK),
+                             nullptr, nullptr);
+    SendMessageA(bOk, WM_SETFONT, reinterpret_cast<WPARAM>(st->hFont), TRUE);
+
+    HWND bCan = CreateWindowA(
+        "BUTTON", "Cancel", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 318, 74, 86,
+        28, hwnd, reinterpret_cast<HMENU>(IDC_AF_CANCEL), nullptr, nullptr);
+    SendMessageA(bCan, WM_SETFONT, reinterpret_cast<WPARAM>(st->hFont), TRUE);
+
+    SetFocus(st->hEdit);
+    SendMessageA(st->hEdit, EM_SETSEL, 0, -1);
+    return 0;
+  }
+  case WM_COMMAND: {
+    int id = LOWORD(wParam);
+    if (id == IDC_AF_BROWSE) {
+      char path[MAX_PATH] = "";
+      OPENFILENAMEA ofn{};
+      ofn.lStructSize = sizeof(ofn);
+      ofn.hwndOwner = hwnd;
+      ofn.lpstrFilter =
+          "Source Files (*.c;*.cpp;*.ino;*.s;*.asm;*.py;*.rs;*.h)\0"
+          "*.c;*.cpp;*.ino;*.s;*.asm;*.py;*.rs;*.h\0All Files (*.*)\0*.*\0";
+      ofn.lpstrFile = path;
+      ofn.nMaxFile = MAX_PATH;
+      ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
+      if (GetOpenFileNameA(&ofn)) {
+        st->fromDisk = true;
+        st->diskPath = path;
+        std::string full(path);
+        size_t sl = full.find_last_of("\\/");
+        st->fileName = (sl != std::string::npos) ? full.substr(sl + 1) : full;
+        st->accepted = true;
+        st->done = true;
+        DestroyWindow(hwnd);
+      }
+      return 0;
+    }
+    if (id == IDC_AF_OK) {
+      char buf[260]{};
+      GetWindowTextA(st->hEdit, buf, sizeof(buf));
+      std::string name(buf);
+      size_t a = name.find_first_not_of(" \t\r\n");
+      size_t b = name.find_last_not_of(" \t\r\n");
+      if (a == std::string::npos) {
+        MessageBoxA(hwnd, "Please enter a file name.", "Add Source File",
+                    MB_OK | MB_ICONWARNING);
+        return 0;
+      }
+      st->fileName = name.substr(a, b - a + 1);
+      st->accepted = true;
+      st->done = true;
+      DestroyWindow(hwnd);
+      return 0;
+    }
+    if (id == IDC_AF_CANCEL) {
+      st->done = true;
+      DestroyWindow(hwnd);
+      return 0;
+    }
+    return 0;
+  }
+  case WM_CLOSE:
+    st->done = true;
+    DestroyWindow(hwnd);
+    return 0;
+  case WM_DESTROY:
+    if (st->hFont)
+      DeleteObject(st->hFont);
+    return 0;
+  }
+  return DefWindowProcA(hwnd, msg, wParam, lParam);
+}
+} // namespace
+
+static void promptAddProjectFile(HWND parent) {
+  static bool registered = false;
+  if (!registered) {
+    WNDCLASSA wc{};
+    wc.lpfnWndProc = AddFileDlgProc;
+    wc.hInstance = g_hInst;
+    wc.lpszClassName = "BopCoreAddFileDlg";
+    wc.hCursor = LoadCursorA(nullptr, IDC_ARROW);
+    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_BTNFACE + 1);
+    RegisterClassA(&wc);
+    registered = true;
+  }
+
+  const bopcore::McuEntry *m = bopcore::McuCatalog::findById(g_activeMcuId);
+  std::string defExt = m ? m->starterExt : ".s";
+
+  AddFileDlgState st;
+  st.fileName =
+      "module_" + std::to_string(g_project.sources.size() + 1) + defExt;
+
+  int w = 428, h = 148;
+  RECT pr{};
+  GetWindowRect(parent, &pr);
+  int x = pr.left + ((pr.right - pr.left) - w) / 2;
+  int y = pr.top + ((pr.bottom - pr.top) - h) / 2;
+
+  EnableWindow(parent, FALSE);
+  HWND dlg = CreateWindowExA(
+      WS_EX_DLGMODALFRAME, "BopCoreAddFileDlg", "Add Source File to Project",
+      WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE, x, y, w, h, parent,
+      nullptr, g_hInst, &st);
+  ShowWindow(dlg, SW_SHOW);
+  UpdateWindow(dlg);
+
+  MSG msg;
+  while (!st.done && GetMessageA(&msg, nullptr, 0, 0)) {
+    if (!IsDialogMessageA(dlg, &msg)) {
+      TranslateMessage(&msg);
+      DispatchMessageA(&msg);
+    }
+  }
+  EnableWindow(parent, TRUE);
+  SetForegroundWindow(parent);
+
+  if (!st.accepted || st.fileName.empty())
+    return;
+
+  // Ensure unique name in project
+  for (const auto &existing : g_project.sources) {
+    if (existing.name == st.fileName) {
+      MessageBoxA(parent,
+                  ("A file named '" + st.fileName +
+                   "' already exists in this project.")
+                      .c_str(),
+                  "Duplicate File Name", MB_OK | MB_ICONWARNING);
+      return;
+    }
+  }
+
+  if (auto *cur = g_project.activeSource()) {
+    cur->content = getEditorText();
+    cur->sha256 = bopcore::PackManager::sha256Hex(cur->content);
+  }
+
+  bopcore::ProjectSourceFile nf;
+  nf.name = st.fileName;
+  nf.lang = langFromExtension(nf.name);
+  nf.embedded = true;
+  if (st.fromDisk && !st.diskPath.empty()) {
+    nf.path = st.diskPath;
+    FILE *f = std::fopen(st.diskPath.c_str(), "rb");
+    if (f) {
+      std::fseek(f, 0, SEEK_END);
+      long sz = std::ftell(f);
+      std::fseek(f, 0, SEEK_SET);
+      nf.content.resize(static_cast<size_t>(sz), '\0');
+      if (sz > 0)
+        std::fread(&nf.content[0], 1, static_cast<size_t>(sz), f);
+      std::fclose(f);
+    }
+  } else {
+    if (nf.lang == "c" || nf.lang == "ino") {
+      nf.content = "// " + nf.name + " (" + g_activeMcuId + ")\r\n";
+    } else if (nf.lang == "py") {
+      nf.content = "# " + nf.name + " (" + g_activeMcuId + ")\r\n";
+    } else if (nf.lang == "rs") {
+      nf.content = "// " + nf.name + " (" + g_activeMcuId + ")\r\n";
+    } else {
+      nf.content = "; " + nf.name + " (" + g_activeMcuId + ")\r\n";
+    }
+  }
+  nf.sha256 = bopcore::PackManager::sha256Hex(nf.content);
+
+  g_project.sources.push_back(std::move(nf));
+  refreshFileCombo();
+  switchToProjectFile(static_cast<int>(g_project.sources.size()) - 1);
+
+  if (!g_project.filePath.empty()) {
+    std::string err;
+    bopcore::ProjectManager::saveProject(g_project, g_project.filePath, err);
+  }
+  appendOutput("[Project] Added source file '" + st.fileName + "'.\r\n");
+}
+
+static void removeActiveProjectFile(HWND parent) {
+  if (g_project.sources.size() <= 1) {
+    MessageBoxA(parent, "A project must contain at least one source file.",
+                "Remove Source File", MB_OK | MB_ICONINFORMATION);
+    return;
+  }
+  std::string targetName = g_project.activeSourceName;
+  std::string prompt = "Remove '" + targetName + "' from the project?";
+  if (MessageBoxA(parent, prompt.c_str(), "Remove Source File",
+                  MB_YESNO | MB_ICONQUESTION) != IDYES)
+    return;
+
+  for (size_t i = 0; i < g_project.sources.size(); ++i) {
+    if (g_project.sources[i].name == targetName) {
+      g_project.sources.erase(g_project.sources.begin() +
+                              static_cast<ptrdiff_t>(i));
+      break;
+    }
+  }
+  g_project.activeSourceName = g_project.sources[0].name;
+  refreshFileCombo();
+  switchToProjectFile(0);
+
+  if (!g_project.filePath.empty()) {
+    std::string err;
+    bopcore::ProjectManager::saveProject(g_project, g_project.filePath, err);
+  }
+  appendOutput("[Project] Removed source file '" + targetName + "'.\r\n");
+}
+
+static void doNewProject(HWND parent) {
+  // Step 1 (Keil uVision style): Ask for the target MCU BEFORE saving.
+  bopcore::LibrarySelection sel = bopcore::showLibraryExplorerDialog(
+      parent, g_hInst, g_activeMcuId,
+      "New Project - Select Target MCU (Step 1 of 2)",
+      "Select MCU & Save...");
+  if (!sel.accepted || sel.mcuId.empty())
+    return;
+
+  // Step 2: Save the new .bopproj file first.
+  char path[MAX_PATH] = "NewProject.bopproj";
+  OPENFILENAMEA ofn{};
+  ofn.lStructSize = sizeof(ofn);
+  ofn.hwndOwner = parent;
+  ofn.lpstrFilter =
+      "BopCore Project (*.bopproj)\0*.bopproj\0All Files (*.*)\0*.*\0";
+  ofn.lpstrFile = path;
+  ofn.nMaxFile = MAX_PATH;
+  ofn.lpstrDefExt = "bopproj";
+  ofn.lpstrTitle = "Save New BopCore Project (.bopproj) (Step 2 of 2)";
+  ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST;
+  if (!GetSaveFileNameA(&ofn))
+    return;
+
+  std::string fullPath(path);
+  size_t sl = fullPath.find_last_of("\\/");
+  std::string baseName =
+      (sl != std::string::npos) ? fullPath.substr(sl + 1) : fullPath;
+  size_t dot = baseName.find_last_of('.');
+  std::string projName =
+      (dot != std::string::npos) ? baseName.substr(0, dot) : baseName;
+  if (projName.empty())
+    projName = "New_BopCore_Project";
+
+  bopcore::BopProject newProj =
+      bopcore::ProjectManager::createDefault(sel.mcuId, projName);
+  std::string err;
+  if (!bopcore::ProjectManager::saveProject(newProj, fullPath, err)) {
+    MessageBoxA(parent, err.c_str(), "Create New Project Failed",
+                MB_OK | MB_ICONERROR);
+    return;
+  }
+
+  g_circuitSim.clear();
+  g_project = std::move(newProj);
+  applyLoadedProject(false);
+  appendOutput("[Project] Created & saved '" + projName + "' for MCU '" +
+               sel.mcuId + "' -> " + fullPath + "\r\n");
+}
+
+static std::string translateSourceToTargetAsm(const std::string &code,
+                                              bopcore::SourceLang sl,
+                                              const std::string &mcuId,
+                                              std::string &outNote) {
+  if (sl == bopcore::SourceLang::Asm)
+    return code;
+  bopcore::TranspileResult tx =
+      bopcore::LangHandler::prepareForExecution(code, sl, mcuId);
+  outNote = std::string("Auto-translated ") +
+            bopcore::LangHandler::langName(sl) + " -> " +
+            bopcore::LangHandler::archName(tx.targetArch) + " ASM\r\n";
+  return tx.code;
+}
+
+static void doAssemble(bool forceAllFiles) {
   if (!g_engine)
     return;
   if (g_running) {
@@ -1045,6 +1156,14 @@ static void doAssemble() {
     sf->content = src;
     sf->sha256 = bopcore::PackManager::sha256Hex(src);
   }
+
+  const bool buildAll = (forceAllFiles || g_runAllFiles) &&
+                        (g_project.sources.size() > 1);
+  const int mcuCores = getMcuCoreCount(g_activeMcuId);
+
+  g_extraEngines.clear();
+  g_extraDatasheets.clear();
+
   bopcore::SourceLang sl = editorLangToSourceLang(g_currentLang, src);
   std::string buildSrc = src;
   std::string compilerUsed = g_engine->engineName();
@@ -1054,38 +1173,111 @@ static void doAssemble() {
   std::string out = "Build target '" + g_engine->archSummary() + "' via " +
                     g_engine->engineName() + "\r\n";
 
-  if (sl != bopcore::SourceLang::Asm) {
-    if (sl == bopcore::SourceLang::C || sl == bopcore::SourceLang::ArduinoIno) {
-      bopcore::CompileOutput co =
-          bopcore::CompilerRunner::compileWithBundledToolchain(src, sl,
-                                                               g_activeMcuId);
-      if (co.usedExternalCompiler) {
-        if (co.ok) {
-          compilerUsed = co.compilerUsed;
-          flatBin = co.flatBinary;
-          char cbuf[256];
-          std::snprintf(cbuf, sizeof(cbuf),
-                        "[Compiler] %s -> OK (%zu bytes, %zu HEX records)\r\n",
-                        co.compilerUsed.c_str(), co.flatBinary.size(),
-                        co.hexRecords.size());
-          out += cbuf;
+  if (buildAll && mcuCores > 1) {
+    // Multi-core MCU (e.g. ESP32, RP2040, STM32H747, Propeller): run files in
+    // parallel across cores!
+    out += "[Multi-Core] Target MCU '" + g_activeMcuId + "' has " +
+           std::to_string(mcuCores) + " cores; loading up to " +
+           std::to_string(mcuCores) + " project files simultaneously.\r\n";
+
+    // Core 0 runs the active source file
+    std::string note0;
+    buildSrc = translateSourceToTargetAsm(src, sl, g_activeMcuId, note0);
+    out += "  Core 0: " + g_project.activeSourceName +
+           (note0.empty() ? "\r\n" : (" -> " + note0));
+
+    int coreIdx = 1;
+    for (const auto &psf : g_project.sources) {
+      if (psf.name == g_project.activeSourceName)
+        continue;
+      if (coreIdx >= mcuCores) {
+        out += "  [Warning] '" + psf.name +
+               "' skipped (all " + std::to_string(mcuCores) +
+               " MCU cores assigned).\r\n";
+        continue;
+      }
+      auto ee = bopcore::createEngineForMcu(g_activeMcuId);
+      if (ee) {
+        ee->attachBridge(&g_bridge);
+        bopcore::SourceLang psl =
+            bopcore::LangHandler::detectLanguage(psf.content, psf.name);
+        std::string noteN;
+        std::string asmN =
+            translateSourceToTargetAsm(psf.content, psl, g_activeMcuId, noteN);
+        auto resN = ee->assemble(asmN);
+        if (resN.success) {
+          out += "  Core " + std::to_string(coreIdx) + ": " + psf.name +
+                 " -> OK (" + std::to_string(resN.codeSize) + " bytes)\r\n";
         } else {
-          out += "[Compiler] " + co.compilerUsed +
-                 " diagnostics (falling back to BopCore Built-In Engine):\r\n";
-          if (!co.stdoutLog.empty()) {
-            out += co.stdoutLog;
-            if (out.back() != '\n')
-              out += "\r\n";
+          out += "  Core " + std::to_string(coreIdx) + ": " + psf.name +
+                 " -> Build Error(s)\r\n";
+        }
+        g_extraDatasheets.push_back(g_activeDatasheet);
+        g_extraEngines.push_back(std::move(ee));
+        ++coreIdx;
+      }
+    }
+  } else if (buildAll) {
+    // Single-core MCU: combine/link all project source files into one image
+    std::string combinedAsm;
+    std::string fileList;
+    // Active file first so its entry point is at the start
+    std::string note0;
+    combinedAsm += "; === " + g_project.activeSourceName + " ===\r\n";
+    combinedAsm += translateSourceToTargetAsm(src, sl, g_activeMcuId, note0);
+    combinedAsm += "\r\n";
+    fileList = g_project.activeSourceName;
+
+    for (const auto &psf : g_project.sources) {
+      if (psf.name == g_project.activeSourceName)
+        continue;
+      bopcore::SourceLang psl =
+          bopcore::LangHandler::detectLanguage(psf.content, psf.name);
+      std::string noteN;
+      combinedAsm += "; === " + psf.name + " ===\r\n";
+      combinedAsm +=
+          translateSourceToTargetAsm(psf.content, psl, g_activeMcuId, noteN);
+      combinedAsm += "\r\n";
+      fileList += ", " + psf.name;
+    }
+    buildSrc = combinedAsm;
+    sl = bopcore::SourceLang::Asm;
+    out += "[Build All] Linked " + std::to_string(g_project.sources.size()) +
+           " files (" + fileList + ") for single-core MCU '" + g_activeMcuId +
+           "'\r\n";
+  } else {
+    if (sl != bopcore::SourceLang::Asm) {
+      if (sl == bopcore::SourceLang::C ||
+          sl == bopcore::SourceLang::ArduinoIno) {
+        bopcore::CompileOutput co =
+            bopcore::CompilerRunner::compileWithBundledToolchain(
+                src, sl, g_activeMcuId);
+        if (co.usedExternalCompiler) {
+          if (co.ok) {
+            compilerUsed = co.compilerUsed;
+            flatBin = co.flatBinary;
+            char cbuf[256];
+            std::snprintf(
+                cbuf, sizeof(cbuf),
+                "[Compiler] %s -> OK (%zu bytes, %zu HEX records)\r\n",
+                co.compilerUsed.c_str(), co.flatBinary.size(),
+                co.hexRecords.size());
+            out += cbuf;
+          } else {
+            out += "[Compiler] " + co.compilerUsed +
+                   " diagnostics (falling back to BopCore Built-In Engine):\r\n";
+            if (!co.stdoutLog.empty()) {
+              out += co.stdoutLog;
+              if (out.back() != '\n')
+                out += "\r\n";
+            }
           }
         }
       }
+      std::string note;
+      buildSrc = translateSourceToTargetAsm(src, sl, g_activeMcuId, note);
+      out += note;
     }
-    bopcore::TranspileResult tx =
-        bopcore::LangHandler::prepareForExecution(src, sl, g_activeMcuId);
-    buildSrc = tx.code;
-    out += std::string("Auto-translated ") +
-           bopcore::LangHandler::langName(sl) + " -> " +
-           bopcore::LangHandler::archName(tx.targetArch) + " ASM\r\n";
   }
 
   g_asmOut = g_engine->assemble(buildSrc);
@@ -1436,17 +1628,61 @@ static void drawPcArrow(HDC hdc, int x, int cy) {
 static LRESULT CALLBACK RegViewProc(HWND hwnd, UINT msg, WPARAM wParam,
                                     LPARAM lParam) {
   switch (msg) {
+  case WM_MOUSEWHEEL: {
+    int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+    g_regScroll = std::max(0, g_regScroll - (delta / 120) * 3);
+    InvalidateRect(hwnd, nullptr, FALSE);
+    return 0;
+  }
+  case WM_VSCROLL: {
+    SCROLLINFO si = {};
+    si.cbSize = sizeof(si);
+    si.fMask = SIF_ALL;
+    GetScrollInfo(hwnd, SB_VERT, &si);
+    int pos = si.nPos;
+    switch (LOWORD(wParam)) {
+    case SB_LINEUP:
+      pos -= 1;
+      break;
+    case SB_LINEDOWN:
+      pos += 1;
+      break;
+    case SB_PAGEUP:
+      pos -= static_cast<int>(si.nPage);
+      break;
+    case SB_PAGEDOWN:
+      pos += static_cast<int>(si.nPage);
+      break;
+    case SB_THUMBTRACK:
+    case SB_THUMBPOSITION:
+      pos = si.nTrackPos;
+      break;
+    }
+    g_regScroll = std::max(0, std::min(pos, si.nMax));
+    InvalidateRect(hwnd, nullptr, FALSE);
+    return 0;
+  }
   case WM_LBUTTONDOWN: {
     int y = HIWORD(lParam);
     int hdrH = S(22), colH = S(20), rowH = S(18);
-    if (y >= hdrH + colH && y < hdrH + colH + rowH) {
-      g_coreExpanded = !g_coreExpanded;
-      InvalidateRect(hwnd, nullptr, FALSE);
-    } else {
-      int row = (y - (hdrH + colH)) / rowH;
-      if (g_coreExpanded && row == 17) {
-        g_cpsrExpanded = !g_cpsrExpanded;
+    if (y < hdrH) {
+      POINT pt = {LOWORD(lParam), y};
+      MapWindowPoints(hwnd, g_hwndMain, &pt, 1);
+      SendMessageA(g_hwndMain, WM_START_PANE_DRAG, PANE_REGS,
+                   MAKELPARAM(pt.x, pt.y));
+      return 0;
+    }
+    if (y >= hdrH + colH) {
+      int row = (y - (hdrH + colH)) / rowH + g_regScroll;
+      if (row == 0) {
+        g_coreExpanded = !g_coreExpanded;
         InvalidateRect(hwnd, nullptr, FALSE);
+      } else if (g_coreExpanded && g_engine) {
+        int cpsrRow = 1 + static_cast<int>(g_engine->getRegisters().size());
+        if (row == cpsrRow) {
+          g_cpsrExpanded = !g_cpsrExpanded;
+          InvalidateRect(hwnd, nullptr, FALSE);
+        }
       }
     }
     return 0;
@@ -1467,35 +1703,66 @@ static LRESULT CALLBACK RegViewProc(HWND hwnd, UINT msg, WPARAM wParam,
 
     int hdrH = S(22), colH = S(20), rowH = S(18);
     int splitX = S(112);
+    int contentTop = hdrH + colH;
+
+    auto regs = (g_coreExpanded && g_engine) ? g_engine->getRegisters()
+                                             : decltype(g_engine->getRegisters()){};
+    auto flags = (g_coreExpanded && g_engine)
+                     ? g_engine->getStatusFlags()
+                     : decltype(g_engine->getStatusFlags()){};
+    int totalRows = 1;
+    if (g_coreExpanded && g_engine) {
+      totalRows += static_cast<int>(regs.size());
+      if (!flags.empty()) {
+        totalRows += 1;
+        if (g_cpsrExpanded) {
+          totalRows += static_cast<int>(flags.size()) - 1;
+        }
+      }
+    }
+
+    int visRows = std::max(1, static_cast<int>((rc.bottom - contentTop) / rowH));
+    int maxScroll = std::max(0, totalRows - visRows);
+    g_regScroll = std::max(0, std::min(g_regScroll, maxScroll));
+
+    SCROLLINFO si = {};
+    si.cbSize = sizeof(si);
+    si.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
+    si.nMin = 0;
+    si.nMax = std::max(0, totalRows - 1);
+    si.nPage = static_cast<UINT>(visRows);
+    si.nPos = g_regScroll;
+    SetScrollInfo(hwnd, SB_VERT, &si, TRUE);
 
     RECT hdr = {0, 0, rc.right, hdrH};
     drawKeilPaneHeader(memDC, hdr, "Registers");
 
     // Column header
-    RECT colHdr = {0, hdrH, rc.right, hdrH + colH};
+    RECT colHdr = {0, hdrH, rc.right, contentTop};
     HBRUSH chBr = CreateSolidBrush(RGB(242, 244, 248));
     FillRect(memDC, &colHdr, chBr);
     DeleteObject(chBr);
     HPEN gridPen = CreatePen(PS_SOLID, 1, RGB(225, 228, 234));
     HPEN oldPen = static_cast<HPEN>(SelectObject(memDC, gridPen));
-    MoveToEx(memDC, 0, hdrH + colH - 1, nullptr);
-    LineTo(memDC, rc.right, hdrH + colH - 1);
+    MoveToEx(memDC, 0, contentTop - 1, nullptr);
+    LineTo(memDC, rc.right, contentTop - 1);
     MoveToEx(memDC, splitX, hdrH, nullptr);
     LineTo(memDC, splitX, rc.bottom);
 
     SetBkMode(memDC, TRANSPARENT);
     HFONT oldF = static_cast<HFONT>(SelectObject(memDC, g_fontUi));
     SetTextColor(memDC, RGB(60, 60, 60));
-    RECT r1 = {S(6), hdrH, splitX - S(2), hdrH + colH};
-    RECT r2 = {splitX + S(6), hdrH, rc.right - S(4), hdrH + colH};
+    RECT r1 = {S(6), hdrH, splitX - S(2), contentTop};
+    RECT r2 = {splitX + S(6), hdrH, rc.right - S(4), contentTop};
     DrawTextA(memDC, "Register", -1, &r1, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     DrawTextA(memDC, "Value", -1, &r2, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
-    int y = hdrH + colH;
+    int rowIdx = 0;
+    int y = contentTop;
 
     auto drawRow = [&](const char *name, const char *val, bool changed,
                        int indent) {
-      if (y > rc.bottom)
+      if (rowIdx++ < g_regScroll || y >= rc.bottom)
         return;
       if (changed) {
         RECT hl = {1, y, rc.right - 1, y + rowH};
@@ -1521,7 +1788,6 @@ static LRESULT CALLBACK RegViewProc(HWND hwnd, UINT msg, WPARAM wParam,
     // Core node
     drawRow(g_coreExpanded ? "[-] Core" : "[+] Core", "", false, 0);
     if (g_coreExpanded && g_engine) {
-      auto regs = g_engine->getRegisters();
       for (const auto &rv : regs) {
         char vbuf[32];
         if (rv.bitWidth <= 8)
@@ -1533,7 +1799,6 @@ static LRESULT CALLBACK RegViewProc(HWND hwnd, UINT msg, WPARAM wParam,
         drawRow(rv.name.c_str(), vbuf, rv.value != rv.prevValue, S(14));
       }
 
-      auto flags = g_engine->getStatusFlags();
       if (!flags.empty()) {
         char cbuf[32];
         std::snprintf(cbuf, sizeof(cbuf), "0x%08X", flags[0].value);
@@ -1583,6 +1848,13 @@ static LRESULT CALLBACK DisasmViewProc(HWND hwnd, UINT msg, WPARAM wParam,
     int x = LOWORD(lParam);
     int y = HIWORD(lParam);
     int hdrH = S(22), rowH = S(18);
+    if (y < hdrH) {
+      POINT pt = {x, y};
+      MapWindowPoints(hwnd, g_hwndMain, &pt, 1);
+      SendMessageA(g_hwndMain, WM_START_PANE_DRAG, PANE_DISASM,
+                   MAKELPARAM(pt.x, pt.y));
+      return 0;
+    }
     if (y >= hdrH && x <= S(28)) {
       int row = (y - hdrH) / rowH + g_disasmScroll;
       if (row >= 0 && row < static_cast<int>(g_asmOut.codeAddrs.size())) {
@@ -1683,6 +1955,16 @@ static LRESULT CALLBACK DisasmViewProc(HWND hwnd, UINT msg, WPARAM wParam,
 static LRESULT CALLBACK MemViewProc(HWND hwnd, UINT msg, WPARAM wParam,
                                     LPARAM lParam) {
   switch (msg) {
+  case WM_LBUTTONDOWN: {
+    int y = HIWORD(lParam);
+    if (y < S(22)) {
+      POINT pt = {LOWORD(lParam), y};
+      MapWindowPoints(hwnd, g_hwndMain, &pt, 1);
+      SendMessageA(g_hwndMain, WM_START_PANE_DRAG, PANE_MEMORY,
+                   MAKELPARAM(pt.x, pt.y));
+    }
+    return 0;
+  }
   case WM_MOUSEWHEEL: {
     int delta = GET_WHEEL_DELTA_WPARAM(wParam);
     g_memScroll = std::max(0, g_memScroll - (delta / 120) * 2);
@@ -1793,13 +2075,28 @@ static void layoutToolbar() {
                    TRUE);
     }
   }
-  if (g_hwndSampleCombo) {
-    MoveWindow(g_hwndSampleCombo, S(610), S(5), S(250), S(180), TRUE);
-    SendMessageA(g_hwndSampleCombo, WM_SETFONT,
+  if (g_hwndFileCombo) {
+    MoveWindow(g_hwndFileCombo, S(608), S(5), S(150), S(180), TRUE);
+    SendMessageA(g_hwndFileCombo, WM_SETFONT,
+                 reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+  }
+  if (g_hwndAddFileBtn) {
+    MoveWindow(g_hwndAddFileBtn, S(762), S(4), S(46), S(26), TRUE);
+    SendMessageA(g_hwndAddFileBtn, WM_SETFONT,
+                 reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+  }
+  if (g_hwndRemFileBtn) {
+    MoveWindow(g_hwndRemFileBtn, S(810), S(4), S(44), S(26), TRUE);
+    SendMessageA(g_hwndRemFileBtn, WM_SETFONT,
+                 reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+  }
+  if (g_hwndRunModeCombo) {
+    MoveWindow(g_hwndRunModeCombo, S(858), S(5), S(126), S(140), TRUE);
+    SendMessageA(g_hwndRunModeCombo, WM_SETFONT,
                  reinterpret_cast<WPARAM>(g_fontUi), TRUE);
   }
   if (g_hwndLangCombo) {
-    MoveWindow(g_hwndLangCombo, S(868), S(5), S(118), S(140), TRUE);
+    MoveWindow(g_hwndLangCombo, S(988), S(5), S(118), S(140), TRUE);
     SendMessageA(g_hwndLangCombo, WM_SETFONT,
                  reinterpret_cast<WPARAM>(g_fontUi), TRUE);
   }
@@ -1808,53 +2105,102 @@ static void layoutToolbar() {
 // ============================================================================
 // Layout Management (Single-Screen 5-Pane Keil uVision Layout)
 // ============================================================================
+struct MainLayoutRects {
+  RECT slot[5]{};
+  RECT splitLeft{};
+  RECT splitCenter{};
+  RECT splitHoriz{};
+  RECT splitBot{};
+  int tbH = 0;
+  int hdrH = 0;
+  int gap = 0;
+  int availH = 0;
+  int topH = 0;
+  int botY = 0;
+  int centerX = 0;
+  int centerW = 0;
+};
+
+static MainLayoutRects computeMainLayout(const RECT &rc) {
+  MainLayoutRects lay;
+  lay.tbH = S(34);
+  lay.hdrH = S(22);
+  lay.gap = S(5);
+
+  RECT stRc{};
+  if (g_hwndStatus)
+    GetWindowRect(g_hwndStatus, &stRc);
+  int stH = stRc.bottom - stRc.top;
+
+  lay.availH = std::max(S(200), static_cast<int>(rc.bottom) - lay.tbH - stH);
+  int maxBotH = std::max(S(80), lay.availH - S(120) - lay.gap);
+  int botH = std::clamp(S(g_bottomPaneH), S(80), maxBotH);
+  lay.topH = lay.availH - botH - lay.gap;
+  lay.botY = lay.tbH + lay.topH + lay.gap;
+
+  int maxLeftW = std::max(S(100), static_cast<int>(rc.right) - S(260));
+  int leftW = std::clamp(S(g_leftPaneW), S(100), maxLeftW);
+
+  lay.centerX = leftW + lay.gap;
+  lay.centerW = std::max(S(200), static_cast<int>(rc.right) - lay.centerX);
+  double cs = std::clamp(g_centerSplit, 0.15, 0.85);
+  int edPaneW = static_cast<int>((lay.centerW - lay.gap) * cs);
+  int disX = lay.centerX + edPaneW + lay.gap;
+  int disW = std::max(S(80), static_cast<int>(rc.right) - disX);
+
+  double bs = std::clamp(g_bottomSplit, 0.15, 0.85);
+  int botLeftW = static_cast<int>((rc.right - lay.gap) * bs);
+  int memX = botLeftW + lay.gap;
+  int memW = std::max(S(80), static_cast<int>(rc.right) - memX);
+
+  lay.slot[0] = {0, lay.tbH, leftW, lay.tbH + lay.topH};
+  lay.slot[1] = {lay.centerX, lay.tbH, lay.centerX + edPaneW, lay.tbH + lay.topH};
+  lay.slot[2] = {disX, lay.tbH, disX + disW, lay.tbH + lay.topH};
+  lay.slot[3] = {0, lay.botY, botLeftW, lay.botY + botH};
+  lay.slot[4] = {memX, lay.botY, memX + memW, lay.botY + botH};
+
+  lay.splitLeft = {leftW - S(2), lay.tbH, lay.centerX + S(2), lay.tbH + lay.topH};
+  lay.splitCenter = {lay.centerX + edPaneW - S(2), lay.tbH, disX + S(2), lay.tbH + lay.topH};
+  lay.splitHoriz = {0, lay.tbH + lay.topH - S(2), rc.right, lay.botY + S(2)};
+  lay.splitBot = {botLeftW - S(2), lay.botY, memX + S(2), lay.botY + botH};
+  return lay;
+}
+
 static void layoutChildren() {
   RECT rc;
   GetClientRect(g_hwndMain, &rc);
 
   layoutToolbar();
+  if (g_hwndStatus)
+    SendMessageA(g_hwndStatus, WM_SIZE, 0, 0);
 
-  const int tbH = S(34);
-  const int hdrH = S(22);
-  const int leftW = S(g_leftPaneW);
-  const int botH = S(g_bottomPaneH);
-  const int gap = S(3);
+  MainLayoutRects lay = computeMainLayout(rc);
+  const int hdrH = lay.hdrH;
 
-  SendMessageA(g_hwndStatus, WM_SIZE, 0, 0);
-  RECT stRc;
-  GetWindowRect(g_hwndStatus, &stRc);
-  int stH = stRc.bottom - stRc.top;
-
-  int availH = std::max(S(200), static_cast<int>(rc.bottom) - tbH - stH);
-  int topH = std::max(S(120), availH - botH);
-  int botY = tbH + topH;
-
-  // Left: Registers
-  MoveWindow(g_hwndRegView, 0, tbH, leftW, topH, TRUE);
-
-  // Center: Source Editor (left) + Disassembly (right)
-  int centerX = leftW + gap;
-  int centerW = std::max(S(200), static_cast<int>(rc.right) - centerX);
-  int edPaneW = static_cast<int>(centerW * g_centerSplit);
-  int disX = centerX + edPaneW + gap;
-  int disW = std::max(S(150), static_cast<int>(rc.right) - disX);
-
-  // Source pane has hdrH header + full Scintilla editor (with built-in margins)
-  MoveWindow(g_hwndEditor, centerX, tbH + hdrH, std::max(S(50), edPaneW),
-             topH - hdrH, TRUE);
-  MoveWindow(g_hwndDisasm, disX, tbH, disW, topH, TRUE);
-
-  // Bottom: Build Output (left) + Memory 1 (right)
-  int botLeftW = static_cast<int>(rc.right * 0.45);
-  MoveWindow(g_hwndOutput, 0, botY + hdrH, botLeftW, botH - hdrH, TRUE);
-
-  int memX = botLeftW + gap;
-  int memW = std::max(S(150), static_cast<int>(rc.right) - memX);
-  MoveWindow(g_hwndMemView, memX, botY, memW, botH, TRUE);
-  MoveWindow(g_hwndMemAddr, memX + S(66), botY + hdrH + S(3), S(112), S(20),
-             TRUE);
-  MoveWindow(g_hwndMemGo, memX + S(182), botY + hdrH + S(2), S(40), S(22),
-             TRUE);
+  for (int s = 0; s < 5; ++s) {
+    RECT r = lay.slot[s];
+    int w = std::max(S(40), static_cast<int>(r.right - r.left));
+    int h = std::max(S(40), static_cast<int>(r.bottom - r.top));
+    switch (g_paneOrder[s]) {
+    case PANE_REGS:
+      MoveWindow(g_hwndRegView, r.left, r.top, w, h, TRUE);
+      break;
+    case PANE_EDITOR:
+      MoveWindow(g_hwndEditor, r.left, r.top + hdrH, w, std::max(S(20), h - hdrH), TRUE);
+      break;
+    case PANE_DISASM:
+      MoveWindow(g_hwndDisasm, r.left, r.top, w, h, TRUE);
+      break;
+    case PANE_OUTPUT:
+      MoveWindow(g_hwndOutput, r.left, r.top + hdrH, w, std::max(S(20), h - hdrH), TRUE);
+      break;
+    case PANE_MEMORY:
+      MoveWindow(g_hwndMemView, r.left, r.top, w, h, TRUE);
+      MoveWindow(g_hwndMemAddr, r.left + S(66), r.top + hdrH + S(3), S(112), S(20), TRUE);
+      MoveWindow(g_hwndMemGo, r.left + S(182), r.top + hdrH + S(2), S(40), S(22), TRUE);
+      break;
+    }
+  }
 
   // Status bar parts
   int parts[6] = {std::max(S(160), static_cast<int>(rc.right) - S(560)),
@@ -1901,13 +2247,12 @@ static void createMenuBar(HWND hwnd) {
   HMENU hProj = CreatePopupMenu();
   AppendMenuA(hProj, MF_STRING, ID_PROJ_MANAGER,
               "&Project Manager, Datasheet && Matrix...\tCtrl+Shift+P");
-  AppendMenuA(hProj, MF_STRING, ID_BUILD_ASM, "&Build / Assemble\tF7");
-  HMENU hSamples = CreatePopupMenu();
-  for (int i = 0; i < NUM_SAMPLES; ++i) {
-    AppendMenuA(hSamples, MF_STRING, ID_SAMPLE_BASE + i, SAMPLES[i].name);
-  }
-  AppendMenuA(hProj, MF_POPUP, reinterpret_cast<UINT_PTR>(hSamples),
-              "Load &Sample Program");
+  AppendMenuA(hProj, MF_SEPARATOR, 0, nullptr);
+  AppendMenuA(hProj, MF_STRING, ID_PROJ_ADD_FILE, "&Add Source File to Project...");
+  AppendMenuA(hProj, MF_STRING, ID_PROJ_REMOVE_FILE, "&Remove Active Source File");
+  AppendMenuA(hProj, MF_SEPARATOR, 0, nullptr);
+  AppendMenuA(hProj, MF_STRING, ID_BUILD_ASM, "&Build Active File\tF7");
+  AppendMenuA(hProj, MF_STRING, ID_BUILD_ALL, "Build &All Project Files");
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hProj), "&Project");
 
   HMENU hDbg = CreatePopupMenu();
@@ -1972,6 +2317,7 @@ static void createMenuBar(HWND hwnd) {
   AppendMenuA(hLib, MF_STRING, ID_TOOLS_LIBRARY,
               "&Browse MCU Library...\tCtrl+Shift+L");
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hLib), "&Library");
+  AppendMenuA(hMenu, MF_STRING, ID_VIEW_RESET, "&Reset View");
 
   HMENU hHelp = CreatePopupMenu();
   AppendMenuA(hHelp, MF_STRING, ID_HELP_ABOUT, "&About BopCore...");
@@ -1989,21 +2335,42 @@ static void createTopToolbar(HWND hwnd) {
     SendMessageA(b.hwnd, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi), TRUE);
   }
 
-  g_hwndSampleCombo = CreateWindowA(
+  g_hwndFileCombo = CreateWindowA(
       "COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
-      S(610), S(5), S(250), S(180), hwnd,
-      reinterpret_cast<HMENU>(ID_CTRL_SAMPLE_COMBO), g_hInst, nullptr);
-  SendMessageA(g_hwndSampleCombo, WM_SETFONT,
+      S(608), S(5), S(150), S(180), hwnd,
+      reinterpret_cast<HMENU>(ID_CTRL_FILE_COMBO), g_hInst, nullptr);
+  SendMessageA(g_hwndFileCombo, WM_SETFONT,
                reinterpret_cast<WPARAM>(g_fontUi), TRUE);
-  for (int i = 0; i < NUM_SAMPLES; ++i) {
-    SendMessageA(g_hwndSampleCombo, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(SAMPLES[i].name));
-  }
-  SendMessageA(g_hwndSampleCombo, CB_SETCURSEL, 0, 0);
+
+  g_hwndAddFileBtn = CreateWindowA(
+      "BUTTON", "+File", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+      S(762), S(4), S(46), S(26), hwnd,
+      reinterpret_cast<HMENU>(ID_PROJ_ADD_FILE), g_hInst, nullptr);
+  SendMessageA(g_hwndAddFileBtn, WM_SETFONT,
+               reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+
+  g_hwndRemFileBtn = CreateWindowA(
+      "BUTTON", "-File", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+      S(810), S(4), S(44), S(26), hwnd,
+      reinterpret_cast<HMENU>(ID_PROJ_REMOVE_FILE), g_hInst, nullptr);
+  SendMessageA(g_hwndRemFileBtn, WM_SETFONT,
+               reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+
+  g_hwndRunModeCombo = CreateWindowA(
+      "COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
+      S(858), S(5), S(126), S(140), hwnd,
+      reinterpret_cast<HMENU>(ID_CTRL_RUNMODE_COMBO), g_hInst, nullptr);
+  SendMessageA(g_hwndRunModeCombo, WM_SETFONT,
+               reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+  SendMessageA(g_hwndRunModeCombo, CB_ADDSTRING, 0,
+               reinterpret_cast<LPARAM>("Run: Active File"));
+  SendMessageA(g_hwndRunModeCombo, CB_ADDSTRING, 0,
+               reinterpret_cast<LPARAM>("Run: All Files"));
+  SendMessageA(g_hwndRunModeCombo, CB_SETCURSEL, 0, 0);
 
   g_hwndLangCombo = CreateWindowA(
       "COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
-      S(868), S(5), S(132), S(200), hwnd,
+      S(988), S(5), S(118), S(200), hwnd,
       reinterpret_cast<HMENU>(ID_CTRL_LANG_COMBO), g_hInst, nullptr);
   SendMessageA(g_hwndLangCombo, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi),
                TRUE);
@@ -2047,7 +2414,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
                  TRUE);
 
     g_hwndRegView = CreateWindowExA(WS_EX_CLIENTEDGE, "KeilRegView", "",
-                                    WS_CHILD | WS_VISIBLE, 0, 0, 0, 0, hwnd,
+                                    WS_CHILD | WS_VISIBLE | WS_VSCROLL, 0, 0, 0, 0, hwnd,
                                     nullptr, g_hInst, nullptr);
 
     g_hwndEditor = CreateWindowExA(
@@ -2129,7 +2496,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       }
     }
 
-    loadSampleProject(0);
+    applyLoadedProject(false);
     return 0;
   }
 
@@ -2164,38 +2531,155 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     RECT rc;
     GetClientRect(hwnd, &rc);
 
-    const int tbH = S(34);
-    const int hdrH = S(22);
-    const int leftW = S(g_leftPaneW);
-    const int botH = S(g_bottomPaneH);
-    const int gap = S(3);
+    MainLayoutRects lay = computeMainLayout(rc);
 
     // Toolbar background
-    RECT tb = {0, 0, rc.right, tbH};
+    RECT tb = {0, 0, rc.right, lay.tbH};
     HBRUSH tbBr = CreateSolidBrush(RGB(238, 240, 244));
     FillRect(hdc, &tb, tbBr);
     DeleteObject(tbBr);
 
-    // Draw headers for Editor ("main.s") and Build Output ("Build Output")
-    RECT stRc;
-    GetWindowRect(g_hwndStatus, &stRc);
-    int stH = stRc.bottom - stRc.top;
-    int availH = std::max(S(200), static_cast<int>(rc.bottom) - tbH - stH);
-    int topH = std::max(S(120), availH - botH);
-    int botY = tbH + topH;
-    int centerX = leftW + gap;
-    int centerW = std::max(S(200), static_cast<int>(rc.right) - centerX);
-    int edPaneW = static_cast<int>(centerW * g_centerSplit);
-    int botLeftW = static_cast<int>(rc.right * 0.45);
-
-    RECT edHdr = {centerX, tbH, centerX + edPaneW, tbH + hdrH};
-    drawKeilPaneHeader(
-        hdc, edHdr, g_currentFile.empty() ? "main.s" : g_currentFile.c_str());
-
-    RECT outHdr = {0, botY, botLeftW, botY + hdrH};
-    drawKeilPaneHeader(hdc, outHdr, "Build Output");
+    for (int s = 0; s < 5; ++s) {
+      RECT r = lay.slot[s];
+      RECT hdr = {r.left, r.top, r.right, r.top + lay.hdrH};
+      if (g_paneOrder[s] == PANE_EDITOR) {
+        drawKeilPaneHeader(
+            hdc, hdr, g_currentFile.empty() ? "main.s" : g_currentFile.c_str());
+      } else if (g_paneOrder[s] == PANE_OUTPUT) {
+        drawKeilPaneHeader(hdc, hdr, "Build Output");
+      }
+    }
 
     EndPaint(hwnd, &ps);
+    return 0;
+  }
+
+  case WM_START_PANE_DRAG: {
+    int paneId = static_cast<int>(wParam);
+    for (int s = 0; s < 5; ++s) {
+      if (g_paneOrder[s] == paneId) {
+        g_dragMode = DRAG_PANE_SWAP;
+        g_dragSourceSlot = s;
+        SetCapture(hwnd);
+        SetCursor(LoadCursorA(nullptr, IDC_SIZEALL));
+        break;
+      }
+    }
+    return 0;
+  }
+
+  case WM_SETCURSOR: {
+    if (reinterpret_cast<HWND>(wParam) == hwnd && LOWORD(lParam) == HTCLIENT) {
+      POINT pt{};
+      GetCursorPos(&pt);
+      ScreenToClient(hwnd, &pt);
+      RECT rc{};
+      GetClientRect(hwnd, &rc);
+      MainLayoutRects lay = computeMainLayout(rc);
+      if (PtInRect(&lay.splitLeft, pt) || PtInRect(&lay.splitCenter, pt) ||
+          PtInRect(&lay.splitBot, pt)) {
+        SetCursor(LoadCursorA(nullptr, IDC_SIZEWE));
+        return TRUE;
+      }
+      if (PtInRect(&lay.splitHoriz, pt)) {
+        SetCursor(LoadCursorA(nullptr, IDC_SIZENS));
+        return TRUE;
+      }
+    }
+    break;
+  }
+
+  case WM_LBUTTONDOWN: {
+    POINT pt = {static_cast<short>(LOWORD(lParam)),
+                static_cast<short>(HIWORD(lParam))};
+    RECT rc{};
+    GetClientRect(hwnd, &rc);
+    MainLayoutRects lay = computeMainLayout(rc);
+    if (PtInRect(&lay.splitLeft, pt)) {
+      g_dragMode = DRAG_SPLIT_LEFT;
+      SetCapture(hwnd);
+      return 0;
+    }
+    if (PtInRect(&lay.splitCenter, pt)) {
+      g_dragMode = DRAG_SPLIT_CENTER;
+      SetCapture(hwnd);
+      return 0;
+    }
+    if (PtInRect(&lay.splitHoriz, pt)) {
+      g_dragMode = DRAG_SPLIT_HORIZ;
+      SetCapture(hwnd);
+      return 0;
+    }
+    if (PtInRect(&lay.splitBot, pt)) {
+      g_dragMode = DRAG_SPLIT_BOT;
+      SetCapture(hwnd);
+      return 0;
+    }
+    for (int s = 0; s < 5; ++s) {
+      RECT hdr = {lay.slot[s].left, lay.slot[s].top, lay.slot[s].right,
+                  lay.slot[s].top + lay.hdrH};
+      if (PtInRect(&hdr, pt)) {
+        g_dragMode = DRAG_PANE_SWAP;
+        g_dragSourceSlot = s;
+        SetCapture(hwnd);
+        SetCursor(LoadCursorA(nullptr, IDC_SIZEALL));
+        return 0;
+      }
+    }
+    return 0;
+  }
+
+  case WM_MOUSEMOVE: {
+    if (g_dragMode == DRAG_NONE)
+      return 0;
+    POINT pt = {static_cast<short>(LOWORD(lParam)),
+                static_cast<short>(HIWORD(lParam))};
+    RECT rc{};
+    GetClientRect(hwnd, &rc);
+    MainLayoutRects lay = computeMainLayout(rc);
+    if (g_dragMode == DRAG_SPLIT_LEFT) {
+      g_leftPaneW = std::max(100, static_cast<int>((pt.x * 96) / g_dpi));
+      layoutChildren();
+    } else if (g_dragMode == DRAG_SPLIT_CENTER) {
+      int avail = std::max(1, lay.centerW - lay.gap);
+      g_centerSplit = std::clamp(
+          static_cast<double>(pt.x - lay.centerX) / avail, 0.15, 0.85);
+      layoutChildren();
+    } else if (g_dragMode == DRAG_SPLIT_HORIZ) {
+      int newBotH = lay.tbH + lay.availH - static_cast<int>(pt.y);
+      g_bottomPaneH = std::max(80, (newBotH * 96) / g_dpi);
+      layoutChildren();
+    } else if (g_dragMode == DRAG_SPLIT_BOT) {
+      int avail = std::max(1, static_cast<int>(rc.right) - lay.gap);
+      g_bottomSplit =
+          std::clamp(static_cast<double>(pt.x) / avail, 0.15, 0.85);
+      layoutChildren();
+    } else if (g_dragMode == DRAG_PANE_SWAP) {
+      SetCursor(LoadCursorA(nullptr, IDC_SIZEALL));
+    }
+    return 0;
+  }
+
+  case WM_LBUTTONUP: {
+    if (g_dragMode == DRAG_PANE_SWAP && g_dragSourceSlot >= 0) {
+      POINT pt = {static_cast<short>(LOWORD(lParam)),
+                  static_cast<short>(HIWORD(lParam))};
+      RECT rc{};
+      GetClientRect(hwnd, &rc);
+      MainLayoutRects lay = computeMainLayout(rc);
+      for (int s = 0; s < 5; ++s) {
+        if (PtInRect(&lay.slot[s], pt) && s != g_dragSourceSlot) {
+          std::swap(g_paneOrder[g_dragSourceSlot], g_paneOrder[s]);
+          layoutChildren();
+          break;
+        }
+      }
+    }
+    if (g_dragMode != DRAG_NONE) {
+      g_dragMode = DRAG_NONE;
+      g_dragSourceSlot = -1;
+      ReleaseCapture();
+    }
     return 0;
   }
 
@@ -2250,6 +2734,14 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       if (!u.empty()) {
         appendOutput("UART: " + u + "\r\n");
       }
+      for (size_t ei = 0; ei < g_extraEngines.size(); ++ei) {
+        if (g_extraEngines[ei]) {
+          std::string eu = g_extraEngines[ei]->takeUartOutput();
+          if (!eu.empty()) {
+            appendOutput("UART[Core" + std::to_string(ei + 1) + "]: " + eu + "\r\n");
+          }
+        }
+      }
       refreshAllDebugViews(true);
     }
     return 0;
@@ -2287,12 +2779,17 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       return 0;
     }
 
-    if (id == ID_CTRL_SAMPLE_COMBO && notif == CBN_SELCHANGE) {
+    if (id == ID_CTRL_FILE_COMBO && notif == CBN_SELCHANGE) {
       int sel =
-          static_cast<int>(SendMessageA(g_hwndSampleCombo, CB_GETCURSEL, 0, 0));
-      if (sel >= 0 && sel < NUM_SAMPLES) {
-        loadSampleProject(sel);
-      }
+          static_cast<int>(SendMessageA(g_hwndFileCombo, CB_GETCURSEL, 0, 0));
+      switchToProjectFile(sel);
+      return 0;
+    }
+    if (id == ID_CTRL_RUNMODE_COMBO && notif == CBN_SELCHANGE) {
+      int sel = static_cast<int>(
+          SendMessageA(g_hwndRunModeCombo, CB_GETCURSEL, 0, 0));
+      g_runAllFiles = (sel == 1);
+      doAssemble();
       return 0;
     }
     if (id == ID_CTRL_MEM_GO) {
@@ -2301,11 +2798,6 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       g_memViewBase = static_cast<uint32_t>(std::strtoul(buf, nullptr, 0));
       g_memScroll = 0;
       InvalidateRect(g_hwndMemView, nullptr, FALSE);
-      return 0;
-    }
-    if (id >= ID_SAMPLE_BASE && id < ID_SAMPLE_BASE + NUM_SAMPLES) {
-      int idx = id - ID_SAMPLE_BASE;
-      loadSampleProject(idx);
       return 0;
     }
 
@@ -2330,9 +2822,19 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       break;
 
     case ID_PROJ_NEW: {
-      g_project = bopcore::ProjectManager::createDefault(g_activeMcuId,
-                                                         "New_BopCore_Project");
-      applyLoadedProject(false);
+      doNewProject(hwnd);
+      break;
+    }
+    case ID_PROJ_ADD_FILE: {
+      promptAddProjectFile(hwnd);
+      break;
+    }
+    case ID_PROJ_REMOVE_FILE: {
+      removeActiveProjectFile(hwnd);
+      break;
+    }
+    case ID_BUILD_ALL: {
+      doAssemble(true);
       break;
     }
     case ID_PROJ_OPEN: {
@@ -2624,6 +3126,17 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
                             (m ? m->name : sel.mcuId) + "] - BopCore";
         SetWindowTextA(hwnd, title.c_str());
         if (sel.loadTemplate) {
+          std::string newFileName = "main" + sel.templateExt;
+          g_currentFile = newFileName;
+          if (auto *sf = g_project.activeSource()) {
+            sf->name = newFileName;
+            sf->path.clear();
+            sf->lang = sel.langHint;
+            sf->content = sel.templateCode;
+            sf->sha256 = bopcore::PackManager::sha256Hex(sf->content);
+            g_project.activeSourceName = newFileName;
+          }
+          refreshFileCombo();
           setEditorText(sel.templateCode);
           EditorLang el = LANG_ASM;
           if (sel.langHint == "c" || sel.langHint == "ino")
@@ -2641,10 +3154,20 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       break;
     }
 
+    case ID_VIEW_RESET:
+      g_leftPaneW = 248;
+      g_bottomPaneH = 200;
+      g_centerSplit = 0.50;
+      g_bottomSplit = 0.45;
+      for (int i = 0; i < 5; ++i)
+        g_paneOrder[i] = i;
+      layoutChildren();
+      break;
+
     case ID_HELP_ABOUT:
       MessageBoxA(
           hwnd,
-          "BopCore v5.2.0 - Universal Microcontroller Emulator, Compiler & "
+          "BopCore v5.2.1 - Universal Microcontroller Emulator, Compiler & "
           "Circuit IDE\n"
           "by bopcello\n\n"
           "124+ MCUs across 8-bit, 16-bit, 32-bit ARM, Xtensa, RISC-V, "
@@ -2686,9 +3209,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR lpCmdLine, int nCmdShow) {
     std::istringstream iss(cmd);
     std::string tok;
     while (iss >> tok) {
-      if (tok == "--sample" && (iss >> tok)) {
-        g_startupSampleIdx = std::atoi(tok.c_str());
-      } else if (tok == "--circuit") {
+      if (tok == "--circuit") {
         g_startupOpenCircuit = true;
       } else if (tok == "--run") {
         g_startupRun = true;
@@ -2752,12 +3273,9 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR lpCmdLine, int nCmdShow) {
   ShowWindow(g_hwndMain, nCmdShow);
   UpdateWindow(g_hwndMain);
 
-  if (g_startupSampleIdx >= 0 && g_startupSampleIdx < NUM_SAMPLES) {
-    loadSampleProject(g_startupSampleIdx);
-    if (g_startupRun) {
-      PostMessageA(g_hwndMain, WM_COMMAND, ID_BUILD_ASM, 0);
-      PostMessageA(g_hwndMain, WM_COMMAND, ID_DBG_RUN, 0);
-    }
+  if (g_startupRun) {
+    PostMessageA(g_hwndMain, WM_COMMAND, ID_BUILD_ASM, 0);
+    PostMessageA(g_hwndMain, WM_COMMAND, ID_DBG_RUN, 0);
   }
   if (g_startupOpenCircuit) {
     PostMessageA(g_hwndMain, WM_COMMAND, ID_PERIPH_CIRCUIT, 0);

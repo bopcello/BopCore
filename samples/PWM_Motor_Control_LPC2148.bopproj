@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bopcore_project version="1.0" schemaVersion="1" name="PWM Servo &amp; NPN DC Motor Driver Stage (LPC2148)" origin="bopcore">
+  <metadata author="bopcello" created="2026-12-30T11:49:57Z" modified="2026-12-30T11:49:57Z" bopcore_version="5.0.0" />
+  <mcu id="lpc2148" clock_hz="60000000" vcc_mv="3300" adc_bits="10" />
+  <datasheet_pack source="Built-in NXP LPC214x Datasheet + CMSIS-SVD" url="https://raw.githubusercontent.com/cmsis-svd/cmsis-svd-data/main/data/NXP/LPC214x.svd" local_file="" sha256="" />
+  <sources active="main.c">
+    <file name="main.c" path="" lang="c" sha256="b19f3f394a5c3704317d907653912bc942cf240c86d598e22eb105e918a9da1e" embedded="true"><![CDATA[// BopCore Showcase 4: PWM Sweep & NPN DC Motor Driver (LPC2148)
+// Press Ctrl+Shift+C and click Gate Switch to spin the DC Fan!
+#include <stdint.h>
+
+int main(void) {
+    int duty = 64;
+    while (1) {
+        analogWrite(0, duty);
+        delay(30);
+        duty = duty + 32;
+    }
+    return 0;
+}
+]]></file>
+  </sources>
+  <firmware_cache valid="false" source_sha256="" mcu_id="" compiler="" entry_point="0x00000000" code_size="0" data_size="0" />
+  <circuit format="bopckt" engine="ngspice" source_file="">
+    <bopckt_json><![CDATA[{
+  "components": [
+    {"id":1,"type":1,"label":"5V Motor","x":80,"y":80,"value":5,"mcuPin":0,"mcuInst":0},
+    {"id":2,"type":11,"label":"DC Fan","x":250,"y":80,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":3,"type":8,"label":"Gate Switch","x":100,"y":200,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":4,"type":10,"label":"2N2222 NPN","x":260,"y":200,"value":150,"mcuPin":0,"mcuInst":0,"dbKey":"DS:2N2222"},
+    {"id":5,"type":0,"label":"GND","x":440,"y":250,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":6,"type":3,"label":"PWM_GPIO0","x":60,"y":260,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":7,"type":4,"label":"R_Base 1k","x":160,"y":260,"value":1000,"mcuPin":0,"mcuInst":0}
+  ],
+  "mcus": [
+  ],
+  "wires": [
+    {"a":1,"pa":0,"b":2,"pb":0},
+    {"a":2,"pa":1,"b":4,"pb":1},
+    {"a":1,"pa":0,"b":3,"pb":0},
+    {"a":3,"pa":1,"b":4,"pb":0},
+    {"a":4,"pa":2,"b":5,"pb":0},
+    {"a":6,"pa":0,"b":7,"pb":0},
+    {"a":7,"pa":1,"b":4,"pb":0}
+  ]
+}
+]]></bopckt_json>
+  </circuit>
+  <hid_matrix enabled="false" rows="4" cols="4" diode="COL2ROW" active_low="true">
+    <row_pins />
+    <col_pins />
+  </hid_matrix>
+</bopcore_project>

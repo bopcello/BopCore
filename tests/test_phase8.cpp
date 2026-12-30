@@ -12,6 +12,7 @@
 #include "circuit/ngspice_backend.h"
 #include "core/industry_importer.h"
 #include "core/lang_handler.h"
+#include "core/pack_manager.h"
 #include "core/pin_database.h"
 #include "core/pin_router.h"
 #include "core/project_manager.h"
@@ -36,13 +37,16 @@ int main() {
             "Pin,Name,Caps,ADC_Ch,ADC_Bits,ADC_kSPS,DAC_Ch,5V_Tol,Alts\n"
             "1,PA0,GPIO_IN|GPIO_OUT|ADC,0,14,1000,-,1,PA0;AIN0\n"
             "2,PA1,GPIO_OUT|PWM,-,-,-,0,0,PA1;TIM2\n";
+        std::string pinoutPath = PackManager::packDirFor("stm32f407vg") + "\\pinout.json";
         std::string msg;
         assert(McuPinDatabase::importFromContent("stm32f407vg", csv, "csv", "UnitTest CSV", msg));
         McuDatasheet custom = McuPinDatabase::getDatasheet("stm32f407vg");
+        assert(custom.name == "STM32F407VG");
         assert(custom.pins.size() == 2);
         assert(custom.pins[0].adcBits == 14);
         assert(custom.pins[0].adcMaxSampleRateHz == 1000000u);
         assert(custom.pins[0].is5VTolerant == true);
+        std::remove(pinoutPath.c_str());
         std::cout << "[PASS] MCU PinDatabase & custom CSV/datasheet import verified.\n";
     }
 

@@ -41,6 +41,7 @@ struct LibDialogState {
     HWND hBtnDownload = nullptr;
     HWND hBtnImportDs = nullptr;
     HWND hBtnLoad = nullptr;
+    const char* acceptBtnText = nullptr;
     HFONT hFont = nullptr;
     HFONT hFontBold = nullptr;
     std::vector<const McuEntry*> filtered;
@@ -204,7 +205,9 @@ LRESULT CALLBACK LibDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                                          435, 506, 145, 30, hwnd, reinterpret_cast<HMENU>(IDC_LIB_IMPORT_DS), nullptr, nullptr);
         setF(st->hBtnImportDs);
 
-        st->hBtnLoad = CreateWindowA("BUTTON", "Use MCU & Load Template", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON,
+        st->hBtnLoad = CreateWindowA("BUTTON",
+                                     st->acceptBtnText ? st->acceptBtnText : "Use MCU & Load Template",
+                                     WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON,
                                      588, 506, 190, 30, hwnd, reinterpret_cast<HMENU>(IDC_LIB_LOAD), nullptr, nullptr);
         setF(st->hBtnLoad, true);
 
@@ -290,7 +293,9 @@ LRESULT CALLBACK LibDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 
 } // namespace
 
-LibrarySelection showLibraryExplorerDialog(HWND parent, HINSTANCE hInst, const std::string&) {
+LibrarySelection showLibraryExplorerDialog(HWND parent, HINSTANCE hInst, const std::string&,
+                                           const char* dialogTitle,
+                                           const char* acceptBtnText) {
     static bool registered = false;
     if (!registered) {
         WNDCLASSA wc{};
@@ -305,6 +310,7 @@ LibrarySelection showLibraryExplorerDialog(HWND parent, HINSTANCE hInst, const s
     }
 
     LibDialogState st;
+    st.acceptBtnText = acceptBtnText;
     int w = 904, h = 588;
     RECT pr{};
     GetWindowRect(parent, &pr);
@@ -313,7 +319,7 @@ LibrarySelection showLibraryExplorerDialog(HWND parent, HINSTANCE hInst, const s
 
     EnableWindow(parent, FALSE);
     HWND hwnd = CreateWindowExA(WS_EX_DLGMODALFRAME, "BopCoreLibraryDlg",
-                                "BopCore - Universal MCU Library Explorer & Downloader",
+                                dialogTitle ? dialogTitle : "BopCore - Universal MCU Library Explorer & Downloader",
                                 WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE,
                                 x, y, w, h, parent, nullptr, hInst, &st);
     ShowWindow(hwnd, SW_SHOW);

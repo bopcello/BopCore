@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bopcore_project version="1.0" schemaVersion="1" name="Real SDCC C -> Intel HEX 8051 Firmware (AT89C51)" origin="bopcore">
+  <metadata author="bopcello" created="2026-12-30T11:49:57Z" modified="2026-12-30T11:49:57Z" bopcore_version="5.0.0" />
+  <mcu id="at89c51" clock_hz="24000000" vcc_mv="5000" adc_bits="10" />
+  <datasheet_pack source="BopCore Parametric Datasheet (Microchip 8051)" url="" local_file="" sha256="" />
+  <sources active="main.c">
+    <file name="main.c" path="" lang="c" sha256="20e23ba043f467f678e2e373a0540052f4e0107096dbb11ee4f1c2d82b0838e4" embedded="true"><![CDATA[/* BopCore Showcase 7: Genuine SDCC (-mmcs51) C -> Intel HEX */
+/* Compiles directly via bundled sdcc.exe on F7! */
+#include <8051.h>
+
+void main(void) {
+    unsigned char a = 20;
+    unsigned char b = 22;
+    P0 = 0x01;
+    P1 = a + b;
+    while (1) {
+        P0 = ~P0;
+    }
+}
+]]></file>
+  </sources>
+  <firmware_cache valid="false" source_sha256="" mcu_id="" compiler="" entry_point="0x00000000" code_size="0" data_size="0" />
+  <circuit format="bopckt" engine="ngspice" source_file="">
+    <bopckt_json><![CDATA[{
+  "components": [
+    {"id":1,"type":3,"label":"MCU P0.4","x":80,"y":120,"value":0,"mcuPin":4,"mcuInst":0},
+    {"id":2,"type":4,"label":"220 Ohm","x":230,"y":120,"value":220,"mcuPin":0,"mcuInst":0},
+    {"id":3,"type":7,"label":"Cyan LED","x":390,"y":120,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":4,"type":0,"label":"GND","x":520,"y":180,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":5,"type":3,"label":"P0.0","x":80,"y":90,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":6,"type":4,"label":"220 Ohm","x":220,"y":90,"value":220,"mcuPin":0,"mcuInst":0},
+    {"id":7,"type":7,"label":"P0 LED","x":360,"y":90,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":8,"type":3,"label":"P1.0","x":80,"y":190,"value":0,"mcuPin":8,"mcuInst":0},
+    {"id":9,"type":4,"label":"220 Ohm","x":220,"y":190,"value":220,"mcuPin":0,"mcuInst":0},
+    {"id":10,"type":7,"label":"P1 LED","x":360,"y":190,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":11,"type":0,"label":"GND","x":490,"y":140,"value":0,"mcuPin":0,"mcuInst":0}
+  ],
+  "mcus": [
+  ],
+  "wires": [
+    {"a":1,"pa":0,"b":2,"pb":0},
+    {"a":2,"pa":1,"b":3,"pb":0},
+    {"a":3,"pa":1,"b":4,"pb":0},
+    {"a":5,"pa":0,"b":6,"pb":0},
+    {"a":6,"pa":1,"b":7,"pb":0},
+    {"a":7,"pa":1,"b":11,"pb":0},
+    {"a":8,"pa":0,"b":9,"pb":0},
+    {"a":9,"pa":1,"b":10,"pb":0},
+    {"a":10,"pa":1,"b":11,"pb":0}
+  ]
+}
+]]></bopckt_json>
+  </circuit>
+  <hid_matrix enabled="false" rows="4" cols="4" diode="COL2ROW" active_low="true">
+    <row_pins />
+    <col_pins />
+  </hid_matrix>
+</bopcore_project>

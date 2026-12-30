@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bopcore_project version="1.0" schemaVersion="1" name="4x4 Hardware Keyboard Matrix Scanner (RP2040)" origin="bopcore">
+  <metadata author="bopcello" created="2026-12-30T11:49:57Z" modified="2026-12-30T11:49:57Z" bopcore_version="5.0.0" />
+  <mcu id="rp2040" clock_hz="133000000" vcc_mv="3300" adc_bits="12" />
+  <datasheet_pack source="BopCore Parametric Datasheet (Raspberry Pi Dual Cortex-M0+)" url="https://raw.githubusercontent.com/cmsis-svd/cmsis-svd-data/main/data/RaspberryPi/RP2040.svd" local_file="" sha256="" />
+  <sources active="main.py">
+    <file name="main.py" path="" lang="py" sha256="317838a8d6536b48a3bbb00a4a3ce7ee0b7eaa72c6436a2679e3ef8fcc64dbbe" embedded="true"><![CDATA[# BopCore Showcase 5: Real 4x4 Electrical Row/Col Matrix Scan (RP2040)
+# Open Project Manager (Ctrl+Shift+P) to click keys on the 4x4 Matrix!
+from machine import Pin
+
+while True:
+    Pin(0, Pin.OUT).value(0)
+    Pin(1, Pin.OUT).value(1)
+    Pin(2, Pin.OUT).value(1)
+    Pin(3, Pin.OUT).value(1)
+    col = readKeyboard()
+    Pin(0, Pin.OUT).value(1)
+    Pin(1, Pin.OUT).value(0)
+    print("MATRIX_SCAN_ACTIVE")
+]]></file>
+  </sources>
+  <firmware_cache valid="false" source_sha256="" mcu_id="" compiler="" entry_point="0x00000000" code_size="0" data_size="0" />
+  <circuit format="bopckt" engine="ngspice" source_file="">
+    <bopckt_json><![CDATA[{
+  "components": [
+    {"id":1,"type":3,"label":"MCU P0.4","x":80,"y":120,"value":0,"mcuPin":4,"mcuInst":0},
+    {"id":2,"type":4,"label":"220 Ohm","x":230,"y":120,"value":220,"mcuPin":0,"mcuInst":0},
+    {"id":3,"type":7,"label":"Cyan LED","x":390,"y":120,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":4,"type":0,"label":"GND","x":520,"y":180,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":5,"type":0,"label":"GND","x":480,"y":160,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":6,"type":3,"label":"GP0","x":60,"y":60,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":7,"type":4,"label":"R_Row0","x":220,"y":60,"value":1000,"mcuPin":0,"mcuInst":0},
+    {"id":8,"type":3,"label":"GP1","x":60,"y":125,"value":0,"mcuPin":1,"mcuInst":0},
+    {"id":9,"type":4,"label":"R_Row1","x":220,"y":125,"value":1000,"mcuPin":0,"mcuInst":0},
+    {"id":10,"type":3,"label":"GP2","x":60,"y":190,"value":0,"mcuPin":2,"mcuInst":0},
+    {"id":11,"type":4,"label":"R_Row2","x":220,"y":190,"value":1000,"mcuPin":0,"mcuInst":0},
+    {"id":12,"type":3,"label":"GP3","x":60,"y":255,"value":0,"mcuPin":3,"mcuInst":0},
+    {"id":13,"type":4,"label":"R_Row3","x":220,"y":255,"value":1000,"mcuPin":0,"mcuInst":0},
+    {"id":14,"type":3,"label":"GP4","x":340,"y":60,"value":0,"mcuPin":4,"mcuInst":0},
+    {"id":15,"type":4,"label":"R_Col0","x":410,"y":60,"value":10000,"mcuPin":0,"mcuInst":0},
+    {"id":16,"type":3,"label":"GP5","x":340,"y":125,"value":0,"mcuPin":5,"mcuInst":0},
+    {"id":17,"type":4,"label":"R_Col1","x":410,"y":125,"value":10000,"mcuPin":0,"mcuInst":0},
+    {"id":18,"type":3,"label":"GP6","x":340,"y":190,"value":0,"mcuPin":6,"mcuInst":0},
+    {"id":19,"type":4,"label":"R_Col2","x":410,"y":190,"value":10000,"mcuPin":0,"mcuInst":0},
+    {"id":20,"type":3,"label":"GP7","x":340,"y":255,"value":0,"mcuPin":7,"mcuInst":0},
+    {"id":21,"type":4,"label":"R_Col3","x":410,"y":255,"value":10000,"mcuPin":0,"mcuInst":0}
+  ],
+  "mcus": [
+  ],
+  "wires": [
+    {"a":1,"pa":0,"b":2,"pb":0},
+    {"a":2,"pa":1,"b":3,"pb":0},
+    {"a":3,"pa":1,"b":4,"pb":0},
+    {"a":6,"pa":0,"b":7,"pb":0},
+    {"a":7,"pa":1,"b":5,"pb":0},
+    {"a":8,"pa":0,"b":9,"pb":0},
+    {"a":9,"pa":1,"b":5,"pb":0},
+    {"a":10,"pa":0,"b":11,"pb":0},
+    {"a":11,"pa":1,"b":5,"pb":0},
+    {"a":12,"pa":0,"b":13,"pb":0},
+    {"a":13,"pa":1,"b":5,"pb":0},
+    {"a":14,"pa":0,"b":15,"pb":0},
+    {"a":15,"pa":1,"b":5,"pb":0},
+    {"a":16,"pa":0,"b":17,"pb":0},
+    {"a":17,"pa":1,"b":5,"pb":0},
+    {"a":18,"pa":0,"b":19,"pb":0},
+    {"a":19,"pa":1,"b":5,"pb":0},
+    {"a":20,"pa":0,"b":21,"pb":0},
+    {"a":21,"pa":1,"b":5,"pb":0}
+  ]
+}
+]]></bopckt_json>
+  </circuit>
+  <hid_matrix enabled="true" rows="4" cols="4" diode="COL2ROW" active_low="true">
+    <row_pins>GP0,GP1,GP2,GP3</row_pins>
+    <col_pins>GP4,GP5,GP6,GP7</col_pins>
+    <keys>
+      <key row="0" col="0" label="1" host_vk="49" />
+      <key row="0" col="1" label="2" host_vk="50" />
+      <key row="0" col="2" label="3" host_vk="51" />
+      <key row="0" col="3" label="A" host_vk="65" />
+      <key row="1" col="0" label="4" host_vk="52" />
+      <key row="1" col="1" label="5" host_vk="53" />
+      <key row="1" col="2" label="6" host_vk="54" />
+      <key row="1" col="3" label="B" host_vk="66" />
+      <key row="2" col="0" label="7" host_vk="55" />
+      <key row="2" col="1" label="8" host_vk="56" />
+      <key row="2" col="2" label="9" host_vk="57" />
+      <key row="2" col="3" label="C" host_vk="67" />
+      <key row="3" col="0" label="*" host_vk="81" />
+      <key row="3" col="1" label="0" host_vk="48" />
+      <key row="3" col="2" label="#" host_vk="69" />
+      <key row="3" col="3" label="D" host_vk="68" />
+    </keys>
+  </hid_matrix>
+</bopcore_project>

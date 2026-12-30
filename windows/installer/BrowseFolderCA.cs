@@ -1,6 +1,10 @@
 using System;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Deployment.WindowsInstaller;
@@ -205,6 +209,119 @@ namespace BopCoreInstaller
             catch (Exception ex)
             {
                 session.Log("BopCore: CleanupOnUninstall error: " + ex.Message);
+            }
+
+            return ActionResult.Success;
+        }
+
+        [CustomAction]
+        public static ActionResult EnsureElevated(Session session)
+        {
+            try
+            {
+                bool isAdmin;
+                using (var identity = WindowsIdentity.GetCurrent())
+                {
+                    var principal = new WindowsPrincipal(identity);
+                    isAdmin = principal.IsInRole(WindowsBuiltInRole.Administrator);
+                }
+
+                if (isAdmin)
+                {
+                    return ActionResult.Success;
+                }
+
+                string msiPath = session["OriginalDatabase"];
+                if (string.IsNullOrEmpty(msiPath) || !File.Exists(msiPath))
+                {
+                    session.Log("EnsureElevated: OriginalDatabase not found, continuing unelevated.");
+                    return ActionResult.Success;
+                }
+
+                session.Log("EnsureElevated: Relaunching msiexec with administrator privileges...");
+                var startInfo = new ProcessStartInfo
+                {
+                    FileName = "msiexec.exe",
+                    Arguments = "/i \"" + msiPath + "\"",
+                    Verb = "runas",
+                    UseShellExecute = true
+                };
+
+                Process.Start(startInfo);
+                return ActionResult.UserExit;
+            }
+            catch (Win32Exception ex)
+            {
+                session.Log("EnsureElevated: Elevation cancelled or failed (" + ex.NativeErrorCode + "): " + ex.Message);
+                return ActionResult.UserExit;
+            }
+            catch (Exception ex)
+            {
+                session.Log("EnsureElevated: Unexpected error: " + ex.Message);
+                return ActionResult.Success;
+            }
+        }
+
+        [CustomAction]
+        public static ActionResult ExtractToolchains(Session session)
+        {
+            try
+            {
+                string installDir = session.CustomActionData["INSTALLFOLDER"];
+                if (string.IsNullOrEmpty(installDir))
+                {
+                    session.Log("ExtractToolchains: INSTALLFOLDER not provided.");
+                    return ActionResult.Success;
+                }
+
+                string zipPath = Path.Combine(installDir, "toolchains.zip");
+                if (!File.Exists(zipPath))
+                {
+                    session.Log("ExtractToolchains: toolchains.zip not found at " + zipPath);
+                    return ActionResult.Success;
+                }
+
+                string targetDir = Path.Combine(installDir, "Toolchains");
+                if (Directory.Exists(targetDir))
+                {
+                    Directory.Delete(targetDir, true);
+                }
+
+                session.Log("ExtractToolchains: Extracting " + zipPath + " to " + targetDir);
+                ZipFile.ExtractToDirectory(zipPath, targetDir);
+                File.Delete(zipPath);
+                session.Log("ExtractToolchains: Completed.");
+            }
+            catch (Exception ex)
+            {
+                session.Log("ExtractToolchains error: " + ex.Message);
+                return ActionResult.Failure;
+            }
+
+            return ActionResult.Success;
+        }
+
+        [CustomAction]
+        public static ActionResult RemoveToolchains(Session session)
+        {
+            try
+            {
+                string installDir = session.CustomActionData["INSTALLFOLDER"];
+                if (string.IsNullOrEmpty(installDir))
+                {
+                    return ActionResult.Success;
+                }
+
+                string targetDir = Path.Combine(installDir, "Toolchains");
+                if (Directory.Exists(targetDir))
+                {
+                    session.Log("RemoveToolchains: Deleting " + targetDir);
+                    Directory.Delete(targetDir, true);
+                }
+            }
+            catch (Exception ex)
+            {
+                session.Log("RemoveToolchains error: " + ex.Message);
             }
 
             return ActionResult.Success;

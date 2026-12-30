@@ -1,0 +1,32 @@
+---
+description: "The files and folders that pio check analyzes (platformio.ini option check_src_filters)."
+---
+
+# `check_src_filters`
+
+- **Type:** String
+- **Multiple values:** Yes
+- **Deprecated name:** `check_patterns` (still accepted, with a warning)
+
+Selects the files to check. The filter supports two templates:
+
+- `+<PATH>` include template
+- `-<PATH>` exclude template
+
+`PATH` is relative to [src_dir](../platformio/src-dir.md). All patterns will be applied in their order of definition. [GLOB Patterns](http://en.wikipedia.org/wiki/Glob_%28programming%29) are allowed.
+
+By default, `check_src_filters` is predefined to include ALL files from the [src_dir](../platformio/src-dir.md) and [include_dir](../platformio/include-dir.md) folders.
+
+## Example
+
+```ini
+[env:uno]
+platform = atmelavr
+board = uno
+framework = arduino
+check_src_filters =
+  -<src/*>
+  +<src/spi/spi.cpp>
+  -<tests/>
+  +<tests/test_embedded/*.c*>
+```

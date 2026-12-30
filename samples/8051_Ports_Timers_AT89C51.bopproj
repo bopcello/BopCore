@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bopcore_project version="1.0" schemaVersion="1" name="Automotive TriCore Sensor Fusion: Temp, ToF, IMU &amp; Pressure (TC397)" origin="bopcore">
+  <metadata author="bopcello" created="2026-12-30T11:49:57Z" modified="2026-12-30T11:49:57Z" bopcore_version="5.0.0" />
+  <mcu id="tc397" clock_hz="60000000" vcc_mv="3300" adc_bits="10" />
+  <datasheet_pack source="Built-in NXP LPC214x Datasheet + CMSIS-SVD" url="" local_file="" sha256="" />
+  <sources active="main.rs">
+    <file name="main.rs" path="" lang="rs" sha256="026f00d81bf83b2634a0f5204d3123656d1ac43d329d4cdd6a431276a01d7b81" embedded="true"><![CDATA[// BopCore Showcase 8: Embedded Rust Sensor Fusion (Infineon AURIX TC397)
+// Open Virtual Sensors (Ctrl+Shift+S) & set Sine/Triangle waveforms!
+fn main() {
+    loop {
+        let mut temp = readTemp();
+        let mut tof = readToF();
+        let mut imu = readIMU();
+        let mut press = readPressure();
+        let mut pot = readPot();
+        gpio_write(0, 1);
+        gpio_write(0, 0);
+        println!("TC397_FUSION_OK");
+    }
+}
+]]></file>
+  </sources>
+  <firmware_cache valid="false" source_sha256="" mcu_id="" compiler="" entry_point="0x00000000" code_size="0" data_size="0" />
+  <circuit format="bopckt" engine="ngspice" source_file="">
+    <bopckt_json><![CDATA[{
+  "components": [
+    {"id":1,"type":18,"label":"1 Hz Pulse","x":80,"y":120,"value":1,"mcuPin":0,"mcuInst":0},
+    {"id":2,"type":4,"label":"10 kOhm","x":230,"y":120,"value":10000,"mcuPin":0,"mcuInst":0},
+    {"id":3,"type":5,"label":"100 uF","x":380,"y":150,"value":0.0001,"mcuPin":0,"mcuInst":0},
+    {"id":4,"type":0,"label":"GND","x":380,"y":260,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":5,"type":3,"label":"GPIO0","x":80,"y":260,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":6,"type":4,"label":"220 Ohm","x":230,"y":260,"value":220,"mcuPin":0,"mcuInst":0},
+    {"id":7,"type":7,"label":"Status LED","x":380,"y":260,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":8,"type":0,"label":"GND","x":500,"y":260,"value":0,"mcuPin":0,"mcuInst":0}
+  ],
+  "mcus": [
+  ],
+  "wires": [
+    {"a":1,"pa":0,"b":2,"pb":0},
+    {"a":2,"pa":1,"b":3,"pb":0},
+    {"a":3,"pa":1,"b":4,"pb":0},
+    {"a":5,"pa":0,"b":6,"pb":0},
+    {"a":6,"pa":1,"b":7,"pb":0},
+    {"a":7,"pa":1,"b":8,"pb":0}
+  ]
+}
+]]></bopckt_json>
+  </circuit>
+  <hid_matrix enabled="false" rows="4" cols="4" diode="COL2ROW" active_low="true">
+    <row_pins />
+    <col_pins />
+  </hid_matrix>
+</bopcore_project>

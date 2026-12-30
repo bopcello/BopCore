@@ -1,0 +1,25 @@
+---
+description: "How the Library Dependency Finder follows #include directives to find the libraries of a build (platformio.ini option lib_ldf_mode)."
+---
+
+# `lib_ldf_mode`
+
+:::info[See also]
+
+Read [Library Dependency Finder (LDF)](../../../core/libraries/ldf.md) guide first.
+
+:::
+
+- **Type:** String: `off`, `chain`, `deep`, `chain+`, `deep+`
+- **Multiple values:** No
+- **Default:** `chain`
+
+This option specifies how does Library Dependency Finder should analyze dependencies (`#include` directives). See [Dependency Finder Mode](../../../core/libraries/ldf.md#ldf-mode) for details and available options.
+
+## Example
+
+```ini
+[env:myenv]
+; evaluate C/C++ Preprocessor conditional syntax
+lib_ldf_mode = chain+
+```

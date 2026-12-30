@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bopcore_project version="1.0" schemaVersion="1" name="Multi-MCU Mixed-Signal Grid: AC->3 Rails, Level Shifters &amp; 3 MCUs" origin="bopcore">
+  <metadata author="bopcello" created="2026-12-30T11:49:57Z" modified="2026-12-30T11:49:58Z" bopcore_version="5.0.0" />
+  <mcu id="stm32f407vg" clock_hz="168000000" vcc_mv="3300" adc_bits="12" />
+  <datasheet_pack source="BopCore Parametric Datasheet (STMicroelectronics Cortex-M4F)" url="https://raw.githubusercontent.com/cmsis-svd/cmsis-svd-data/main/data/STMicro/STM32F407.svd" local_file="" sha256="" />
+  <sources active="main.c">
+    <file name="main.c" path="" lang="c" sha256="66e5122383cd9b272fefa3ea98dbf18215034dd459cf333ce9a35cf6f546480f" embedded="true"><![CDATA[// BopCore Showcase 9: Multi-MCU Mixed-Signal Power Grid (3 MCUs)
+// AC Sine -> Transformer -> Bridge Rectifier -> 3 DC Rails (5V, 3.3V, 1.8V)
+// + Decoupling Caps, MOSFET & Zener Level Shifters, and 3 Live MCUs!
+// Open Circuit Studio (Ctrl+Shift+C) and hit F5 (Run) to watch all 3 MCUs!
+#include <stdint.h>
+
+int main(void) {
+    while (1) {
+        digitalWrite(0, 1);  // 3.3V Heartbeat LED
+        digitalWrite(3, 1);  // 3.3V -> 1.8V Zener Level Shifter to ESP32-C3
+        delay(30);
+        digitalWrite(0, 0);
+        digitalWrite(3, 0);
+        delay(30);
+    }
+    return 0;
+}
+]]></file>
+  </sources>
+  <firmware_cache valid="false" source_sha256="" mcu_id="" compiler="" entry_point="0x00000000" code_size="0" data_size="0" />
+  <circuit format="bopckt" engine="ngspice" source_file="">
+    <bopckt_json><![CDATA[{
+  "components": [
+    {"id":1,"type":3,"label":"MCU P0.4","x":80,"y":120,"value":0,"mcuPin":4,"mcuInst":0},
+    {"id":2,"type":4,"label":"220 Ohm","x":230,"y":120,"value":220,"mcuPin":0,"mcuInst":0},
+    {"id":3,"type":7,"label":"Cyan LED","x":390,"y":120,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":4,"type":0,"label":"GND","x":520,"y":180,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":5,"type":0,"label":"GND","x":420,"y":420,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":6,"type":18,"label":"12V AC 60Hz","x":40,"y":80,"value":60,"mcuPin":0,"mcuInst":0},
+    {"id":7,"type":31,"label":"StepDown 2:1","x":150,"y":80,"value":0.75,"mcuPin":0,"mcuInst":0},
+    {"id":8,"type":30,"label":"1N4007 Bridge","x":270,"y":80,"value":0.7,"mcuPin":0,"mcuInst":0},
+    {"id":9,"type":5,"label":"1000uF Bulk","x":390,"y":80,"value":0.001,"mcuPin":0,"mcuInst":0},
+    {"id":10,"type":27,"label":"LM7805 5V","x":510,"y":40,"value":5,"mcuPin":0,"mcuInst":0,"dbKey":"DS:LM7805"},
+    {"id":11,"type":5,"label":"100nF Dec 5V","x":630,"y":40,"value":1e-07,"mcuPin":0,"mcuInst":0},
+    {"id":12,"type":27,"label":"AMS1117 3.3V","x":510,"y":140,"value":3.3,"mcuPin":0,"mcuInst":0,"dbKey":"DS:AMS1117-3.3"},
+    {"id":13,"type":5,"label":"100nF Dec 3.3V","x":630,"y":140,"value":1e-07,"mcuPin":0,"mcuInst":0},
+    {"id":14,"type":27,"label":"LDO 1.8V","x":510,"y":240,"value":1.8,"mcuPin":0,"mcuInst":0},
+    {"id":15,"type":5,"label":"100nF Dec 1.8V","x":630,"y":240,"value":1e-07,"mcuPin":0,"mcuInst":0},
+    {"id":16,"type":3,"label":"STM_GP0","x":60,"y":170,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":17,"type":4,"label":"220 Ohm","x":180,"y":170,"value":220,"mcuPin":0,"mcuInst":0},
+    {"id":18,"type":7,"label":"3.3V Heartbeat","x":300,"y":170,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":19,"type":3,"label":"AVR_GP1_5V","x":60,"y":250,"value":0,"mcuPin":1,"mcuInst":1},
+    {"id":20,"type":3,"label":"STM_GP2_3V3","x":330,"y":250,"value":0,"mcuPin":2,"mcuInst":0},
+    {"id":21,"type":22,"label":"BSS138 LShift","x":200,"y":250,"value":1.5,"mcuPin":0,"mcuInst":0},
+    {"id":22,"type":4,"label":"Rpu 10k 5V","x":120,"y":310,"value":10000,"mcuPin":0,"mcuInst":0},
+    {"id":23,"type":4,"label":"Rpu 10k 3V3","x":280,"y":310,"value":10000,"mcuPin":0,"mcuInst":0},
+    {"id":24,"type":3,"label":"STM_GP3_3V3","x":60,"y":360,"value":0,"mcuPin":3,"mcuInst":0},
+    {"id":25,"type":4,"label":"1k Limit","x":180,"y":360,"value":1000,"mcuPin":0,"mcuInst":0},
+    {"id":26,"type":20,"label":"1.8V Clamp","x":280,"y":390,"value":1.8,"mcuPin":0,"mcuInst":0},
+    {"id":27,"type":3,"label":"ESP_GP4_1V8","x":350,"y":360,"value":0,"mcuPin":4,"mcuInst":2},
+    {"id":28,"type":3,"label":"ESP_GP5_1V8","x":440,"y":360,"value":0,"mcuPin":5,"mcuInst":2},
+    {"id":29,"type":4,"label":"1k Base","x":530,"y":360,"value":1000,"mcuPin":0,"mcuInst":0},
+    {"id":30,"type":10,"label":"2N2222 Driver","x":620,"y":360,"value":150,"mcuPin":0,"mcuInst":0,"dbKey":"DS:2N2222"},
+    {"id":31,"type":11,"label":"5V Fan","x":720,"y":320,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":32,"type":12,"label":"Status Tone","x":720,"y":400,"value":0,"mcuPin":0,"mcuInst":0}
+  ],
+  "mcus": [
+    {"inst":0,"mcuId":"stm32f407vg","label":"STM32F4 (3.3V)","vdd":3.3,"x":-190,"y":20},
+    {"inst":1,"mcuId":"atmega328p","label":"ATmega328P (5V)","vdd":5,"x":-190,"y":220},
+    {"inst":2,"mcuId":"esp32c3","label":"ESP32-C3 (1.8V)","vdd":1.8,"x":-190,"y":420}
+  ],
+  "wires": [
+    {"a":1,"pa":0,"b":2,"pb":0},
+    {"a":2,"pa":1,"b":3,"pb":0},
+    {"a":3,"pa":1,"b":4,"pb":0},
+    {"a":6,"pa":0,"b":7,"pb":0},
+    {"a":7,"pa":1,"b":5,"pb":0},
+    {"a":7,"pa":2,"b":8,"pb":0},
+    {"a":7,"pa":3,"b":8,"pb":1},
+    {"a":8,"pa":3,"b":5,"pb":0},
+    {"a":8,"pa":2,"b":9,"pb":0},
+    {"a":9,"pa":1,"b":5,"pb":0},
+    {"a":8,"pa":2,"b":10,"pb":0},
+    {"a":10,"pa":2,"b":5,"pb":0},
+    {"a":10,"pa":1,"b":11,"pb":0},
+    {"a":11,"pa":1,"b":5,"pb":0},
+    {"a":8,"pa":2,"b":12,"pb":0},
+    {"a":12,"pa":2,"b":5,"pb":0},
+    {"a":12,"pa":1,"b":13,"pb":0},
+    {"a":13,"pa":1,"b":5,"pb":0},
+    {"a":8,"pa":2,"b":14,"pb":0},
+    {"a":14,"pa":2,"b":5,"pb":0},
+    {"a":14,"pa":1,"b":15,"pb":0},
+    {"a":15,"pa":1,"b":5,"pb":0},
+    {"a":16,"pa":0,"b":17,"pb":0},
+    {"a":17,"pa":1,"b":18,"pb":0},
+    {"a":18,"pa":1,"b":5,"pb":0},
+    {"a":12,"pa":1,"b":21,"pb":0},
+    {"a":20,"pa":0,"b":21,"pb":2},
+    {"a":19,"pa":0,"b":21,"pb":1},
+    {"a":10,"pa":1,"b":22,"pb":0},
+    {"a":22,"pa":1,"b":19,"pb":0},
+    {"a":12,"pa":1,"b":23,"pb":0},
+    {"a":23,"pa":1,"b":20,"pb":0},
+    {"a":24,"pa":0,"b":25,"pb":0},
+    {"a":25,"pa":1,"b":27,"pb":0},
+    {"a":26,"pa":1,"b":27,"pb":0},
+    {"a":26,"pa":0,"b":5,"pb":0},
+    {"a":28,"pa":0,"b":29,"pb":0},
+    {"a":29,"pa":1,"b":30,"pb":0},
+    {"a":30,"pa":2,"b":5,"pb":0},
+    {"a":10,"pa":1,"b":31,"pb":0},
+    {"a":31,"pa":1,"b":30,"pb":1},
+    {"a":10,"pa":1,"b":32,"pb":0},
+    {"a":32,"pa":1,"b":30,"pb":1}
+  ]
+}
+]]></bopckt_json>
+  </circuit>
+  <hid_matrix enabled="false" rows="4" cols="4" diode="COL2ROW" active_low="true">
+    <row_pins />
+    <col_pins />
+  </hid_matrix>
+</bopcore_project>

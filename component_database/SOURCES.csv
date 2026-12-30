@@ -1,0 +1,42 @@
+source,commit,commit_date
+https://github.com/tshort/OpenDSS,5005c668a72d20775f4c2d060feebb2866ba1d38,2017-12-19
+https://github.com/thiagoralves/OpenPLC_Editor,2b4add40ec9bdb84d0768503ce26a6b7517268ba,2025-11-06
+https://github.com/thiagoralves/OpenPLC_v3,b5d41356dab4aeadca0dd7ca64ba542f870b595d,2026-04-04
+https://github.com/STMicroelectronics/STM32_open_pin_data,45c04599e2e0a788c5ed9b6218dc5a28a36041f7,2026-11-16
+https://github.com/YosysHQ/apicula,2b32dffbbb0cb0d88b0b3f5e62e5e819d1f0889a,2026-12-22
+https://github.com/cmsis-svd/cmsis-svd-data,c65f8551e57c770344d229dcaa0bf838fa29aff4,2025-01-05
+https://github.com/dss-extensions/dss_capi,f5728aec36becd20c19ad2dfc98fa8cf181f8835,2024-07-11
+https://github.com/thiagoralves/editor,6a8e930a914e4421e8fa05966b31eb371b439243,2025-12-21
+https://github.com/espressif/esp-idf,a49e5531691ca5205c2bba87236967e0823f00cd,2026-12-28
+https://github.com/cenit/FEMM,7d9e8ed90772ddb939a3256f976e231bcb5cca97,2024-11-15
+https://github.com/YosysHQ/icestorm,3e2956fe3bb7d216d3e796a3ad5e8e122b7ae1a7,2026-12-13
+https://github.com/KiCad/kicad-symbols,4e17d7595f9691d45d97aea8ad64572652fb5bed,2020-10-02
+https://github.com/logisim-evolution/logisim-evolution,8c6ad1bcb4e8a84c871d218990b968cdfa5163a2,2026-12-28
+https://github.com/thiagoralves/matiec,75d6e82cce5bc8b98ce03a417b106884cbb7ebb5,2025-11-05
+https://github.com/thliebig/openEMS-Project,01ee7300a881f32a92ba9de5fdbcf3f037845013,2026-12-28
+https://github.com/thliebig/openEMS,ee3722d92578411be1b628ba44efaaa6472cf47e,2026-12-28
+https://github.com/e2nIEE/pandapower,9860f086ccfa9b3a578b5a7c5c6a536e832fa183,2026-12-07
+https://github.com/platformio/platform-atmelavr,5da4930a978700ecc9bffcf56c5fbeb930c25611,2026-06-23
+https://github.com/platformio/platform-atmelsam,907502de356784ddd52ba27b036e804ace6f9f3c,2026-11-30
+https://github.com/platformio/platform-espressif32,210dcffb6f207dfd7a571b54d0f0edc5c8728f12,2026-11-30
+https://github.com/platformio/platform-espressif8266,668c2a2e4f16bd83b6c812f1ee0605c62b3ce2d2,2025-09-08
+https://github.com/platformio/platform-freescalekinetis,2ac976aa04498364c86ad203837a72ac4daa9e4e,2026-11-30
+https://github.com/platformio/platform-microchippic32,f6e89308da11cfe35d7534696bf01abf3f442461,2023-03-20
+https://github.com/platformio/platform-nordicnrf52,114c8679d8c4e9f437d73bb4c3fa6aaf31cf217b,2026-11-30
+https://github.com/platformio/platform-nxplpc,ab845f48f8ab6ccb06127edabd8451e9f907fd96,2026-11-30
+https://github.com/maxgerhardt/platform-raspberrypi,b106a2793bfc7d17ad6914f17bc8c8e2ddafb723,2026-12-05
+https://github.com/platformio/platform-siliconlabsefm32,0ff224dfa8507607a0b190d66188fe285c586615,2026-11-30
+https://github.com/platformio/platform-ststm32,2511be616bfb91936b42f7446d21150e4aba0f8b,2026-12-29
+https://github.com/platformio/platform-ststm8,c6af4c1dde4024905613b08dac13a591894ea79f,2022-05-31
+https://github.com/platformio/platform-teensy,936d8e3b32f29bd3c0e7203e1b8881af18ded0f7,2026-11-30
+https://github.com/platformio/platform-timsp430,ba37e42877813fe57f29f605e7a7fe6f71c68d91,2023-03-20
+https://github.com/platformio/platformio-docs,b4614a32b1c861520f70f2f1704a0c346aba8b6a,2026-12-28
+https://github.com/f4pga/prjxray-db,0a0addedd73e7e4139d52a6d8db4258763e0f1f3,2021-12-14
+https://github.com/ra3xdh/qucs_s,b7836a9a522b54806f8e097aabc294c343fe71c5,2026-12-29
+https://github.com/wokwi/wokwi-docs,79f6bb8d254913881c92d4f91d6162158fbd64af,2026-12-20
+https://github.com/wokwi/wokwi-elements,34a216f66ec3b862c57e52d2232a9e39b108a4c7,2026-12-17
+https://github.com/YosysHQ/yosys,ad144c7065c262b0fc5efa8cfab6f8c642a44183,2026-12-28
+Ubuntu package kicad-symbols_7.0.11-1_all.deb,,
+Ubuntu package kicad-doc-en_7.0.11+dfsg-1build4_all.deb,,
+Ubuntu package ngspice-doc_42+ds-3build1_all.deb,,
+Ubuntu package simulide_1.1.0 (data files),,

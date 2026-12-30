@@ -46,12 +46,19 @@ if (Test-Path "windows\drivers") {
     Copy-Item "windows\drivers\*" -Destination "$releaseDir\Drivers" -Recurse -Force
 }
 if (Test-Path "build\toolchains") {
-    New-Item -ItemType Directory -Force -Path "$releaseDir\Toolchains" | Out-Null
-    Copy-Item "build\toolchains\*" -Destination "$releaseDir\Toolchains" -Recurse -Force
+    Write-Host "Packing toolchains into toolchains.zip for fast MSI installation..."
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $toolchainsZip = (Resolve-Path $releaseDir).Path + "\toolchains.zip"
+    if (Test-Path $toolchainsZip) { Remove-Item $toolchainsZip -Force }
+    [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path "build\toolchains").Path, $toolchainsZip, [System.IO.Compression.CompressionLevel]::NoCompression, $false)
 }
 if (Test-Path "component_database\components.sqlite") {
     New-Item -ItemType Directory -Force -Path "$releaseDir\component_database" | Out-Null
     Copy-Item "component_database\components.sqlite" -Destination "$releaseDir\component_database\components.sqlite" -Force
+}
+if (Test-Path "samples") {
+    New-Item -ItemType Directory -Force -Path "$releaseDir\samples" | Out-Null
+    Copy-Item "samples\*" -Destination "$releaseDir\samples" -Recurse -Force
 }
 
 $outputMsiName = "BopCore_v${appVersion}_Setup.msi"
@@ -108,7 +115,7 @@ $cscPath = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if (-not (Test-Path $cscPath)) {
     Write-Error "C# compiler (csc.exe) not found at $cscPath"
 }
-& $cscPath /target:library /out:"build\BrowseFolderCA.dll" /r:"$wixToolsDir\sdk\Microsoft.Deployment.WindowsInstaller.dll" /r:System.Windows.Forms.dll "windows\installer\BrowseFolderCA.cs"
+& $cscPath /target:library /out:"build\BrowseFolderCA.dll" /r:"$wixToolsDir\sdk\Microsoft.Deployment.WindowsInstaller.dll" /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "windows\installer\BrowseFolderCA.cs"
 if ($LASTEXITCODE -ne 0) {
     throw "csc.exe failed to compile BrowseFolderCA.cs."
 }
@@ -152,7 +159,9 @@ $uiEventDeletes = @(
     # WixUI_InstallDir normally routes this button to VerifyReadyDlg. Route
     # fresh installs to CustomVerifyReadyDlg, which contains the shortcut
     # choices, while leaving maintenance and uninstall on the stock dialog.
-    "DELETE FROM ``ControlEvent`` WHERE ``Dialog_``='InstallDirDlg' AND ``Control_``='Next' AND ``Event``='NewDialog' AND ``Argument``='VerifyReadyDlg'"
+    "DELETE FROM ``ControlEvent`` WHERE ``Dialog_``='InstallDirDlg' AND ``Control_``='Next' AND ``Event``='NewDialog' AND ``Argument``='VerifyReadyDlg'",
+    # Skip WelcomeDlg when an existing installation is detected (CustomUpdateDlg is shown instead).
+    "UPDATE ``InstallUISequence`` SET ``Condition``='NOT Installed AND NOT WIX_UPGRADE_DETECTED' WHERE ``Action``='WelcomeDlg'"
 )
 
 foreach ($sql in $uiEventDeletes) {
