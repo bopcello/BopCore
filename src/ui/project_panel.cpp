@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+
 #include <commctrl.h>
 #include <commdlg.h>
 
@@ -13,6 +14,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace bopcore {
 
@@ -28,9 +30,20 @@ enum {
   IDC_PM_SAVE_BOPPROJ_BTN,
   IDC_PM_EXPORT_SPICE_BTN,
   IDC_PM_MATRIX_ENABLE,
+  IDC_PM_INPUT_MODE,
+  IDC_PM_MIDI_DEV,
+  IDC_PM_MAT_ROWS,
+  IDC_PM_MAT_COLS,
+  IDC_PM_MAT_DIODE,
+  IDC_PM_APPLY_MAT_BTN,
+  IDC_PM_KEY_LIST,
+  IDC_PM_CAPTURE_KEY_BTN,
+  IDC_PM_ADD_KEY_BTN,
+  IDC_PM_REMOVE_KEY_BTN,
+  IDC_PM_CLEAR_KEY_BTN,
   IDC_PM_CLOSE_BTN,
   IDC_PM_STATUS,
-  IDC_PM_KEY_BASE = 7100 // +0..15 for 4x4 virtual matrix keypad
+  IDT_PM_POLL = 7201
 };
 
 struct PmState {
@@ -46,12 +59,70 @@ struct PmState {
   HWND hPinList = nullptr;
   HWND hUrlEdit = nullptr;
   HWND hMatCheck = nullptr;
+  HWND hModeCombo = nullptr;
+  HWND hMidiCombo = nullptr;
+  HWND hRowsEdit = nullptr;
+  HWND hColsEdit = nullptr;
+  HWND hDiodeCombo = nullptr;
+  HWND hKeyList = nullptr;
+  HWND hCaptureBtn = nullptr;
   HWND hStatus = nullptr;
-  HWND hKeyBtns[16]{};
   HFONT hFont = nullptr;
   HFONT hFontMono = nullptr;
   bool done = false;
+  bool capturing = false;
+  int captureTargetIdx = -1;
 };
+
+int modeToComboIdx(const std::string &mode) {
+  if (mode == "custom_matrix")
+    return 1;
+  if (mode == "preset_sat75")
+    return 2;
+  if (mode == "preset_broccoli")
+    return 3;
+  if (mode == "preset_skyway96")
+    return 4;
+  return 0; // direct
+}
+
+void populateKeyList(PmState *st) {
+  if (!st || !st->project)
+    return;
+  const auto &hm = st->project->hidMatrix;
+  ListView_DeleteAllItems(st->hKeyList);
+  for (size_t i = 0; i < hm.keys.size(); ++i) {
+    const auto &k = hm.keys[i];
+    LVITEMA it{};
+    it.mask = LVIF_TEXT;
+    it.iItem = static_cast<int>(i);
+    it.pszText = const_cast<char *>(k.label.c_str());
+    ListView_InsertItem(st->hKeyList, &it);
+
+    std::string target;
+    if (hm.mode == "direct") {
+      target = k.directPin.empty() ? "-" : k.directPin;
+    } else {
+      target = "R" + std::to_string(k.row) + "C" + std::to_string(k.col);
+    }
+    ListView_SetItemText(st->hKeyList, static_cast<int>(i), 1,
+                         const_cast<char *>(target.c_str()));
+
+    std::string keyName = KeyboardMatrix::vkToName(k.hostVk);
+    if (k.midiNote >= 0) {
+      if (keyName == "-")
+        keyName = "MIDI " + KeyboardMatrix::midiNoteToName(k.midiNote);
+      else
+        keyName += " / " + KeyboardMatrix::midiNoteToName(k.midiNote);
+    }
+    ListView_SetItemText(st->hKeyList, static_cast<int>(i), 2,
+                         const_cast<char *>(keyName.c_str()));
+
+    bool down = st->matrix && st->matrix->isMappingPressed(i);
+    ListView_SetItemText(st->hKeyList, static_cast<int>(i), 3,
+                         const_cast<char *>(down ? "ON" : "."));
+  }
+}
 
 void refreshPmView(PmState *st) {
   if (!st || !st->project)
@@ -112,21 +183,21 @@ void refreshPmView(PmState *st) {
     SetWindowTextA(st->hUrlEdit, urls[0].url.c_str());
   }
 
+  const auto &hm = st->project->hidMatrix;
   SendMessageA(st->hMatCheck, BM_SETCHECK,
-               st->project->hidMatrix.enabled ? BST_CHECKED : BST_UNCHECKED, 0);
-  for (int i = 0; i < 16; ++i) {
-    int r = i / 4, c = i % 4;
-    std::string lbl = "K";
-    for (const auto &k : st->project->hidMatrix.keys) {
-      if (k.row == r && k.col == c) {
-        lbl = k.label;
-        break;
-      }
-    }
-    bool down = st->matrix && st->matrix->isKeyPressed(r, c);
-    std::string txt = down ? ("[" + lbl + "]") : lbl;
-    SetWindowTextA(st->hKeyBtns[i], txt.c_str());
-  }
+               hm.enabled ? BST_CHECKED : BST_UNCHECKED, 0);
+  SendMessageA(st->hModeCombo, CB_SETCURSEL, modeToComboIdx(hm.mode), 0);
+
+  char buf[16];
+  std::snprintf(buf, sizeof(buf), "%d", hm.rows);
+  SetWindowTextA(st->hRowsEdit, buf);
+  std::snprintf(buf, sizeof(buf), "%d", hm.cols);
+  SetWindowTextA(st->hColsEdit, buf);
+  int diodeSel =
+      (hm.diodeDir == "ROW2COL") ? 1 : (hm.diodeDir == "NONE" ? 2 : 0);
+  SendMessageA(st->hDiodeCombo, CB_SETCURSEL, diodeSel, 0);
+
+  populateKeyList(st);
 }
 
 LRESULT CALLBACK PmDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -154,7 +225,7 @@ LRESULT CALLBACK PmDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 
     st->hSummary = CreateWindowExA(
         WS_EX_CLIENTEDGE, "EDIT", "",
-        WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY, 12, 10, 880, 74,
+        WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY, 12, 10, 960, 74,
         hwnd, reinterpret_cast<HMENU>(IDC_PM_SUMMARY), nullptr, nullptr);
     setF(st->hSummary, true);
 
@@ -179,7 +250,7 @@ LRESULT CALLBACK PmDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         nullptr, nullptr);
     setF(bImpDs);
     HWND bCls = CreateWindowA(
-        "BUTTON", "Close", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON, 816, 92,
+        "BUTTON", "Close", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON, 896, 92,
         76, 26, hwnd, reinterpret_cast<HMENU>(IDC_PM_CLOSE_BTN), nullptr,
         nullptr);
     setF(bCls);
@@ -191,26 +262,26 @@ LRESULT CALLBACK PmDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     setF(lblUrl);
     st->hUrlEdit = CreateWindowExA(
         WS_EX_CLIENTEDGE, "EDIT", "", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
-        138, 125, 632, 23, hwnd, reinterpret_cast<HMENU>(IDC_PM_URL_EDIT),
+        138, 125, 712, 23, hwnd, reinterpret_cast<HMENU>(IDC_PM_URL_EDIT),
         nullptr, nullptr);
     setF(st->hUrlEdit, true);
     HWND bDl = CreateWindowA(
-        "BUTTON", "Download", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 776, 124,
+        "BUTTON", "Download", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 856, 124,
         116, 25, hwnd, reinterpret_cast<HMENU>(IDC_PM_DL_URL_BTN), nullptr,
         nullptr);
     setF(bDl);
 
-    // Pinout & Datasheet ListView (left 640px)
+    // Pinout & Datasheet ListView (left 596px)
     st->hPinList = CreateWindowExA(
         WS_EX_CLIENTEDGE, WC_LISTVIEWA, "",
-        WS_CHILD | WS_VISIBLE | LVS_REPORT | LVS_SINGLESEL, 12, 158, 636, 310,
+        WS_CHILD | WS_VISIBLE | LVS_REPORT | LVS_SINGLESEL, 12, 158, 596, 336,
         hwnd, reinterpret_cast<HMENU>(IDC_PM_PIN_LIST), nullptr, nullptr);
     ListView_SetExtendedListViewStyle(st->hPinList,
                                       LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES);
     setF(st->hPinList);
     const char *cols[] = {"Pin",          "Name",     "Aliases",
                           "Capabilities", "ADC Spec", "Tol"};
-    int widths[] = {40, 74, 128, 224, 110, 48};
+    int widths[] = {40, 72, 118, 208, 108, 44};
     for (int i = 0; i < 6; ++i) {
       LVCOLUMNA c{};
       c.mask = LVCF_TEXT | LVCF_WIDTH;
@@ -219,62 +290,356 @@ LRESULT CALLBACK PmDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
       ListView_InsertColumn(st->hPinList, i, &c);
     }
 
-    // Right pane: Keyboard Matrix Virtual Keypad (4x4)
+    // Right pane: Direct Host Key / MIDI / Custom Matrix Controller
+    int rx = 620;
+    int rw = 352;
     st->hMatCheck = CreateWindowA(
-        "BUTTON", "Enable 4x4 Keyboard Matrix",
-        WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX, 662, 158, 230, 22, hwnd,
+        "BUTTON", "Enable Host Key / MIDI Input to MCU",
+        WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX, rx, 158, rw, 22, hwnd,
         reinterpret_cast<HMENU>(IDC_PM_MATRIX_ENABLE), nullptr, nullptr);
     setF(st->hMatCheck);
 
-    HWND lblMat = CreateWindowA(
-        "STATIC", "4x4 Keypad\r\n(Rows P0.0-P0.3, Cols P0.4-P0.7):",
-        WS_CHILD | WS_VISIBLE, 662, 184, 230, 34, hwnd, nullptr, nullptr,
-        nullptr);
-    setF(lblMat);
+    HWND lblMode =
+        CreateWindowA("STATIC", "Mode / PCB Preset:", WS_CHILD | WS_VISIBLE, rx,
+                      184, 124, 20, hwnd, nullptr, nullptr, nullptr);
+    setF(lblMode);
+    st->hModeCombo = CreateWindowA(
+        "COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST, rx + 124, 180,
+        rw - 124, 200, hwnd, reinterpret_cast<HMENU>(IDC_PM_INPUT_MODE),
+        nullptr, nullptr);
+    setF(st->hModeCombo);
+    SendMessageA(st->hModeCombo, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>("Direct Host Input (1:1 GPIO)"));
+    SendMessageA(st->hModeCombo, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>("Custom Assigned Matrix"));
+    SendMessageA(
+        st->hModeCombo, CB_ADDSTRING, 0,
+        reinterpret_cast<LPARAM>("Satisfaction75 Rev2 (5x15 COL2ROW)"));
+    SendMessageA(st->hModeCombo, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>("Broccoli Board (9x10 COL2ROW)"));
+    SendMessageA(st->hModeCombo, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>("SKYWAY-96 (6x19 COL2ROW)"));
 
-    for (int i = 0; i < 16; ++i) {
-      int r = i / 4, c = i % 4;
-      st->hKeyBtns[i] = CreateWindowA(
-          "BUTTON", "K", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 662 + c * 56,
-          224 + r * 48, 52, 42, hwnd,
-          reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_PM_KEY_BASE + i)),
-          nullptr, nullptr);
-      setF(st->hKeyBtns[i]);
+    HWND lblMidi =
+        CreateWindowA("STATIC", "MIDI Input:", WS_CHILD | WS_VISIBLE, rx, 212,
+                      82, 20, hwnd, nullptr, nullptr, nullptr);
+    setF(lblMidi);
+    st->hMidiCombo = CreateWindowA(
+        "COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST, rx + 82, 208,
+        rw - 82, 180, hwnd, reinterpret_cast<HMENU>(IDC_PM_MIDI_DEV), nullptr,
+        nullptr);
+    setF(st->hMidiCombo);
+    SendMessageA(st->hMidiCombo, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>("(None)"));
+    auto midiDevs = KeyboardMatrix::listMidiInputDevices();
+    for (const auto &dn : midiDevs) {
+      SendMessageA(st->hMidiCombo, CB_ADDSTRING, 0,
+                   reinterpret_cast<LPARAM>(dn.c_str()));
+    }
+    int selMidi = 0;
+    if (st->project && st->project->hidMatrix.midiDeviceIdx >= 0 &&
+        st->project->hidMatrix.midiDeviceIdx <
+            static_cast<int>(midiDevs.size()))
+      selMidi = st->project->hidMatrix.midiDeviceIdx + 1;
+    SendMessageA(st->hMidiCombo, CB_SETCURSEL, selMidi, 0);
+
+    // Custom Matrix dimensions row
+    HWND lblR = CreateWindowA("STATIC", "R:", WS_CHILD | WS_VISIBLE, rx, 240,
+                              18, 20, hwnd, nullptr, nullptr, nullptr);
+    setF(lblR);
+    st->hRowsEdit = CreateWindowExA(
+        WS_EX_CLIENTEDGE, "EDIT", "4", WS_CHILD | WS_VISIBLE | ES_NUMBER,
+        rx + 20, 237, 36, 22, hwnd, reinterpret_cast<HMENU>(IDC_PM_MAT_ROWS),
+        nullptr, nullptr);
+    setF(st->hRowsEdit, true);
+    HWND lblC = CreateWindowA("STATIC", "C:", WS_CHILD | WS_VISIBLE, rx + 64,
+                              240, 18, 20, hwnd, nullptr, nullptr, nullptr);
+    setF(lblC);
+    st->hColsEdit = CreateWindowExA(
+        WS_EX_CLIENTEDGE, "EDIT", "4", WS_CHILD | WS_VISIBLE | ES_NUMBER,
+        rx + 84, 237, 36, 22, hwnd, reinterpret_cast<HMENU>(IDC_PM_MAT_COLS),
+        nullptr, nullptr);
+    setF(st->hColsEdit, true);
+    st->hDiodeCombo = CreateWindowA(
+        "COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST, rx + 128, 237,
+        114, 140, hwnd, reinterpret_cast<HMENU>(IDC_PM_MAT_DIODE), nullptr,
+        nullptr);
+    setF(st->hDiodeCombo);
+    SendMessageA(st->hDiodeCombo, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>("COL2ROW"));
+    SendMessageA(st->hDiodeCombo, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>("ROW2COL"));
+    SendMessageA(st->hDiodeCombo, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>("NONE"));
+    HWND bApplyMat = CreateWindowA(
+        "BUTTON", "Apply", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, rx + 250, 236,
+        102, 24, hwnd, reinterpret_cast<HMENU>(IDC_PM_APPLY_MAT_BTN), nullptr,
+        nullptr);
+    setF(bApplyMat);
+
+    // Key / MIDI Mapping ListView
+    st->hKeyList = CreateWindowExA(
+        WS_EX_CLIENTEDGE, WC_LISTVIEWA, "",
+        WS_CHILD | WS_VISIBLE | LVS_REPORT | LVS_SINGLESEL, rx, 266, rw, 196,
+        hwnd, reinterpret_cast<HMENU>(IDC_PM_KEY_LIST), nullptr, nullptr);
+    ListView_SetExtendedListViewStyle(st->hKeyList,
+                                      LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES);
+    setF(st->hKeyList, true);
+    const char *kcols[] = {"Label", "Pin/RC", "Host Key/MIDI", "State"};
+    int kwidths[] = {68, 74, 152, 50};
+    for (int i = 0; i < 4; ++i) {
+      LVCOLUMNA c{};
+      c.mask = LVCF_TEXT | LVCF_WIDTH;
+      c.pszText = const_cast<char *>(kcols[i]);
+      c.cx = kwidths[i];
+      ListView_InsertColumn(st->hKeyList, i, &c);
     }
 
-    st->hStatus = CreateWindowA(
-        "STATIC", "Ready.", WS_CHILD | WS_VISIBLE, 12, 476, 880, 20, hwnd,
-        reinterpret_cast<HMENU>(IDC_PM_STATUS), nullptr, nullptr);
+    st->hCaptureBtn = CreateWindowA(
+        "BUTTON", "Capture Key", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, rx, 468,
+        98, 26, hwnd, reinterpret_cast<HMENU>(IDC_PM_CAPTURE_KEY_BTN), nullptr,
+        nullptr);
+    setF(st->hCaptureBtn);
+    HWND bAdd = CreateWindowA(
+        "BUTTON", "Add", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, rx + 104, 468,
+        74, 26, hwnd, reinterpret_cast<HMENU>(IDC_PM_ADD_KEY_BTN), nullptr,
+        nullptr);
+    setF(bAdd);
+    HWND bRem = CreateWindowA(
+        "BUTTON", "Remove", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, rx + 184,
+        468, 80, 26, hwnd, reinterpret_cast<HMENU>(IDC_PM_REMOVE_KEY_BTN),
+        nullptr, nullptr);
+    setF(bRem);
+    HWND bClr = CreateWindowA(
+        "BUTTON", "Clear", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, rx + 270, 468,
+        82, 26, hwnd, reinterpret_cast<HMENU>(IDC_PM_CLEAR_KEY_BTN), nullptr,
+        nullptr);
+    setF(bClr);
+
+    st->hStatus =
+        CreateWindowA("STATIC",
+                      "Direct host keyboard/MIDI input ready. Select a PCB "
+                      "preset or bind custom keys.",
+                      WS_CHILD | WS_VISIBLE, 12, 502, 960, 20, hwnd,
+                      reinterpret_cast<HMENU>(IDC_PM_STATUS), nullptr, nullptr);
     setF(st->hStatus);
 
     refreshPmView(st);
+    SetTimer(hwnd, IDT_PM_POLL, 60, nullptr);
+    return 0;
+  }
+  case WM_TIMER: {
+    if (wParam == IDT_PM_POLL && st && st->project && st->matrix) {
+      if (st->capturing && st->captureTargetIdx >= 0 &&
+          st->captureTargetIdx <
+              static_cast<int>(st->project->hidMatrix.keys.size())) {
+        int vk = KeyboardMatrix::pollAnyPressedHostVk();
+        int midi = st->matrix->lastMidiNote();
+        auto &km = st->project->hidMatrix
+                       .keys[static_cast<size_t>(st->captureTargetIdx)];
+        if (vk > 0) {
+          km.hostVk = vk;
+          if (km.label == "NEW" || km.label.empty())
+            km.label = KeyboardMatrix::vkToName(vk);
+          st->capturing = false;
+          SetWindowTextA(st->hCaptureBtn, "Capture Key");
+          st->matrix->configure(st->project->hidMatrix, st->ds);
+          st->res.projectModified = true;
+          populateKeyList(st);
+          SetWindowTextA(
+              st->hStatus,
+              ("Bound host key: " + KeyboardMatrix::vkToName(vk)).c_str());
+        } else if (midi >= 0 && st->matrix->isMidiNoteDown(midi)) {
+          km.midiNote = midi;
+          if (km.label == "NEW" || km.label.empty())
+            km.label = KeyboardMatrix::midiNoteToName(midi);
+          st->capturing = false;
+          SetWindowTextA(st->hCaptureBtn, "Capture Key");
+          st->matrix->configure(st->project->hidMatrix, st->ds);
+          st->res.projectModified = true;
+          populateKeyList(st);
+          SetWindowTextA(st->hStatus, ("Bound MIDI note: " +
+                                       KeyboardMatrix::midiNoteToName(midi))
+                                          .c_str());
+        }
+      } else if (st->project->hidMatrix.enabled) {
+        st->matrix->pollHostKeyboard();
+        if (st->engine)
+          st->matrix->applyMatrixSignalsToMcu(st->engine);
+        for (size_t i = 0; i < st->project->hidMatrix.keys.size(); ++i) {
+          bool down = st->matrix->isMappingPressed(i);
+          ListView_SetItemText(st->hKeyList, static_cast<int>(i), 3,
+                               const_cast<char *>(down ? "ON" : "."));
+        }
+      }
+    }
     return 0;
   }
   case WM_COMMAND: {
     int id = LOWORD(wParam);
-    if (id >= IDC_PM_KEY_BASE && id < IDC_PM_KEY_BASE + 16 && st->matrix) {
-      int idx = id - IDC_PM_KEY_BASE;
-      int r = idx / 4, c = idx % 4;
-      bool next = !st->matrix->isKeyPressed(r, c);
-      st->matrix->setKeyPressed(r, c, next);
-      if (st->engine)
-        st->matrix->applyMatrixSignalsToMcu(st->engine);
-      refreshPmView(st);
-      char msgBuf[96];
-      std::snprintf(msgBuf, sizeof(msgBuf),
-                    "Matrix (%d,%d) %s -> applied signal to MCU input pins.", r,
-                    c, next ? "PRESSED" : "RELEASED");
-      SetWindowTextA(st->hStatus, msgBuf);
-      return 0;
-    }
+    int code = HIWORD(wParam);
     if (id == IDC_PM_MATRIX_ENABLE && st->project && st->matrix) {
       bool en = SendMessageA(st->hMatCheck, BM_GETCHECK, 0, 0) == BST_CHECKED;
       st->project->hidMatrix.enabled = en;
       st->matrix->configure(st->project->hidMatrix, st->ds);
       st->res.projectModified = true;
       SetWindowTextA(st->hStatus,
-                     en ? "Keyboard Matrix enabled & coupled to MCU pins."
-                        : "Keyboard Matrix disabled.");
+                     en ? "Host Key/MIDI input enabled & coupled to MCU pins."
+                        : "Host Key/MIDI input disabled.");
+      return 0;
+    }
+    if (id == IDC_PM_INPUT_MODE && code == CBN_SELCHANGE && st->project &&
+        st->matrix) {
+      int sel =
+          static_cast<int>(SendMessageA(st->hModeCombo, CB_GETCURSEL, 0, 0));
+      bool wasEn = st->project->hidMatrix.enabled;
+      int wasMidi = st->project->hidMatrix.midiDeviceIdx;
+      if (sel == 0)
+        st->project->hidMatrix =
+            KeyboardMatrix::createDirectHostPreset(st->project->mcuId);
+      else if (sel == 1) {
+        char rb[16]{}, cb[16]{};
+        GetWindowTextA(st->hRowsEdit, rb, sizeof(rb));
+        GetWindowTextA(st->hColsEdit, cb, sizeof(cb));
+        int r = std::atoi(rb), c = std::atoi(cb);
+        if (r < 1)
+          r = 4;
+        if (c < 1)
+          c = 4;
+        st->project->hidMatrix =
+            KeyboardMatrix::createCustomMatrixPreset(st->project->mcuId, r, c);
+      } else if (sel == 2)
+        st->project->hidMatrix =
+            KeyboardMatrix::createSatisfaction75Preset(st->project->mcuId);
+      else if (sel == 3)
+        st->project->hidMatrix =
+            KeyboardMatrix::createBroccoliBoardPreset(st->project->mcuId);
+      else if (sel == 4)
+        st->project->hidMatrix =
+            KeyboardMatrix::createSkyway96Preset(st->project->mcuId);
+      st->project->hidMatrix.enabled = wasEn;
+      st->project->hidMatrix.midiDeviceIdx = wasMidi;
+      st->matrix->configure(st->project->hidMatrix, st->ds);
+      st->res.projectModified = true;
+      refreshPmView(st);
+      SetWindowTextA(
+          st->hStatus,
+          ("Loaded preset: " + st->project->hidMatrix.presetName).c_str());
+      return 0;
+    }
+    if (id == IDC_PM_MIDI_DEV && code == CBN_SELCHANGE && st->project &&
+        st->matrix) {
+      int sel =
+          static_cast<int>(SendMessageA(st->hMidiCombo, CB_GETCURSEL, 0, 0));
+      st->project->hidMatrix.midiDeviceIdx = (sel <= 0) ? -1 : (sel - 1);
+      st->matrix->configure(st->project->hidMatrix, st->ds);
+      st->res.projectModified = true;
+      SetWindowTextA(st->hStatus, (sel <= 0) ? "MIDI input disabled."
+                                             : "MIDI input device connected.");
+      return 0;
+    }
+    if (id == IDC_PM_APPLY_MAT_BTN && st->project && st->matrix) {
+      char rb[16]{}, cb[16]{};
+      GetWindowTextA(st->hRowsEdit, rb, sizeof(rb));
+      GetWindowTextA(st->hColsEdit, cb, sizeof(cb));
+      int r = std::max(1, std::min(16, std::atoi(rb)));
+      int c = std::max(1, std::min(24, std::atoi(cb)));
+      int dsel =
+          static_cast<int>(SendMessageA(st->hDiodeCombo, CB_GETCURSEL, 0, 0));
+      const char *dd =
+          (dsel == 1) ? "ROW2COL" : (dsel == 2 ? "NONE" : "COL2ROW");
+      st->project->hidMatrix.rows = r;
+      st->project->hidMatrix.cols = c;
+      st->project->hidMatrix.diodeDir = dd;
+      if (st->project->hidMatrix.mode == "direct") {
+        st->project->hidMatrix.mode = "custom_matrix";
+      }
+      auto gp = st->ds.gpioPins();
+      st->project->hidMatrix.rowPins.clear();
+      st->project->hidMatrix.colPins.clear();
+      for (int i = 0; i < r; ++i) {
+        st->project->hidMatrix.rowPins.push_back(
+            static_cast<size_t>(i) < gp.size()
+                ? gp[static_cast<size_t>(i)]->name
+                : ("GPIO" + std::to_string(i)));
+      }
+      for (int i = 0; i < c; ++i) {
+        size_t idx = static_cast<size_t>(r + i);
+        st->project->hidMatrix.colPins.push_back(
+            idx < gp.size() ? gp[idx]->name : ("GPIO" + std::to_string(r + i)));
+      }
+      st->matrix->configure(st->project->hidMatrix, st->ds);
+      st->res.projectModified = true;
+      refreshPmView(st);
+      SetWindowTextA(st->hStatus,
+                     ("Applied custom matrix " + std::to_string(r) + "x" +
+                      std::to_string(c) + " " + dd)
+                         .c_str());
+      return 0;
+    }
+    if (id == IDC_PM_CAPTURE_KEY_BTN && st->project) {
+      int sel = ListView_GetNextItem(st->hKeyList, -1, LVNI_SELECTED);
+      if (sel < 0) {
+        SetWindowTextA(st->hStatus,
+                       "Select a mapping row first, then click Capture Key.");
+        return 0;
+      }
+      st->capturing = !st->capturing;
+      st->captureTargetIdx = sel;
+      SetWindowTextA(st->hCaptureBtn,
+                     st->capturing ? "Listening..." : "Capture Key");
+      SetWindowTextA(st->hStatus,
+                     st->capturing
+                         ? "Press any host keyboard key or MIDI note to bind..."
+                         : "Capture cancelled.");
+      return 0;
+    }
+    if (id == IDC_PM_ADD_KEY_BTN && st->project && st->matrix) {
+      MatrixKeyMapping km;
+      int n = static_cast<int>(st->project->hidMatrix.keys.size());
+      km.row = (st->project->hidMatrix.cols > 0)
+                   ? (n / st->project->hidMatrix.cols) %
+                         std::max(1, st->project->hidMatrix.rows)
+                   : 0;
+      km.col = (st->project->hidMatrix.cols > 0)
+                   ? (n % st->project->hidMatrix.cols)
+                   : n;
+      km.label = "NEW";
+      auto gp = st->ds.gpioPins();
+      if (static_cast<size_t>(n) < gp.size())
+        km.directPin = gp[static_cast<size_t>(n)]->name;
+      else
+        km.directPin = "GPIO" + std::to_string(n);
+      st->project->hidMatrix.keys.push_back(std::move(km));
+      st->matrix->configure(st->project->hidMatrix, st->ds);
+      st->res.projectModified = true;
+      populateKeyList(st);
+      int last = static_cast<int>(st->project->hidMatrix.keys.size()) - 1;
+      ListView_SetItemState(st->hKeyList, last, LVIS_SELECTED | LVIS_FOCUSED,
+                            LVIS_SELECTED | LVIS_FOCUSED);
+      SetWindowTextA(st->hStatus,
+                     "Added mapping row. Click Capture Key to bind.");
+      return 0;
+    }
+    if (id == IDC_PM_REMOVE_KEY_BTN && st->project && st->matrix) {
+      int sel = ListView_GetNextItem(st->hKeyList, -1, LVNI_SELECTED);
+      if (sel >= 0 &&
+          sel < static_cast<int>(st->project->hidMatrix.keys.size())) {
+        st->project->hidMatrix.keys.erase(st->project->hidMatrix.keys.begin() +
+                                          sel);
+        st->matrix->configure(st->project->hidMatrix, st->ds);
+        st->res.projectModified = true;
+        populateKeyList(st);
+        SetWindowTextA(st->hStatus, "Removed selected mapping.");
+      }
+      return 0;
+    }
+    if (id == IDC_PM_CLEAR_KEY_BTN && st->project && st->matrix) {
+      st->project->hidMatrix.keys.clear();
+      st->matrix->configure(st->project->hidMatrix, st->ds);
+      st->res.projectModified = true;
+      populateKeyList(st);
+      SetWindowTextA(st->hStatus, "Cleared all key/MIDI mappings.");
       return 0;
     }
     if (id == IDC_PM_DL_URL_BTN && st->project) {
@@ -423,6 +788,7 @@ LRESULT CALLBACK PmDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     DestroyWindow(hwnd);
     return 0;
   case WM_DESTROY:
+    KillTimer(hwnd, IDT_PM_POLL);
     if (st->hFont)
       DeleteObject(st->hFont);
     if (st->hFontMono)
@@ -460,7 +826,7 @@ ProjectDialogResult showProjectManagerDialog(HWND parent, HINSTANCE hInst,
 
   RECT pr{};
   GetWindowRect(parent, &pr);
-  int w = 920, h = 545;
+  int w = 1000, h = 570;
   EnableWindow(parent, FALSE);
   HWND hwnd = CreateWindowExA(WS_EX_DLGMODALFRAME, "BopCoreProjectMgrDlg",
                               "BopCore - Project Manager",
