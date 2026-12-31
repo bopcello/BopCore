@@ -284,6 +284,9 @@ std::string ProjectManager::toXml(const BopProject &proj) {
 
   pugi::xml_node hm = root.append_child("hid_matrix");
   hm.append_attribute("enabled") = proj.hidMatrix.enabled ? "true" : "false";
+  hm.append_attribute("mode") = proj.hidMatrix.mode.c_str();
+  hm.append_attribute("preset") = proj.hidMatrix.presetName.c_str();
+  hm.append_attribute("midi_dev") = proj.hidMatrix.midiDeviceIdx;
   hm.append_attribute("rows") = proj.hidMatrix.rows;
   hm.append_attribute("cols") = proj.hidMatrix.cols;
   hm.append_attribute("diode") = proj.hidMatrix.diodeDir.c_str();
@@ -303,6 +306,10 @@ std::string ProjectManager::toXml(const BopProject &proj) {
       kn.append_attribute("col") = k.col;
       kn.append_attribute("label") = k.label.c_str();
       kn.append_attribute("host_vk") = k.hostVk;
+      kn.append_attribute("midi_note") = k.midiNote;
+      if (!k.directPin.empty()) {
+        kn.append_attribute("direct_pin") = k.directPin.c_str();
+      }
     }
   }
 
@@ -428,8 +435,12 @@ bool ProjectManager::fromXml(const std::string &xmlText, BopProject &outProj,
   pugi::xml_node hm = root.child("hid_matrix");
   if (hm) {
     p.hidMatrix.enabled = hm.attribute("enabled").as_bool(false);
-    p.hidMatrix.rows = hm.attribute("rows").as_int(4);
-    p.hidMatrix.cols = hm.attribute("cols").as_int(4);
+    p.hidMatrix.mode = hm.attribute("mode").as_string("direct");
+    p.hidMatrix.presetName =
+        hm.attribute("preset").as_string("Direct Host Input");
+    p.hidMatrix.midiDeviceIdx = hm.attribute("midi_dev").as_int(-1);
+    p.hidMatrix.rows = hm.attribute("rows").as_int(1);
+    p.hidMatrix.cols = hm.attribute("cols").as_int(1);
     p.hidMatrix.diodeDir = hm.attribute("diode").as_string("COL2ROW");
     p.hidMatrix.activeLow = hm.attribute("active_low").as_bool(true);
     p.hidMatrix.rowPins = splitCsvList(hm.child("row_pins").text().as_string());
@@ -440,6 +451,8 @@ bool ProjectManager::fromXml(const std::string &xmlText, BopProject &outProj,
       km.col = kn.attribute("col").as_int(0);
       km.label = kn.attribute("label").as_string();
       km.hostVk = kn.attribute("host_vk").as_int(0);
+      km.midiNote = kn.attribute("midi_note").as_int(-1);
+      km.directPin = kn.attribute("direct_pin").as_string();
       p.hidMatrix.keys.push_back(std::move(km));
     }
   }

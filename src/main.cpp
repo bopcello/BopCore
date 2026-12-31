@@ -25,6 +25,8 @@
 #include "circuit/ngspice_backend.h"
 #include "core/catalog.h"
 #include "core/compiler_runner.h"
+#include "core/component_db.h"
+#include "core/debug_controller.h"
 #include "core/industry_importer.h"
 #include "core/lang_handler.h"
 #include "core/mcu_engine.h"
@@ -93,6 +95,13 @@ enum {
   ID_DBG_RUN_CURSOR,
   ID_DBG_TOGGLE_BP,
   ID_DBG_CLEAR_BP,
+  ID_DBG_MODE,
+  ID_DBG_REG_TRACE,
+  ID_DBG_BP_WATCH,
+  ID_DBG_BITFIELDS,
+  ID_DBG_EXEC_TRACE,
+  ID_DBG_PROFILER,
+  ID_DBG_SNAPSHOTS,
 
   ID_PERIPH_GPIO = 1401,
   ID_PERIPH_SRAM,
@@ -146,6 +155,13 @@ enum {
   ID_CTRL_SPEED_COMBO,
   ID_CTRL_STATUSBAR,
   ID_CTRL_TOOLBAR,
+  ID_CTRL_LEFT_TABS,
+  ID_CTRL_TRACE_FILTER,
+  ID_CTRL_TRACE_CLEAR,
+  ID_CTRL_TRACE_COPY,
+  ID_CTRL_TRACE_LIST,
+  ID_CTRL_TRACE_INFO,
+  ID_CTRL_EXPLORER_TREE,
 
   TIMER_RUN = 3001
 };
@@ -175,6 +191,18 @@ static HWND g_hwndMain = nullptr;
 static HWND g_hwndStatus = nullptr;
 static HWND g_hwndEditor = nullptr;
 static HWND g_hwndRegView = nullptr;
+static HWND g_hwndLeftTabs = nullptr;
+static int g_leftActiveTab = 0; // 0=Registers, 1=Trace, 2=Explorer
+static HWND g_hwndTracePane = nullptr;
+static HWND g_hwndTraceFilter = nullptr;
+static HWND g_hwndTraceClearBtn = nullptr;
+static HWND g_hwndTraceCopyBtn = nullptr;
+static HWND g_hwndTraceList = nullptr;
+static HWND g_hwndTraceInfo = nullptr;
+static uint64_t g_lastTraceUiVersion = UINT64_MAX;
+static HWND g_hwndExplorerTree = nullptr;
+static std::unordered_map<HTREEITEM, int> g_explorerSourceItemMap;
+static HTREEITEM g_explorerStartupItem = nullptr;
 static HWND g_hwndRegEdit = nullptr;
 static HWND g_hwndRegWriteBtn = nullptr;
 static WNDPROC g_origRegEditProc = nullptr;
@@ -327,15 +355,340 @@ static bool g_startupRun = false;
 static std::unordered_map<uint32_t, int> g_addrToLineMap;
 static std::unordered_map<int, uint32_t> g_lineToAddrMap;
 static std::unordered_set<uint32_t> g_breakpoints;
+static bopcore::DebugController g_debugCtrl;
 static std::string g_currentFile;
 static bool g_dirty = false;
 static bool g_running = false;
+static bool g_debugMode = false;
+
+static void syncDebugHookAttachment() {
+  bopcore::IDebugHook *hook = g_debugMode ? &g_debugCtrl : nullptr;
+  if (g_engine)
+    g_engine->setDebugHook(hook);
+  for (auto &ee : g_extraEngines) {
+    if (ee)
+      ee->setDebugHook(hook);
+  }
+}
 static bool g_cpsrExpanded = true;
 static bool g_coreExpanded = true;
 static uint32_t g_memViewBase = 0x40000000;
 static int g_regScroll = 0;
 static int g_disasmScroll = 0;
 static int g_memScroll = 0;
+
+struct RegChangeEntry {
+  uint64_t step = 0;
+  uint32_t pc = 0;
+  int line = -1;
+  uint32_t prev = 0;
+  uint32_t value = 0;
+};
+
+struct RegTraceStore {
+  uint64_t stepCount = 0;
+  uint64_t version = 0;
+  std::unordered_map<std::string, uint32_t> lastValues;
+  std::unordered_map<std::string, std::vector<RegChangeEntry>> history;
+  static constexpr size_t kMaxEntriesPerReg = 4096;
+
+  void clear() {
+    stepCount = 0;
+    lastValues.clear();
+    history.clear();
+    ++version;
+  }
+
+  void seed(const bopcore::IMcuEngine *eng) {
+    clear();
+    if (!eng)
+      return;
+    for (const auto &r : eng->getRegisters()) {
+      lastValues[r.name] = r.value;
+    }
+    ++version;
+  }
+
+  void recordStep(const bopcore::IMcuEngine *eng, uint32_t prevPc,
+                  int prevLine) {
+    if (!eng)
+      return;
+    ++stepCount;
+    bool any = false;
+    for (const auto &r : eng->getRegisters()) {
+      auto it = lastValues.find(r.name);
+      if (it == lastValues.end() || it->second != r.value) {
+        uint32_t oldVal = (it == lastValues.end()) ? 0 : it->second;
+        auto &vec = history[r.name];
+        if (vec.size() >= kMaxEntriesPerReg)
+          vec.erase(vec.begin());
+        vec.push_back({stepCount, prevPc, prevLine, oldVal, r.value});
+        lastValues[r.name] = r.value;
+        any = true;
+      }
+    }
+    if (any || (stepCount & 0x3Fu) == 0)
+      ++version;
+  }
+
+  size_t totalChanges() const {
+    size_t n = 0;
+    for (const auto &kv : history)
+      n += kv.second.size();
+    return n;
+  }
+};
+
+static RegTraceStore g_regTrace;
+
+static int lineForAddr(uint32_t addr) {
+  auto it = g_addrToLineMap.find(addr);
+  return (it != g_addrToLineMap.end()) ? it->second : -1;
+}
+
+[[maybe_unused]] static void showRegisterTraceDialog(HWND owner) {
+  struct TraceRow {
+    std::string reg;
+    RegChangeEntry e;
+  };
+  struct TraceDlgState {
+    bool done = false;
+    HWND hCombo = nullptr;
+    HWND hList = nullptr;
+    HWND hInfo = nullptr;
+    HFONT hFont = nullptr;
+    HFONT hMono = nullptr;
+    std::vector<TraceRow> shown;
+  } st;
+
+  auto populate = [&](HWND hwnd) {
+    (void)hwnd;
+    char selBuf[64] = "ALL";
+    int sel = static_cast<int>(SendMessageA(st.hCombo, CB_GETCURSEL, 0, 0));
+    if (sel > 0) {
+      SendMessageA(st.hCombo, CB_GETLBTEXT, static_cast<WPARAM>(sel),
+                   reinterpret_cast<LPARAM>(selBuf));
+    }
+    bool all = (sel <= 0);
+    st.shown.clear();
+    for (const auto &kv : g_regTrace.history) {
+      if (!all && kv.first != selBuf)
+        continue;
+      for (const auto &e : kv.second) {
+        st.shown.push_back({kv.first, e});
+      }
+    }
+    std::sort(st.shown.begin(), st.shown.end(),
+              [](const TraceRow &a, const TraceRow &b) {
+                if (a.e.step != b.e.step)
+                  return a.e.step < b.e.step;
+                return a.reg < b.reg;
+              });
+
+    ListView_DeleteAllItems(st.hList);
+    for (size_t i = 0; i < st.shown.size(); ++i) {
+      const auto &tr = st.shown[i];
+      LVITEMA it{};
+      it.mask = LVIF_TEXT;
+      it.iItem = static_cast<int>(i);
+      it.pszText = const_cast<char *>(tr.reg.c_str());
+      ListView_InsertItem(st.hList, &it);
+
+      char b[64];
+      std::snprintf(b, sizeof(b), "%llu",
+                    static_cast<unsigned long long>(tr.e.step));
+      ListView_SetItemText(st.hList, static_cast<int>(i), 1, b);
+      if (tr.e.line >= 0)
+        std::snprintf(b, sizeof(b), "%d", tr.e.line + 1);
+      else
+        std::snprintf(b, sizeof(b), "-");
+      ListView_SetItemText(st.hList, static_cast<int>(i), 2, b);
+      std::snprintf(b, sizeof(b), "0x%08X", tr.e.pc);
+      ListView_SetItemText(st.hList, static_cast<int>(i), 3, b);
+      std::snprintf(b, sizeof(b), "0x%08X", tr.e.prev);
+      ListView_SetItemText(st.hList, static_cast<int>(i), 4, b);
+      std::snprintf(b, sizeof(b), "0x%08X", tr.e.value);
+      ListView_SetItemText(st.hList, static_cast<int>(i), 5, b);
+    }
+
+    char info[192];
+    std::snprintf(info, sizeof(info),
+                  "Mode: %s  |  Steps: %llu  |  Changes shown: %zu  |  "
+                  "Total stored: %zu",
+                  g_debugMode ? "DEBUG ON" : "DEBUG OFF",
+                  static_cast<unsigned long long>(g_regTrace.stepCount),
+                  st.shown.size(), g_regTrace.totalChanges());
+    SetWindowTextA(st.hInfo, info);
+  };
+
+  static bool reg = false;
+  static auto dlgProc = [](HWND hwnd, UINT msg, WPARAM wParam,
+                           LPARAM lParam) -> LRESULT {
+    auto *p = reinterpret_cast<TraceDlgState *>(
+        GetWindowLongPtrA(hwnd, GWLP_USERDATA));
+    if (msg == WM_CREATE) {
+      auto *cs = reinterpret_cast<CREATESTRUCTA *>(lParam);
+      SetWindowLongPtrA(hwnd, GWLP_USERDATA,
+                        reinterpret_cast<LONG_PTR>(cs->lpCreateParams));
+      return 0;
+    }
+    if (!p)
+      return DefWindowProcA(hwnd, msg, wParam, lParam);
+    if (msg == WM_COMMAND) {
+      int id = LOWORD(wParam);
+      int code = HIWORD(wParam);
+      if (id == 9001 && code == CBN_SELCHANGE) {
+        PostMessageA(hwnd, WM_APP + 1, 0, 0);
+        return 0;
+      }
+      if (id == 9002) { // Clear
+        g_regTrace.seed(g_engine.get());
+        PostMessageA(hwnd, WM_APP + 1, 0, 0);
+        return 0;
+      }
+      if (id == 9003) { // Copy CSV
+        std::ostringstream ss;
+        ss << "reg,step,line,pc,prev,new\r\n";
+        for (const auto &tr : p->shown) {
+          char pc[16], pr[16], nw[16];
+          std::snprintf(pc, sizeof(pc), "0x%08X", tr.e.pc);
+          std::snprintf(pr, sizeof(pr), "0x%08X", tr.e.prev);
+          std::snprintf(nw, sizeof(nw), "0x%08X", tr.e.value);
+          ss << tr.reg << "," << tr.e.step << ","
+             << (tr.e.line >= 0 ? tr.e.line + 1 : -1) << "," << pc << "," << pr
+             << "," << nw << "\r\n";
+        }
+        std::string out = ss.str();
+        if (OpenClipboard(hwnd)) {
+          EmptyClipboard();
+          HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, out.size() + 1);
+          if (hMem) {
+            void *dst = GlobalLock(hMem);
+            std::memcpy(dst, out.c_str(), out.size() + 1);
+            GlobalUnlock(hMem);
+            SetClipboardData(CF_TEXT, hMem);
+          }
+          CloseClipboard();
+        }
+        return 0;
+      }
+      if (id == IDOK || id == IDCANCEL || id == 9004) {
+        p->done = true;
+        DestroyWindow(hwnd);
+        return 0;
+      }
+    }
+    if (msg == WM_CLOSE) {
+      p->done = true;
+      DestroyWindow(hwnd);
+      return 0;
+    }
+    return DefWindowProcA(hwnd, msg, wParam, lParam);
+  };
+  if (!reg) {
+    WNDCLASSA wc{};
+    wc.lpfnWndProc = dlgProc;
+    wc.hInstance = g_hInst;
+    wc.lpszClassName = "BopCoreRegTraceDlg";
+    wc.hCursor = LoadCursorA(nullptr, IDC_ARROW);
+    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_BTNFACE + 1);
+    RegisterClassA(&wc);
+    reg = true;
+  }
+
+  RECT pr{};
+  GetWindowRect(owner, &pr);
+  int w = 700, h = 440;
+  HWND hwnd = CreateWindowExA(WS_EX_DLGMODALFRAME, "BopCoreRegTraceDlg",
+                              "Register Trace History (Debug Mode)",
+                              WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE,
+                              pr.left + ((pr.right - pr.left) - w) / 2,
+                              pr.top + ((pr.bottom - pr.top) - h) / 2, w, h,
+                              owner, nullptr, g_hInst, &st);
+  st.hFont = CreateFontA(-13, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                         CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH,
+                         "Segoe UI");
+  st.hMono = CreateFontA(-12, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                         CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, FIXED_PITCH,
+                         "Consolas");
+
+  HWND lbl = CreateWindowA("STATIC", "Register:", WS_CHILD | WS_VISIBLE, 12, 13,
+                           62, 20, hwnd, nullptr, g_hInst, nullptr);
+  SendMessageA(lbl, WM_SETFONT, reinterpret_cast<WPARAM>(st.hFont), TRUE);
+
+  st.hCombo = CreateWindowA(
+      "COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL, 76,
+      10, 120, 240, hwnd, reinterpret_cast<HMENU>(9001), g_hInst, nullptr);
+  SendMessageA(st.hCombo, WM_SETFONT, reinterpret_cast<WPARAM>(st.hFont), TRUE);
+  SendMessageA(st.hCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>("ALL"));
+  std::vector<std::string> regNames;
+  for (const auto &kv : g_regTrace.history)
+    regNames.push_back(kv.first);
+  std::sort(regNames.begin(), regNames.end());
+  for (const auto &rn : regNames)
+    SendMessageA(st.hCombo, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>(rn.c_str()));
+  SendMessageA(st.hCombo, CB_SETCURSEL, 0, 0);
+
+  HWND bClr = CreateWindowA("BUTTON", "Clear Trace",
+                            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 210, 9, 96,
+                            24, hwnd, reinterpret_cast<HMENU>(9002), g_hInst,
+                            nullptr);
+  SendMessageA(bClr, WM_SETFONT, reinterpret_cast<WPARAM>(st.hFont), TRUE);
+  HWND bCsv = CreateWindowA("BUTTON", "Copy CSV",
+                            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 314, 9, 86,
+                            24, hwnd, reinterpret_cast<HMENU>(9003), g_hInst,
+                            nullptr);
+  SendMessageA(bCsv, WM_SETFONT, reinterpret_cast<WPARAM>(st.hFont), TRUE);
+  HWND bCls = CreateWindowA("BUTTON", "Close",
+                            WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON, 604, 9,
+                            78, 24, hwnd, reinterpret_cast<HMENU>(9004),
+                            g_hInst, nullptr);
+  SendMessageA(bCls, WM_SETFONT, reinterpret_cast<WPARAM>(st.hFont), TRUE);
+
+  st.hList = CreateWindowExA(
+      WS_EX_CLIENTEDGE, WC_LISTVIEWA, "",
+      WS_CHILD | WS_VISIBLE | LVS_REPORT | LVS_SINGLESEL, 12, 42, 670, 336,
+      hwnd, nullptr, g_hInst, nullptr);
+  ListView_SetExtendedListViewStyle(st.hList,
+                                    LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES);
+  SendMessageA(st.hList, WM_SETFONT, reinterpret_cast<WPARAM>(st.hMono), TRUE);
+  const char *cols[] = {"Reg", "Step", "Line", "PC", "Prev", "New"};
+  int widths[] = {76, 70, 62, 118, 126, 126};
+  for (int i = 0; i < 6; ++i) {
+    LVCOLUMNA c{};
+    c.mask = LVCF_TEXT | LVCF_WIDTH;
+    c.pszText = const_cast<char *>(cols[i]);
+    c.cx = widths[i];
+    ListView_InsertColumn(st.hList, i, &c);
+  }
+
+  st.hInfo = CreateWindowA("STATIC", "", WS_CHILD | WS_VISIBLE, 12, 384, 670,
+                           20, hwnd, nullptr, g_hInst, nullptr);
+  SendMessageA(st.hInfo, WM_SETFONT, reinterpret_cast<WPARAM>(st.hFont), TRUE);
+
+  populate(hwnd);
+  EnableWindow(owner, FALSE);
+  MSG msg;
+  while (!st.done && GetMessageA(&msg, nullptr, 0, 0)) {
+    if (msg.hwnd == hwnd && msg.message == WM_APP + 1) {
+      populate(hwnd);
+      continue;
+    }
+    if (!IsDialogMessageA(hwnd, &msg)) {
+      TranslateMessage(&msg);
+      DispatchMessageA(&msg);
+    }
+  }
+  if (st.hFont)
+    DeleteObject(st.hFont);
+  if (st.hMono)
+    DeleteObject(st.hMono);
+  EnableWindow(owner, TRUE);
+  SetForegroundWindow(owner);
+}
 
 // DPI scaling state (96 = 100%, 144 = 150%, 192 = 200%)
 static int g_dpi = 96;
@@ -921,6 +1274,10 @@ static void updateStatusBar() {
   SendMessageA(g_hwndStatus, SB_SETTEXTA, 5, reinterpret_cast<LPARAM>(buf));
 }
 
+static void refreshTraceTab(bool force = false);
+static void refreshExplorerTree();
+static void showStartupCodeViewer(HWND owner);
+
 static void refreshAllDebugViews(bool ensurePcVisible = true) {
   if (ensurePcVisible && !g_asmOut.codeAddrs.empty() && g_engine) {
     uint32_t pc = g_engine->getPC();
@@ -939,6 +1296,10 @@ static void refreshAllDebugViews(bool ensurePcVisible = true) {
   InvalidateRect(g_hwndRegView, nullptr, FALSE);
   InvalidateRect(g_hwndDisasm, nullptr, FALSE);
   InvalidateRect(g_hwndMemView, nullptr, FALSE);
+  if (g_leftActiveTab == 1)
+    refreshTraceTab(false);
+  else if (g_leftActiveTab == 2 && ensurePcVisible)
+    refreshExplorerTree();
   syncEditorMarkers();
   updateStatusBar();
 }
@@ -978,6 +1339,8 @@ static void refreshFileCombo() {
   if (!g_project.sources.empty()) {
     SendMessageA(g_hwndFileCombo, CB_SETCURSEL, activeIdx, 0);
   }
+  if (g_hwndExplorerTree)
+    refreshExplorerTree();
 }
 
 static void applyLoadedProject(bool preferCachedBinary = true) {
@@ -988,8 +1351,12 @@ static void applyLoadedProject(bool preferCachedBinary = true) {
   g_extraEngines.clear();
   g_extraDatasheets.clear();
   g_breakpoints.clear();
-  for (uint32_t bp : g_project.firmware.breakpoints)
+  g_debugCtrl.clearBreakpoints();
+  for (uint32_t bp : g_project.firmware.breakpoints) {
     g_breakpoints.insert(bp);
+    g_debugCtrl.addBreakpoint(bp);
+  }
+  syncDebugHookAttachment();
 
   if (!g_project.circuit.bopcktJson.empty()) {
     g_circuitSim.fromJson(g_project.circuit.bopcktJson);
@@ -1641,6 +2008,13 @@ static void doReset() {
     g_running = false;
   }
   g_engine->reset();
+  g_debugCtrl.resetHitCounts();
+  syncDebugHookAttachment();
+  if (g_debugMode) {
+    g_regTrace.seed(g_engine.get());
+  } else {
+    g_regTrace.clear();
+  }
   char buf[128];
   std::snprintf(buf, sizeof(buf), "CPU Reset (PC = 0x%08X).\r\n",
                 g_engine->getPC());
@@ -1658,7 +2032,12 @@ static void doStepInto() {
   g_bridge.tick(0.01);
   g_matrix.pollHostKeyboard();
   g_matrix.applyMatrixSignalsToMcu(g_engine.get());
+  uint32_t prevPc = g_engine->getPC();
+  int prevLine = lineForAddr(prevPc);
   g_engine->step();
+  if (g_debugMode) {
+    g_regTrace.recordStep(g_engine.get(), prevPc, prevLine);
+  }
   for (auto &ee : g_extraEngines) {
     if (ee && !ee->isHalted())
       ee->step();
@@ -1694,7 +2073,10 @@ static void doStepOver() {
       dis.rfind("LCALL ", 0) == 0 || dis.rfind("RCALL ", 0) == 0) {
     uint32_t retAddr = pc + 4;
     for (int i = 0; i < 200000 && !g_engine->isHalted(); ++i) {
+      uint32_t spc = g_engine->getPC();
       g_engine->step();
+      if (g_debugMode)
+        g_regTrace.recordStep(g_engine.get(), spc, lineForAddr(spc));
       if (g_engine->getPC() == retAddr ||
           g_breakpoints.count(g_engine->getPC()))
         break;
@@ -1712,7 +2094,10 @@ static void doStepOut() {
   if (!g_engine || g_running || !g_asmOut.success || g_engine->isHalted())
     return;
   for (int i = 0; i < 5000 && !g_engine->isHalted(); ++i) {
+    uint32_t spc = g_engine->getPC();
     g_engine->step();
+    if (g_debugMode)
+      g_regTrace.recordStep(g_engine.get(), spc, lineForAddr(spc));
     if (g_breakpoints.count(g_engine->getPC()))
       break;
   }
@@ -1731,7 +2116,10 @@ static void doRunToCursor() {
     return;
   uint32_t target = it->second;
   for (int i = 0; i < 500000 && !g_engine->isHalted(); ++i) {
+    uint32_t spc = g_engine->getPC();
     g_engine->step();
+    if (g_debugMode)
+      g_regTrace.recordStep(g_engine.get(), spc, lineForAddr(spc));
     if (g_engine->getPC() == target || g_breakpoints.count(g_engine->getPC()))
       break;
   }
@@ -1780,10 +2168,14 @@ static void doStop() {
 }
 
 static void toggleBreakpointAtAddr(uint32_t addr) {
-  if (g_breakpoints.count(addr))
+  if (g_breakpoints.count(addr)) {
     g_breakpoints.erase(addr);
-  else
+    g_debugCtrl.removeBreakpointAtAddr(addr);
+  } else {
     g_breakpoints.insert(addr);
+    g_debugCtrl.addBreakpoint(addr, "", bopcore::HitCompareMode::Always, 0,
+                              lineForAddr(addr));
+  }
   syncEditorMarkers();
   InvalidateRect(g_hwndDisasm, nullptr, FALSE);
 }
@@ -2114,6 +2506,11 @@ static void beginRegEdit(HWND hwnd, const std::string &name, uint32_t value,
 static LRESULT CALLBACK RegViewProc(HWND hwnd, UINT msg, WPARAM wParam,
                                     LPARAM lParam) {
   switch (msg) {
+  case WM_ERASEBKGND:
+    return 1;
+  case WM_SIZE:
+    InvalidateRect(hwnd, nullptr, FALSE);
+    return 0;
   case WM_COMMAND: {
     if (LOWORD(wParam) == ID_CTRL_REG_WRITE) {
       commitRegEdit();
@@ -2397,6 +2794,11 @@ static LRESULT CALLBACK RegViewProc(HWND hwnd, UINT msg, WPARAM wParam,
 static LRESULT CALLBACK DisasmViewProc(HWND hwnd, UINT msg, WPARAM wParam,
                                        LPARAM lParam) {
   switch (msg) {
+  case WM_ERASEBKGND:
+    return 1;
+  case WM_SIZE:
+    InvalidateRect(hwnd, nullptr, FALSE);
+    return 0;
   case WM_MOUSEWHEEL: {
     int delta = GET_WHEEL_DELTA_WPARAM(wParam);
     g_disasmScroll = std::max(0, g_disasmScroll - (delta / 120) * 3);
@@ -2477,23 +2879,40 @@ static LRESULT CALLBACK DisasmViewProc(HWND hwnd, UINT msg, WPARAM wParam,
       }
 
       std::string dis = g_engine->disassembleAt(addr);
+      // Split into mnemonic and operands for crisp aligned columns across all MCUs
+      std::string mnem = dis;
+      std::string ops;
+      size_t ws = dis.find_first_of(" \t");
+      if (ws != std::string::npos) {
+        mnem = dis.substr(0, ws);
+        size_t opStart = dis.find_first_not_of(" \t", ws);
+        if (opStart != std::string::npos) {
+          ops = dis.substr(opStart);
+        }
+      }
 
       SetTextColor(memDC, RGB(110, 110, 110));
-      RECT ar = {gutW + S(4), y, gutW + S(96), y + rowH};
+      RECT ar = {gutW + S(4), y, gutW + S(94), y + rowH};
       char abuf[16];
       std::snprintf(abuf, sizeof(abuf), "0x%08X", addr);
       DrawTextA(memDC, abuf, -1, &ar, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
       SetTextColor(memDC, RGB(0, 90, 150));
-      RECT wr = {gutW + S(98), y, gutW + S(178), y + rowH};
+      RECT wr = {gutW + S(98), y, gutW + S(176), y + rowH};
       char wbuf[16];
       std::snprintf(wbuf, sizeof(wbuf), "%08X", word);
       DrawTextA(memDC, wbuf, -1, &wr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
       SetTextColor(memDC, RGB(0, 0, 0));
-      RECT dr = {gutW + S(180), y, rc.right - S(4), y + rowH};
-      DrawTextA(memDC, dis.c_str(), -1, &dr,
+      RECT mr = {gutW + S(180), y, gutW + S(258), y + rowH};
+      DrawTextA(memDC, mnem.c_str(), -1, &mr,
                 DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+
+      if (!ops.empty()) {
+        RECT opr = {gutW + S(260), y, rc.right - S(4), y + rowH};
+        DrawTextA(memDC, ops.c_str(), -1, &opr,
+                  DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+      }
     }
 
     SelectObject(memDC, oldF);
@@ -2514,6 +2933,11 @@ static LRESULT CALLBACK DisasmViewProc(HWND hwnd, UINT msg, WPARAM wParam,
 static LRESULT CALLBACK MemViewProc(HWND hwnd, UINT msg, WPARAM wParam,
                                     LPARAM lParam) {
   switch (msg) {
+  case WM_ERASEBKGND:
+    return 1;
+  case WM_SIZE:
+    InvalidateRect(hwnd, nullptr, FALSE);
+    return 0;
   case WM_LBUTTONDOWN: {
     int y = HIWORD(lParam);
     if (y < S(22)) {
@@ -2738,6 +3162,423 @@ static MainLayoutRects computeMainLayout(const RECT &rc) {
   return lay;
 }
 
+static void refreshTraceTab(bool force) {
+  if (!g_hwndTraceList || !g_hwndTraceFilter || !g_hwndTraceInfo)
+    return;
+  if (!force && g_lastTraceUiVersion == g_regTrace.version)
+    return;
+  g_lastTraceUiVersion = g_regTrace.version;
+
+  // Preserve current filter selection
+  char prevSel[64] = "All";
+  int curSel = static_cast<int>(
+      SendMessageA(g_hwndTraceFilter, CB_GETCURSEL, 0, 0));
+  if (curSel > 0) {
+    SendMessageA(g_hwndTraceFilter, CB_GETLBTEXT, static_cast<WPARAM>(curSel),
+                 reinterpret_cast<LPARAM>(prevSel));
+  }
+
+  std::vector<std::string> regNames;
+  regNames.reserve(g_regTrace.history.size());
+  for (const auto &kv : g_regTrace.history)
+    regNames.push_back(kv.first);
+  std::sort(regNames.begin(), regNames.end());
+
+  SendMessageA(g_hwndTraceFilter, WM_SETREDRAW, FALSE, 0);
+  SendMessageA(g_hwndTraceFilter, CB_RESETCONTENT, 0, 0);
+  SendMessageA(g_hwndTraceFilter, CB_ADDSTRING, 0,
+               reinterpret_cast<LPARAM>("All"));
+  int restoreIdx = 0;
+  for (size_t i = 0; i < regNames.size(); ++i) {
+    SendMessageA(g_hwndTraceFilter, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>(regNames[i].c_str()));
+    if (curSel > 0 && regNames[i] == prevSel)
+      restoreIdx = static_cast<int>(i + 1);
+  }
+  SendMessageA(g_hwndTraceFilter, CB_SETCURSEL, restoreIdx, 0);
+  SendMessageA(g_hwndTraceFilter, WM_SETREDRAW, TRUE, 0);
+
+  bool showAll = (restoreIdx == 0);
+  std::string filterReg = showAll ? "" : regNames[static_cast<size_t>(restoreIdx - 1)];
+
+  struct TraceRow {
+    std::string reg;
+    RegChangeEntry e;
+  };
+  std::vector<TraceRow> rows;
+  for (const auto &kv : g_regTrace.history) {
+    if (!showAll && kv.first != filterReg)
+      continue;
+    for (const auto &e : kv.second)
+      rows.push_back({kv.first, e});
+  }
+  std::sort(rows.begin(), rows.end(),
+            [](const TraceRow &a, const TraceRow &b) {
+              if (a.e.step != b.e.step)
+                return a.e.step < b.e.step;
+              return a.reg < b.reg;
+            });
+
+  // Cap displayed rows to the latest 1500 entries so UI stays instant
+  size_t startIdx = (rows.size() > 1500) ? (rows.size() - 1500) : 0;
+
+  SendMessageA(g_hwndTraceList, WM_SETREDRAW, FALSE, 0);
+  ListView_DeleteAllItems(g_hwndTraceList);
+  for (size_t i = startIdx; i < rows.size(); ++i) {
+    const auto &tr = rows[i];
+    int rowIdx = static_cast<int>(i - startIdx);
+    LVITEMA it{};
+    it.mask = LVIF_TEXT;
+    it.iItem = rowIdx;
+    it.pszText = const_cast<char *>(tr.reg.c_str());
+    ListView_InsertItem(g_hwndTraceList, &it);
+
+    char b[48];
+    std::snprintf(b, sizeof(b), "%llu",
+                  static_cast<unsigned long long>(tr.e.step));
+    ListView_SetItemText(g_hwndTraceList, rowIdx, 1, b);
+    if (tr.e.line >= 0)
+      std::snprintf(b, sizeof(b), "%d", tr.e.line + 1);
+    else
+      std::snprintf(b, sizeof(b), "-");
+    ListView_SetItemText(g_hwndTraceList, rowIdx, 2, b);
+    std::snprintf(b, sizeof(b), "0x%08X", tr.e.pc);
+    ListView_SetItemText(g_hwndTraceList, rowIdx, 3, b);
+    std::snprintf(b, sizeof(b), "0x%08X", tr.e.prev);
+    ListView_SetItemText(g_hwndTraceList, rowIdx, 4, b);
+    std::snprintf(b, sizeof(b), "0x%08X", tr.e.value);
+    ListView_SetItemText(g_hwndTraceList, rowIdx, 5, b);
+  }
+  SendMessageA(g_hwndTraceList, WM_SETREDRAW, TRUE, 0);
+  InvalidateRect(g_hwndTraceList, nullptr, FALSE);
+
+  char info[192];
+  std::snprintf(info, sizeof(info),
+                "Debug Mode: %s | Steps: %llu | Changes: %zu",
+                g_debugMode ? "ON" : "OFF",
+                static_cast<unsigned long long>(g_regTrace.stepCount),
+                g_regTrace.totalChanges());
+  SetWindowTextA(g_hwndTraceInfo, info);
+}
+
+static void copyTraceTabCsv(HWND owner) {
+  char selBuf[64] = "All";
+  int sel = static_cast<int>(SendMessageA(g_hwndTraceFilter, CB_GETCURSEL, 0, 0));
+  if (sel > 0) {
+    SendMessageA(g_hwndTraceFilter, CB_GETLBTEXT, static_cast<WPARAM>(sel),
+                 reinterpret_cast<LPARAM>(selBuf));
+  }
+  bool all = (sel <= 0);
+  struct TraceRow {
+    std::string reg;
+    RegChangeEntry e;
+  };
+  std::vector<TraceRow> rows;
+  for (const auto &kv : g_regTrace.history) {
+    if (!all && kv.first != selBuf)
+      continue;
+    for (const auto &e : kv.second)
+      rows.push_back({kv.first, e});
+  }
+  std::sort(rows.begin(), rows.end(),
+            [](const TraceRow &a, const TraceRow &b) {
+              if (a.e.step != b.e.step)
+                return a.e.step < b.e.step;
+              return a.reg < b.reg;
+            });
+  std::ostringstream ss;
+  ss << "register,step,line,pc,prev,new\r\n";
+  for (const auto &tr : rows) {
+    char pc[16], pr[16], nw[16];
+    std::snprintf(pc, sizeof(pc), "0x%08X", tr.e.pc);
+    std::snprintf(pr, sizeof(pr), "0x%08X", tr.e.prev);
+    std::snprintf(nw, sizeof(nw), "0x%08X", tr.e.value);
+    ss << tr.reg << "," << tr.e.step << ","
+       << (tr.e.line >= 0 ? tr.e.line + 1 : -1) << "," << pc << "," << pr << ","
+       << nw << "\r\n";
+  }
+  std::string out = ss.str();
+  if (OpenClipboard(owner)) {
+    EmptyClipboard();
+    HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, out.size() + 1);
+    if (hMem) {
+      void *dst = GlobalLock(hMem);
+      std::memcpy(dst, out.c_str(), out.size() + 1);
+      GlobalUnlock(hMem);
+      SetClipboardData(CF_TEXT, hMem);
+    }
+    CloseClipboard();
+  }
+}
+
+static void showStartupCodeViewer(HWND owner) {
+  auto sc = bopcore::ComponentDatabase::instance().getMcuStartupCode(g_activeMcuId);
+  if (!sc.found) {
+    MessageBoxA(owner, "No startup code record found for the active MCU.",
+                "Startup Code", MB_OK | MB_ICONINFORMATION);
+    return;
+  }
+
+  static bool reg = false;
+  if (!reg) {
+    WNDCLASSA wc{};
+    wc.lpfnWndProc = [](HWND h, UINT m, WPARAM wp, LPARAM lp) -> LRESULT {
+      if (m == WM_COMMAND && (LOWORD(wp) == IDOK || LOWORD(wp) == IDCANCEL)) {
+        DestroyWindow(h);
+        return 0;
+      }
+      if (m == WM_SIZE) {
+        HWND hMeta = GetDlgItem(h, 9101);
+        HWND hCode = GetDlgItem(h, 9102);
+        HWND hClose = GetDlgItem(h, IDOK);
+        RECT rc{};
+        GetClientRect(h, &rc);
+        if (hMeta)
+          MoveWindow(hMeta, 12, 10, rc.right - 24, 42, TRUE);
+        if (hCode)
+          MoveWindow(hCode, 12, 58, rc.right - 24, rc.bottom - 104, TRUE);
+        if (hClose)
+          MoveWindow(hClose, rc.right - 92, rc.bottom - 36, 80, 26, TRUE);
+        return 0;
+      }
+      if (m == WM_CLOSE) {
+        DestroyWindow(h);
+        return 0;
+      }
+      return DefWindowProcA(h, m, wp, lp);
+    };
+    wc.hInstance = g_hInst;
+    wc.lpszClassName = "BopStartupViewer";
+    wc.hCursor = LoadCursorA(nullptr, IDC_ARROW);
+    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_BTNFACE + 1);
+    RegisterClassA(&wc);
+    reg = true;
+  }
+
+  std::string title = sc.startupFile + " — Startup Code (" + g_activeMcuId + ")";
+  RECT pr{};
+  GetWindowRect(owner, &pr);
+  int w = 740, h = 520;
+  HWND dlg = CreateWindowExA(WS_EX_DLGMODALFRAME, "BopStartupViewer",
+                             title.c_str(),
+                             WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                             pr.left + ((pr.right - pr.left) - w) / 2,
+                             pr.top + ((pr.bottom - pr.top) - h) / 2, w, h,
+                             owner, nullptr, g_hInst, nullptr);
+  std::ostringstream meta;
+  meta << "Language: " << sc.language
+       << "   |   Reset Vector: " << sc.resetVector
+       << "   |   Entry: " << sc.entrySymbol << "\r\n"
+       << "Memory: " << sc.linkerOrigin << "   |   Source: " << sc.sourceRepo;
+  HWND hMeta = CreateWindowA("STATIC", meta.str().c_str(),
+                             WS_CHILD | WS_VISIBLE, 12, 10, w - 40, 42, dlg,
+                             reinterpret_cast<HMENU>(9101), g_hInst, nullptr);
+  SendMessageA(hMeta, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+
+  // Convert LF to CRLF for Win32 EDIT control
+  std::string crlf;
+  crlf.reserve(sc.startupCode.size() + 128);
+  for (size_t i = 0; i < sc.startupCode.size(); ++i) {
+    if (sc.startupCode[i] == '\n' && (i == 0 || sc.startupCode[i - 1] != '\r'))
+      crlf.push_back('\r');
+    crlf.push_back(sc.startupCode[i]);
+  }
+  HWND hCode = CreateWindowExA(
+      WS_EX_CLIENTEDGE, "EDIT", crlf.c_str(),
+      WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL | ES_MULTILINE |
+          ES_READONLY | ES_AUTOVSCROLL | ES_AUTOHSCROLL,
+      12, 58, w - 40, h - 140, dlg, reinterpret_cast<HMENU>(9102), g_hInst,
+      nullptr);
+  SendMessageA(hCode, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontMono), TRUE);
+
+  HWND hClose = CreateWindowA("BUTTON", "Close",
+                              WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON,
+                              w - 108, h - 72, 80, 26, dlg,
+                              reinterpret_cast<HMENU>(IDOK), g_hInst, nullptr);
+  SendMessageA(hClose, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+}
+
+static void refreshExplorerTree() {
+  if (!g_hwndExplorerTree)
+    return;
+  g_explorerSourceItemMap.clear();
+  g_explorerStartupItem = nullptr;
+
+  SendMessageA(g_hwndExplorerTree, WM_SETREDRAW, FALSE, 0);
+  TreeView_DeleteAllItems(g_hwndExplorerTree);
+
+  auto addNode = [&](HTREEITEM parent, const std::string &text,
+                     bool expand = true) -> HTREEITEM {
+    TVINSERTSTRUCTA tvis{};
+    tvis.hParent = parent;
+    tvis.hInsertAfter = TVI_LAST;
+    tvis.item.mask = TVIF_TEXT;
+    tvis.item.pszText = const_cast<char *>(text.c_str());
+    HTREEITEM h = TreeView_InsertItem(g_hwndExplorerTree, &tvis);
+    if (expand && parent != TVI_ROOT)
+      TreeView_Expand(g_hwndExplorerTree, parent, TVE_EXPAND);
+    return h;
+  };
+
+  auto &db = bopcore::ComponentDatabase::instance();
+  auto spec = db.getMcuSpec(g_activeMcuId);
+  auto memMap = db.getMcuMemoryMap(g_activeMcuId);
+  auto startup = db.getMcuStartupCode(g_activeMcuId);
+
+  std::string mcuTitle = spec.found ? (spec.name + " (" + spec.core + ")")
+                                    : g_activeMcuId;
+  HTREEITEM hRoot = addNode(TVI_ROOT, "Target: " + mcuTitle, true);
+
+  // Flash & SRAM Storage Check against actual MCU Flash capacity
+  const bopcore::McuEntry *catEntry = bopcore::McuCatalog::findById(g_activeMcuId);
+  uint64_t flashTotalBytes =
+      (spec.found && spec.flashKb > 0)
+          ? static_cast<uint64_t>(spec.flashKb) * 1024ull
+          : (catEntry && catEntry->flashKB > 0
+                 ? static_cast<uint64_t>(catEntry->flashKB) * 1024ull
+                 : 65536ull);
+  uint64_t usedBytes = static_cast<uint64_t>(g_asmOut.codeSize) +
+                       static_cast<uint64_t>(g_asmOut.dataSize);
+  if (usedBytes == 0) {
+    for (const auto &sf : g_project.sources)
+      usedBytes += sf.content.size();
+  }
+  bool overflow = (usedBytes > flashTotalBytes);
+  char flashBuf[192];
+  std::snprintf(flashBuf, sizeof(flashBuf),
+                "Flash Storage: %llu / %llu B (%.1f%%) [%s]",
+                static_cast<unsigned long long>(usedBytes),
+                static_cast<unsigned long long>(flashTotalBytes),
+                (100.0 * static_cast<double>(usedBytes)) /
+                    static_cast<double>(std::max<uint64_t>(1, flashTotalBytes)),
+                overflow ? "OVERFLOW" : "OK");
+  HTREEITEM hStorage = addNode(hRoot, flashBuf, true);
+  if (spec.found) {
+    char sramBuf[128];
+    std::snprintf(sramBuf, sizeof(sramBuf), "SRAM: %d KB  |  Clock: %.1f MHz",
+                  spec.sramKb, spec.clockMhz);
+    addNode(hStorage, sramBuf, false);
+  }
+  if (!memMap.empty()) {
+    HTREEITEM hMem = addNode(hStorage, "Memory Map", false);
+    for (const auto &r : memMap) {
+      char mbuf[192];
+      double kb = static_cast<double>(r.sizeBytes) / 1024.0;
+      if (kb >= 1024.0)
+        std::snprintf(mbuf, sizeof(mbuf), "%s  %s  (%.1f MB) [%s]",
+                      r.regionName.c_str(), r.baseAddr.c_str(), kb / 1024.0,
+                      r.accessPerm.c_str());
+      else
+        std::snprintf(mbuf, sizeof(mbuf), "%s  %s  (%.0f KB) [%s]",
+                      r.regionName.c_str(), r.baseAddr.c_str(), kb,
+                      r.accessPerm.c_str());
+      addNode(hMem, mbuf, false);
+    }
+  }
+
+  // Source Group (project files with real size)
+  HTREEITEM hSrc = addNode(hRoot, "Source Group", true);
+  for (size_t i = 0; i < g_project.sources.size(); ++i) {
+    const auto &sf = g_project.sources[i];
+    bool isActive = (sf.name == g_project.activeSourceName);
+    char sbuf[256];
+    std::snprintf(sbuf, sizeof(sbuf), "%s%s  (%zu B)", sf.name.c_str(),
+                  isActive ? " *" : "", sf.content.size());
+    HTREEITEM hItem = addNode(hSrc, sbuf, false);
+    g_explorerSourceItemMap[hItem] = static_cast<int>(i);
+  }
+
+  // Startup / Boot Code from SQLite
+  if (startup.found) {
+    HTREEITEM hBoot = addNode(hRoot, "Startup", true);
+    std::string entry = startup.startupFile + "  (Reset: " +
+                        startup.resetVector + " -> " + startup.entrySymbol +
+                        ")";
+    g_explorerStartupItem = addNode(hBoot, entry, false);
+  }
+
+  TreeView_Expand(g_hwndExplorerTree, hRoot, TVE_EXPAND);
+  TreeView_Expand(g_hwndExplorerTree, hSrc, TVE_EXPAND);
+  SendMessageA(g_hwndExplorerTree, WM_SETREDRAW, TRUE, 0);
+  InvalidateRect(g_hwndExplorerTree, nullptr, FALSE);
+}
+
+static LRESULT CALLBACK TracePaneProc(HWND hwnd, UINT msg, WPARAM wParam,
+                                      LPARAM lParam) {
+  switch (msg) {
+  case WM_ERASEBKGND:
+    return 1;
+  case WM_PAINT: {
+    PAINTSTRUCT ps;
+    HDC hdc = BeginPaint(hwnd, &ps);
+    RECT rc{};
+    GetClientRect(hwnd, &rc);
+    HBRUSH br = CreateSolidBrush(RGB(242, 244, 248));
+    FillRect(hdc, &rc, br);
+    DeleteObject(br);
+    EndPaint(hwnd, &ps);
+    return 0;
+  }
+  case WM_SIZE: {
+    RECT rc{};
+    GetClientRect(hwnd, &rc);
+    int pad = S(4);
+    int topH = S(26);
+    int botH = S(20);
+    int w = std::max(S(60), static_cast<int>(rc.right));
+    int h = std::max(S(60), static_cast<int>(rc.bottom));
+    if (g_hwndTraceFilter)
+      MoveWindow(g_hwndTraceFilter, pad, S(3), std::max(S(60), w - S(138)),
+                 S(220), FALSE);
+    if (g_hwndTraceClearBtn)
+      MoveWindow(g_hwndTraceClearBtn, std::max(pad + S(62), w - S(130)), S(2),
+                 S(56), S(23), FALSE);
+    if (g_hwndTraceCopyBtn)
+      MoveWindow(g_hwndTraceCopyBtn, std::max(pad + S(122), w - S(70)), S(2),
+                 S(66), S(23), FALSE);
+    if (g_hwndTraceList)
+      MoveWindow(g_hwndTraceList, 0, topH, w,
+                 std::max(S(20), h - topH - botH), FALSE);
+    if (g_hwndTraceInfo)
+      MoveWindow(g_hwndTraceInfo, pad, h - botH + S(2), w - pad * 2, botH - S(2),
+                 FALSE);
+    return 0;
+  }
+  case WM_COMMAND: {
+    int id = LOWORD(wParam);
+    int code = HIWORD(wParam);
+    if (id == ID_CTRL_TRACE_FILTER && code == CBN_SELCHANGE) {
+      refreshTraceTab(true);
+      return 0;
+    }
+    if (id == ID_CTRL_TRACE_CLEAR) {
+      g_regTrace.seed(g_engine.get());
+      refreshTraceTab(true);
+      return 0;
+    }
+    if (id == ID_CTRL_TRACE_COPY) {
+      copyTraceTabCsv(hwnd);
+      return 0;
+    }
+    break;
+  }
+  }
+  return DefWindowProcA(hwnd, msg, wParam, lParam);
+}
+
+static void switchLeftTab(int idx) {
+  g_leftActiveTab = std::clamp(idx, 0, 2);
+  if (g_hwndLeftTabs)
+    TabCtrl_SetCurSel(g_hwndLeftTabs, g_leftActiveTab);
+  ShowWindow(g_hwndRegView, g_leftActiveTab == 0 ? SW_SHOW : SW_HIDE);
+  ShowWindow(g_hwndTracePane, g_leftActiveTab == 1 ? SW_SHOW : SW_HIDE);
+  ShowWindow(g_hwndExplorerTree, g_leftActiveTab == 2 ? SW_SHOW : SW_HIDE);
+  if (g_leftActiveTab == 1)
+    refreshTraceTab(true);
+  else if (g_leftActiveTab == 2)
+    refreshExplorerTree();
+}
+
 static void layoutChildren() {
   RECT rc;
   GetClientRect(g_hwndMain, &rc);
@@ -2748,6 +3589,18 @@ static void layoutChildren() {
 
   MainLayoutRects lay = computeMainLayout(rc);
   const int hdrH = lay.hdrH;
+  const int tabBarH = S(24);
+  const UINT swpFlags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS;
+
+  HDWP hdwp = BeginDeferWindowPos(12);
+  auto moveWin = [&](HWND h, int x, int y, int w, int ht) {
+    if (!h)
+      return;
+    if (hdwp)
+      hdwp = DeferWindowPos(hdwp, h, nullptr, x, y, w, ht, swpFlags);
+    else
+      SetWindowPos(h, nullptr, x, y, w, ht, swpFlags);
+  };
 
   for (int s = 0; s < 5; ++s) {
     RECT r = lay.slot[s];
@@ -2755,28 +3608,35 @@ static void layoutChildren() {
     int h = std::max(S(40), static_cast<int>(r.bottom - r.top));
     switch (g_paneOrder[s]) {
     case PANE_REGS:
-      MoveWindow(g_hwndRegView, r.left, r.top, w, h, TRUE);
+      moveWin(g_hwndLeftTabs, r.left, r.top, w, tabBarH);
+      moveWin(g_hwndRegView, r.left, r.top + tabBarH, w,
+              std::max(S(20), h - tabBarH));
+      moveWin(g_hwndTracePane, r.left, r.top + tabBarH, w,
+              std::max(S(20), h - tabBarH));
+      moveWin(g_hwndExplorerTree, r.left, r.top + tabBarH, w,
+              std::max(S(20), h - tabBarH));
       break;
     case PANE_EDITOR:
-      MoveWindow(g_hwndEditor, r.left, r.top + hdrH, w,
-                 std::max(S(20), h - hdrH), TRUE);
+      moveWin(g_hwndEditor, r.left, r.top + hdrH, w,
+              std::max(S(20), h - hdrH));
       break;
     case PANE_DISASM:
-      MoveWindow(g_hwndDisasm, r.left, r.top, w, h, TRUE);
+      moveWin(g_hwndDisasm, r.left, r.top, w, h);
       break;
     case PANE_OUTPUT:
-      MoveWindow(g_hwndOutput, r.left, r.top + hdrH, w,
-                 std::max(S(20), h - hdrH), TRUE);
+      moveWin(g_hwndOutput, r.left, r.top + hdrH, w,
+              std::max(S(20), h - hdrH));
       break;
     case PANE_MEMORY:
-      MoveWindow(g_hwndMemView, r.left, r.top, w, h, TRUE);
-      MoveWindow(g_hwndMemAddr, r.left + S(66), r.top + hdrH + S(3), S(112),
-                 S(20), TRUE);
-      MoveWindow(g_hwndMemGo, r.left + S(182), r.top + hdrH + S(2), S(40),
-                 S(22), TRUE);
+      moveWin(g_hwndMemView, r.left, r.top, w, h);
+      moveWin(g_hwndMemAddr, r.left + S(66), r.top + hdrH + S(3), S(112),
+              S(20));
+      moveWin(g_hwndMemGo, r.left + S(182), r.top + hdrH + S(2), S(40), S(22));
       break;
     }
   }
+  if (hdwp)
+    EndDeferWindowPos(hdwp);
 
   // Status bar parts
   int parts[6] = {std::max(S(160), static_cast<int>(rc.right) - S(560)),
@@ -2786,7 +3646,8 @@ static void layoutChildren() {
                   std::max(S(540), static_cast<int>(rc.right) - S(90)),
                   -1};
   SendMessageA(g_hwndStatus, SB_SETPARTS, 6, reinterpret_cast<LPARAM>(parts));
-  InvalidateRect(g_hwndMain, nullptr, TRUE);
+  InvalidateRect(g_hwndMain, nullptr, FALSE);
+  UpdateWindow(g_hwndMain);
 }
 
 // ============================================================================
@@ -2851,6 +3712,20 @@ static void createMenuBar(HWND hwnd) {
   AppendMenuA(hDbg, MF_SEPARATOR, 0, nullptr);
   AppendMenuA(hDbg, MF_STRING, ID_DBG_TOGGLE_BP, "&Toggle Breakpoint\tF9");
   AppendMenuA(hDbg, MF_STRING, ID_DBG_CLEAR_BP, "Clear &All Breakpoints");
+  AppendMenuA(hDbg, MF_SEPARATOR, 0, nullptr);
+  AppendMenuA(hDbg, MF_STRING | (g_debugMode ? MF_CHECKED : 0), ID_DBG_MODE,
+              "&Debug Mode\tCtrl+Shift+D");
+  AppendMenuA(hDbg, MF_STRING, ID_DBG_REG_TRACE, "Register &Trace...");
+  AppendMenuA(hDbg, MF_STRING, ID_DBG_BP_WATCH,
+              "&Breakpoints && Watchpoints...");
+  AppendMenuA(hDbg, MF_STRING, ID_DBG_BITFIELDS,
+              "Peripheral &Bitfields...");
+  AppendMenuA(hDbg, MF_STRING, ID_DBG_EXEC_TRACE,
+              "&Execution Trace && Faults...");
+  AppendMenuA(hDbg, MF_STRING, ID_DBG_PROFILER,
+              "Coverage && &Profiler...");
+  AppendMenuA(hDbg, MF_STRING, ID_DBG_SNAPSHOTS,
+              "State &Snapshots...");
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hDbg), "&Debug");
 
   HMENU hPer = CreatePopupMenu();
@@ -2859,7 +3734,7 @@ static void createMenuBar(HWND hwnd) {
   AppendMenuA(hPer, MF_STRING, ID_PERIPH_SENSORS,
               "&Sensors && I/O...\tCtrl+Shift+S");
   AppendMenuA(hPer, MF_STRING, ID_PERIPH_DRIVERS,
-              "&USB Drivers...\tCtrl+Shift+D");
+              "&USB Drivers...\tCtrl+Shift+U");
   AppendMenuA(hPer, MF_SEPARATOR, 0, nullptr);
   AppendMenuA(hPer, MF_STRING, ID_PERIPH_SRAM, "Memory: &SRAM (0x40000000)");
   AppendMenuA(hPer, MF_STRING, ID_PERIPH_FLASH, "Memory: &Flash (0x00000000)");
@@ -3393,14 +4268,99 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     SendMessageA(g_hwndStatus, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi),
                  TRUE);
 
-    g_hwndRegView = CreateWindowExA(WS_EX_CLIENTEDGE, "KeilRegView", "",
-                                    WS_CHILD | WS_VISIBLE | WS_VSCROLL, 0, 0, 0,
-                                    0, hwnd, nullptr, g_hInst, nullptr);
+    g_hwndLeftTabs = CreateWindowExA(
+        0, WC_TABCONTROLA, "",
+        WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_TABS | TCS_FOCUSNEVER,
+        0, 0, 0, 0, hwnd, reinterpret_cast<HMENU>(ID_CTRL_LEFT_TABS), g_hInst,
+        nullptr);
+    SendMessageA(g_hwndLeftTabs, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi),
+                 TRUE);
+    {
+      TCITEMA ti{};
+      ti.mask = TCIF_TEXT;
+      ti.pszText = const_cast<char *>("Registers");
+      TabCtrl_InsertItem(g_hwndLeftTabs, 0, &ti);
+      ti.pszText = const_cast<char *>("Trace");
+      TabCtrl_InsertItem(g_hwndLeftTabs, 1, &ti);
+      ti.pszText = const_cast<char *>("Explorer");
+      TabCtrl_InsertItem(g_hwndLeftTabs, 2, &ti);
+    }
+
+    g_hwndRegView = CreateWindowExA(
+        WS_EX_CLIENTEDGE, "KeilRegView", "",
+        WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_VSCROLL, 0, 0, 0, 0, hwnd,
+        nullptr, g_hInst, nullptr);
+
+    g_hwndTracePane = CreateWindowExA(
+        WS_EX_CLIENTEDGE, "BopTracePane", "",
+        WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, 0, 0, 0, 0, hwnd, nullptr,
+        g_hInst, nullptr);
+    g_hwndTraceFilter = CreateWindowA(
+        "COMBOBOX", "",
+        WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL, 4, 3, 120, 220,
+        g_hwndTracePane, reinterpret_cast<HMENU>(ID_CTRL_TRACE_FILTER), g_hInst,
+        nullptr);
+    SendMessageA(g_hwndTraceFilter, WM_SETFONT,
+                 reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+    SendMessageA(g_hwndTraceFilter, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>("All"));
+    SendMessageA(g_hwndTraceFilter, CB_SETCURSEL, 0, 0);
+
+    g_hwndTraceClearBtn = CreateWindowA(
+        "BUTTON", "Clear", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 128, 2, 56,
+        23, g_hwndTracePane, reinterpret_cast<HMENU>(ID_CTRL_TRACE_CLEAR),
+        g_hInst, nullptr);
+    SendMessageA(g_hwndTraceClearBtn, WM_SETFONT,
+                 reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+    g_hwndTraceCopyBtn = CreateWindowA(
+        "BUTTON", "Copy CSV", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 188, 2, 66,
+        23, g_hwndTracePane, reinterpret_cast<HMENU>(ID_CTRL_TRACE_COPY),
+        g_hInst, nullptr);
+    SendMessageA(g_hwndTraceCopyBtn, WM_SETFONT,
+                 reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+
+    g_hwndTraceList = CreateWindowExA(
+        0, WC_LISTVIEWA, "",
+        WS_CHILD | WS_VISIBLE | LVS_REPORT | LVS_SINGLESEL, 0, 26, 200, 200,
+        g_hwndTracePane, reinterpret_cast<HMENU>(ID_CTRL_TRACE_LIST), g_hInst,
+        nullptr);
+    ListView_SetExtendedListViewStyle(g_hwndTraceList,
+                                      LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES);
+    SendMessageA(g_hwndTraceList, WM_SETFONT,
+                 reinterpret_cast<WPARAM>(g_fontMono), TRUE);
+    {
+      const char *tCols[] = {"Reg", "Step", "Line", "PC", "Prev", "New"};
+      int tWidths[] = {54, 48, 40, 82, 82, 82};
+      for (int i = 0; i < 6; ++i) {
+        LVCOLUMNA c{};
+        c.mask = LVCF_TEXT | LVCF_WIDTH;
+        c.pszText = const_cast<char *>(tCols[i]);
+        c.cx = S(tWidths[i]);
+        ListView_InsertColumn(g_hwndTraceList, i, &c);
+      }
+    }
+
+    g_hwndTraceInfo = CreateWindowA(
+        "STATIC", "Debug Mode: OFF | Steps: 0 | Changes: 0",
+        WS_CHILD | WS_VISIBLE, 4, 228, 200, 18, g_hwndTracePane,
+        reinterpret_cast<HMENU>(ID_CTRL_TRACE_INFO), g_hInst, nullptr);
+    SendMessageA(g_hwndTraceInfo, WM_SETFONT,
+                 reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+
+    g_hwndExplorerTree = CreateWindowExA(
+        WS_EX_CLIENTEDGE, WC_TREEVIEWA, "",
+        WS_CHILD | WS_CLIPSIBLINGS | TVS_HASLINES | TVS_HASBUTTONS |
+            TVS_LINESATROOT | TVS_SHOWSELALWAYS,
+        0, 0, 0, 0, hwnd, reinterpret_cast<HMENU>(ID_CTRL_EXPLORER_TREE),
+        g_hInst, nullptr);
+    SendMessageA(g_hwndExplorerTree, WM_SETFONT,
+                 reinterpret_cast<WPARAM>(g_fontUi), TRUE);
 
     g_hwndEditor = CreateWindowExA(
         WS_EX_CLIENTEDGE, "Scintilla", "",
-        WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_CLIPCHILDREN, 0, 0, 0, 0, hwnd,
-        reinterpret_cast<HMENU>(ID_CTRL_EDITOR), g_hInst, nullptr);
+        WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP | WS_CLIPCHILDREN,
+        0, 0, 0, 0, hwnd, reinterpret_cast<HMENU>(ID_CTRL_EDITOR), g_hInst,
+        nullptr);
 
     // Configure Scintilla margins, markers & tabs (DPI-scaled)
     sci(SCI_SETMARGINTYPEN, 0, SC_MARGIN_NUMBER);
@@ -3429,22 +4389,24 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     sci(SCI_SETEOLMODE, SC_EOL_CRLF);
     applyEditorLanguage(LANG_ASM);
 
-    g_hwndDisasm = CreateWindowExA(WS_EX_CLIENTEDGE, "KeilDisasmView", "",
-                                   WS_CHILD | WS_VISIBLE, 0, 0, 0, 0, hwnd,
-                                   nullptr, g_hInst, nullptr);
+    g_hwndDisasm = CreateWindowExA(
+        WS_EX_CLIENTEDGE, "KeilDisasmView", "",
+        WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, 0, 0, 0, 0, hwnd, nullptr,
+        g_hInst, nullptr);
 
     g_hwndOutput = CreateWindowExA(
         WS_EX_CLIENTEDGE, "EDIT", "",
-        WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_READONLY |
-            ES_AUTOVSCROLL,
+        WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_VSCROLL | ES_MULTILINE |
+            ES_READONLY | ES_AUTOVSCROLL,
         0, 0, 0, 0, hwnd, reinterpret_cast<HMENU>(ID_CTRL_OUTPUT), g_hInst,
         nullptr);
     SendMessageA(g_hwndOutput, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontMono),
                  TRUE);
 
-    g_hwndMemView = CreateWindowExA(WS_EX_CLIENTEDGE, "KeilMemView", "",
-                                    WS_CHILD | WS_VISIBLE, 0, 0, 0, 0, hwnd,
-                                    nullptr, g_hInst, nullptr);
+    g_hwndMemView = CreateWindowExA(
+        WS_EX_CLIENTEDGE, "KeilMemView", "",
+        WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, 0, 0, 0, 0, hwnd, nullptr,
+        g_hInst, nullptr);
 
     g_hwndMemAddr = CreateWindowExA(
         WS_EX_CLIENTEDGE, "EDIT", "0x40000000",
@@ -3504,6 +4466,9 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     return 0;
   }
 
+  case WM_ERASEBKGND:
+    return 1;
+
   case WM_SIZE:
     layoutChildren();
     return 0;
@@ -3516,10 +4481,9 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
 
     MainLayoutRects lay = computeMainLayout(rc);
 
-    // Toolbar background
-    RECT tb = {0, 0, rc.right, lay.tbH};
+    // Fill entire background (WS_CLIPCHILDREN prevents painting over child panes)
     HBRUSH tbBr = CreateSolidBrush(RGB(238, 240, 244));
-    FillRect(hdc, &tb, tbBr);
+    FillRect(hdc, &rc, tbBr);
     DeleteObject(tbBr);
 
     for (int s = 0; s < 5; ++s) {
@@ -3700,11 +4664,24 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       uint64_t stepsDone = 0;
 
       while (g_stepAccumulator >= 1.0) {
+        uint32_t prevPc = g_engine->getPC();
         if (!g_engine->step() || g_engine->isHalted()) {
+          if (g_debugMode)
+            g_regTrace.recordStep(g_engine.get(), prevPc, lineForAddr(prevPc));
           KillTimer(hwnd, TIMER_RUN);
           g_running = false;
           appendOutput(g_engine->haltReason() + "\r\n");
           break;
+        }
+        if (g_debugMode) {
+          g_regTrace.recordStep(g_engine.get(), prevPc, lineForAddr(prevPc));
+          if (g_debugCtrl.hasBreakEvent()) {
+            KillTimer(hwnd, TIMER_RUN);
+            g_running = false;
+            appendOutput("[Debug] " + g_debugCtrl.breakEvent().message + "\r\n");
+            g_debugCtrl.clearBreakEvent();
+            break;
+          }
         }
         for (auto &ee : g_extraEngines) {
           if (ee && !ee->isHalted())
@@ -3746,6 +4723,23 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
         bopcore::PinRouter::syncStepMulti(allEng, allDs, g_circuitSim,
                                           &g_ngspice, &g_bridge, dtSec,
                                           g_project.circuit.bindings);
+        if (g_debugMode && g_engine) {
+          for (const auto &reg : g_engine->memoryRegions()) {
+            if (reg.name.find("SRAM") != std::string::npos ||
+                reg.name.find("RAM") != std::string::npos) {
+              g_debugCtrl.updateStackWatermark(g_engine->readStackPointer(),
+                                               reg.base, reg.size);
+              break;
+            }
+          }
+          if (g_debugCtrl.evaluateCircuitBreakpoints(g_circuitSim,
+                                                     g_engine->getPC())) {
+            KillTimer(hwnd, TIMER_RUN);
+            g_running = false;
+            appendOutput("[Debug] " + g_debugCtrl.breakEvent().message + "\r\n");
+            g_debugCtrl.clearBreakEvent();
+          }
+        }
         std::string u = g_engine->takeUartOutput();
         if (!u.empty()) {
           appendOutput("UART: " + u + "\r\n");
@@ -3768,6 +4762,40 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
 
   case WM_NOTIFY: {
     NMHDR *nm = reinterpret_cast<NMHDR *>(lParam);
+    if (nm && nm->hwndFrom == g_hwndLeftTabs && nm->code == TCN_SELCHANGE) {
+      int sel = TabCtrl_GetCurSel(g_hwndLeftTabs);
+      switchLeftTab(sel);
+      return 0;
+    }
+    if (nm && nm->hwndFrom == g_hwndExplorerTree && nm->code == NM_DBLCLK) {
+      HTREEITEM hSel = TreeView_GetSelection(g_hwndExplorerTree);
+      if (hSel && hSel == g_explorerStartupItem) {
+        showStartupCodeViewer(hwnd);
+        return 0;
+      }
+      auto it = g_explorerSourceItemMap.find(hSel);
+      if (it != g_explorerSourceItemMap.end()) {
+        int idx = it->second;
+        if (idx >= 0 && idx < static_cast<int>(g_project.sources.size())) {
+          // Save active editor text before switching
+          if (auto *cur = g_project.activeSource())
+            cur->content = getEditorText();
+          g_project.activeSourceName = g_project.sources[idx].name;
+          g_currentFile = g_project.activeSourceName;
+          setEditorText(g_project.sources[idx].content);
+          refreshFileCombo();
+          refreshExplorerTree();
+          {
+            const bopcore::McuEntry *m =
+                bopcore::McuCatalog::findById(g_activeMcuId);
+            std::string title = g_currentFile + " [" +
+                                (m ? m->name : g_activeMcuId) + "] - BopCore";
+            SetWindowTextA(g_hwndMain, title.c_str());
+          }
+        }
+      }
+      return 0;
+    }
     if (nm && nm->hwndFrom == g_hwndEditor) {
       SCNotification *scn = reinterpret_cast<SCNotification *>(lParam);
       if (nm->code == SCN_MARGINCLICK && scn->margin == 1) {
@@ -4099,9 +5127,177 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       break;
     case ID_DBG_CLEAR_BP:
       g_breakpoints.clear();
+      g_debugCtrl.clearBreakpoints();
       syncEditorMarkers();
       InvalidateRect(g_hwndDisasm, nullptr, FALSE);
       break;
+    case ID_DBG_MODE:
+      g_debugMode = !g_debugMode;
+      CheckMenuItem(GetMenu(hwnd), ID_DBG_MODE,
+                    MF_BYCOMMAND | (g_debugMode ? MF_CHECKED : MF_UNCHECKED));
+      syncDebugHookAttachment();
+      if (g_debugMode) {
+        g_regTrace.seed(g_engine.get());
+        g_debugCtrl.clearBreakEvent();
+        appendOutput(
+            "[Debug] Debug Mode ON (register tracing, conditional breakpoints & watchpoints active).\r\n");
+      } else {
+        g_regTrace.clear();
+        g_debugCtrl.clearBreakEvent();
+        appendOutput("[Debug] Debug Mode OFF (hooks detached).\r\n");
+      }
+      refreshTraceTab(true);
+      updateStatusBar();
+      break;
+    case ID_DBG_REG_TRACE:
+      switchLeftTab(1);
+      break;
+    case ID_DBG_BP_WATCH: {
+      std::ostringstream ss;
+      ss << "Debug Mode: " << (g_debugMode ? "ON (hooks attached)" : "OFF (zero-cost detached)") << "\r\n";
+      uint32_t caps = g_engine ? g_engine->debugCapabilities() : 0;
+      ss << "Timing: " << ((caps & bopcore::DCAP_CYCLE_ACCURATE) ? "Cycle-accurate" : "Estimated") << "\r\n\r\n";
+      ss << "Breakpoints (" << g_debugCtrl.breakpoints().size() << "):\r\n";
+      for (const auto &bp : g_debugCtrl.breakpoints()) {
+        char buf[160];
+        std::snprintf(buf, sizeof(buf), "  #%u  0x%08X  [%s]  hits=%llu%s%s\r\n",
+                      bp.id, bp.addr, bp.enabled ? "ON" : "OFF",
+                      static_cast<unsigned long long>(bp.hitCount),
+                      bp.condition.empty() ? "" : "  cond: ",
+                      bp.condition.c_str());
+        ss << buf;
+      }
+      if (g_debugCtrl.breakpoints().empty())
+        ss << "  (none)\r\n";
+      ss << "\r\nWatchpoints (" << g_debugCtrl.watchpoints().size() << "):\r\n";
+      for (const auto &wp : g_debugCtrl.watchpoints()) {
+        char buf[192];
+        std::snprintf(buf, sizeof(buf), "  #%u  %s 0x%08X (%uB, %s)  [%s]  hits=%llu\r\n",
+                      wp.id, bopcore::DebugController::memSpaceName(wp.space),
+                      wp.addr, wp.size, bopcore::DebugController::watchModeName(wp.mode),
+                      wp.enabled ? "ON" : "OFF",
+                      static_cast<unsigned long long>(wp.hitCount));
+        ss << buf;
+      }
+      if (g_debugCtrl.watchpoints().empty())
+        ss << "  (none)\r\n";
+      ss << "\r\nCircuit Breakpoints (" << g_debugCtrl.circuitBreakpoints().size() << "):\r\n";
+      for (const auto &cb : g_debugCtrl.circuitBreakpoints()) {
+        char buf[160];
+        std::snprintf(buf, sizeof(buf), "  #%u  %s %s %.3f  [%s]  hits=%llu\r\n",
+                      cb.id, cb.target.c_str(),
+                      bopcore::DebugController::circuitMetricName(cb.metric),
+                      cb.threshold, cb.enabled ? "ON" : "OFF",
+                      static_cast<unsigned long long>(cb.hitCount));
+        ss << buf;
+      }
+      if (g_debugCtrl.circuitBreakpoints().empty())
+        ss << "  (none)\r\n";
+      MessageBoxA(hwnd, ss.str().c_str(), "Breakpoints & Watchpoints",
+                  MB_OK | MB_ICONINFORMATION);
+      break;
+    }
+    case ID_DBG_BITFIELDS: {
+      auto regs = bopcore::ComponentDatabase::instance().getMcuRegisters(g_activeMcuId);
+      std::ostringstream ss;
+      ss << "Peripheral Bitfields — " << g_activeMcuId
+         << " (side-effect-free peek)\r\n\r\n";
+      size_t shown = 0;
+      for (const auto &r : regs) {
+        if (r.bitfieldsJson.empty() || r.bitfieldsJson == "[]") continue;
+        if (shown >= 18) break;
+        ss << r.regName << " (" << r.addressOrAccess << ", " << r.bitWidth
+           << "-bit, reset=" << r.resetValue << ")\r\n  " << r.fullName
+           << "\r\n";
+        ++shown;
+      }
+      if (shown == 0)
+        ss << "No bitfield metadata available for this MCU.";
+      else if (regs.size() > shown)
+        ss << "\r\n... (" << regs.size() << " total registers in SQLite)";
+      MessageBoxA(hwnd, ss.str().c_str(), "Peripheral Bitfields",
+                  MB_OK | MB_ICONINFORMATION);
+      break;
+    }
+    case ID_DBG_EXEC_TRACE: {
+      std::ostringstream ss;
+      ss << "Stack Watermark: " << g_debugCtrl.stackPeakUsedBytes() << " / "
+         << g_debugCtrl.stackTotalBytes() << " B\r\n";
+      ss << "Pin Transitions Recorded: " << g_debugCtrl.pinTimeline().size()
+         << "\r\n";
+      ss << "Faults (" << g_debugCtrl.faultLog().size() << "):\r\n";
+      for (const auto &f : g_debugCtrl.faultLog()) ss << "  " << f << "\r\n";
+      if (g_debugCtrl.faultLog().empty()) ss << "  (none)\r\n";
+      ss << "\r\nRecent Execution Trace (" << g_debugCtrl.execTrace().size()
+         << " entries):\r\n";
+      const auto &tr = g_debugCtrl.execTrace();
+      size_t start = tr.size() > 16 ? tr.size() - 16 : 0;
+      for (size_t i = start; i < tr.size(); ++i) {
+        char buf[160];
+        std::snprintf(buf, sizeof(buf), "  [cyc=%llu] 0x%08X  %s\r\n",
+                      static_cast<unsigned long long>(tr[i].cycles), tr[i].pc,
+                      tr[i].disasm.c_str());
+        ss << buf;
+      }
+      if (tr.empty()) ss << "  (enable Debug Mode and run/step to record)\r\n";
+      MessageBoxA(hwnd, ss.str().c_str(), "Execution Trace & Faults",
+                  MB_OK | MB_ICONINFORMATION);
+      break;
+    }
+    case ID_DBG_PROFILER: {
+      uint32_t caps = g_engine ? g_engine->debugCapabilities() : 0;
+      const char *timing = (caps & bopcore::DCAP_CYCLE_ACCURATE) ? "Exact" : "Est.";
+      std::ostringstream ss;
+      ss << "Timing Basis: " << timing << "\r\n";
+      ss << "Unique PCs Covered: " << g_debugCtrl.coveredPcCount() << "\r\n";
+      ss << "IRQs Tracked: " << g_debugCtrl.irqStats().size() << "\r\n\r\n";
+      ss << "Top Hotspots (by cycles):\r\n";
+      auto hs = g_debugCtrl.topHotspots(12);
+      for (const auto &h : hs) {
+        char buf[128];
+        std::snprintf(buf, sizeof(buf), "  0x%08X  hits=%-6llu  cycles=%-8llu (%s)\r\n",
+                      h.pc, static_cast<unsigned long long>(h.hits),
+                      static_cast<unsigned long long>(h.totalCycles),
+                      h.isExact ? "Exact" : "Est.");
+        ss << buf;
+      }
+      if (hs.empty()) ss << "  (enable Debug Mode and run/step to profile)\r\n";
+      MessageBoxA(hwnd, ss.str().c_str(), "Coverage & Profiler",
+                  MB_OK | MB_ICONINFORMATION);
+      break;
+    }
+    case ID_DBG_SNAPSHOTS: {
+      static std::vector<bopcore::DebugSnapshot> s_snaps;
+      if (g_engine) {
+        uint32_t sramBase = 0x40000000u;
+        uint32_t sramSize = 256u;
+        for (const auto &reg : g_engine->memoryRegions()) {
+          if (reg.name.find("SRAM") != std::string::npos ||
+              reg.name.find("RAM") != std::string::npos) {
+            sramBase = reg.base;
+            sramSize = std::min<uint32_t>(reg.size, 4096u);
+            break;
+          }
+        }
+        std::string name = "Snap#" + std::to_string(s_snaps.size() + 1);
+        s_snaps.push_back(g_debugCtrl.captureSnapshot(g_engine.get(), name,
+                                                      sramBase, sramSize));
+      }
+      std::ostringstream ss;
+      ss << "Captured " << s_snaps.size() << " snapshot(s).\r\n"
+         << "Note: Live host I/O (mic, webcam, network) cannot be rewound.\r\n\r\n";
+      if (s_snaps.size() >= 2) {
+        ss << bopcore::DebugController::diffSnapshots(
+            s_snaps[s_snaps.size() - 2], s_snaps.back());
+      } else if (s_snaps.size() == 1) {
+        ss << "Captured baseline " << s_snaps[0].name << " at PC=0x" << std::hex
+           << s_snaps[0].pc << std::dec << " (cycles=" << s_snaps[0].cycles
+           << "). Open again later to view diff.";
+      }
+      MessageBoxA(hwnd, ss.str().c_str(), "State Snapshots",
+                  MB_OK | MB_ICONINFORMATION);
+      break;
+    }
 
     case ID_PERIPH_SRAM:
       g_memViewBase = 0x40000000;
@@ -4471,6 +5667,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR lpCmdLine, int nCmdShow) {
   regClass("KeilMainWnd", MainWndProc, CreateSolidBrush(RGB(238, 240, 244)),
            true);
   regClass("KeilRegView", RegViewProc);
+  regClass("BopTracePane", TracePaneProc, CreateSolidBrush(RGB(242, 244, 248)));
   regClass("KeilDisasmView", DisasmViewProc);
   regClass("KeilMemView", MemViewProc);
 
@@ -4508,6 +5705,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR lpCmdLine, int nCmdShow) {
       {FVIRTKEY | FCONTROL, VK_F11, ID_DBG_STEP_OUT},
       {FVIRTKEY | FCONTROL, VK_F10, ID_DBG_RUN_CURSOR},
       {FVIRTKEY, VK_F9, ID_DBG_TOGGLE_BP},
+      {FVIRTKEY | FCONTROL | FSHIFT, 'D', ID_DBG_MODE},
       {FVIRTKEY | FCONTROL, 'N', ID_FILE_NEW},
       {FVIRTKEY | FCONTROL, 'O', ID_FILE_OPEN},
       {FVIRTKEY | FCONTROL, 'S', ID_FILE_SAVE},
@@ -4515,7 +5713,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR lpCmdLine, int nCmdShow) {
       {FVIRTKEY | FCONTROL | FSHIFT, 'P', ID_PROJ_MANAGER},
       {FVIRTKEY | FCONTROL | FSHIFT, 'C', ID_PERIPH_CIRCUIT},
       {FVIRTKEY | FCONTROL | FSHIFT, 'S', ID_PERIPH_SENSORS},
-      {FVIRTKEY | FCONTROL | FSHIFT, 'D', ID_PERIPH_DRIVERS},
+      {FVIRTKEY | FCONTROL | FSHIFT, 'U', ID_PERIPH_DRIVERS},
       {FVIRTKEY, VK_F1, ID_HELP_USER_MANUAL},
   };
   HACCEL hAccel =

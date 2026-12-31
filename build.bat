@@ -36,6 +36,7 @@ for %%F in (crude_json imgui_canvas imgui_node_editor imgui_node_editor_api) do 
 g++ -O2 -std=c++17 -Wall -Wextra -Ithird_party/include -Ithird_party/imgui -Ithird_party/imgui-node-editor -Ithird_party/pugixml -Ithird_party/miniz -Isrc -mwindows -static -static-libgcc -static-libstdc++ ^
     src/main.cpp src/arm_cpu.cpp src/arm_asm.cpp ^
     src/core/catalog.cpp src/core/component_db.cpp src/core/pack_manager.cpp src/core/lang_handler.cpp src/core/compiler_runner.cpp src/core/gdb_rsp_client.cpp ^
+    src/core/debug_controller.cpp ^
     src/core/pin_database.cpp src/core/project_manager.cpp src/core/industry_importer.cpp src/core/pin_router.cpp ^
     src/engines/arm7_engine.cpp src/engines/mcs51_engine.cpp src/engines/avr8_engine.cpp ^
     src/engines/z80_engine.cpp src/engines/riscv_engine.cpp src/engines/universal_engine.cpp ^

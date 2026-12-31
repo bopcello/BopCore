@@ -43,6 +43,9 @@ void Arm7Engine::reset() {
 }
 
 bool Arm7Engine::step() {
+    if (debugHook_) {
+        debugHook_->onInstruction(this, cpu_.state.r[15], cpu_.state.cycles);
+    }
     return cpu_.step();
 }
 

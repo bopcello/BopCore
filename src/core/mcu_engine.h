@@ -72,6 +72,44 @@ struct AssembleOutput {
     std::vector<std::pair<int, uint32_t>> lineToAddr;
 };
 
+enum class MemSpace : uint8_t {
+    Unified = 0,
+    Code    = 1,
+    IRAM    = 2,
+    XRAM    = 3,
+    SFR     = 4,
+    IO      = 5
+};
+
+enum DebugCap : uint32_t {
+    DCAP_NONE           = 0,
+    DCAP_STEP           = 1u << 0,
+    DCAP_BREAKPOINTS    = 1u << 1,
+    DCAP_WATCHPOINTS    = 1u << 2,
+    DCAP_CYCLE_ACCURATE = 1u << 3,
+    DCAP_BITFIELDS      = 1u << 4,
+    DCAP_INTERRUPTS     = 1u << 5,
+    DCAP_FAULT_CHECKS   = 1u << 6,
+    DCAP_SNAPSHOTS      = 1u << 7,
+    DCAP_EXTERNAL_GDB   = 1u << 8
+};
+
+class IMcuEngine;
+
+struct IDebugHook {
+    virtual ~IDebugHook() = default;
+    virtual void onInstruction(IMcuEngine* eng, uint32_t pc, uint64_t cycles) = 0;
+    virtual void onMemAccess(IMcuEngine* eng, MemSpace space, uint32_t addr,
+                             uint8_t size, uint32_t value, bool isWrite) = 0;
+    virtual void onInterrupt(IMcuEngine* eng, uint32_t vector, bool entering) {
+        (void)eng; (void)vector; (void)entering;
+    }
+    virtual void onBusFault(IMcuEngine* eng, MemSpace space, uint32_t addr,
+                            const char* reason) {
+        (void)eng; (void)space; (void)addr; (void)reason;
+    }
+};
+
 class IMcuEngine {
 public:
     virtual ~IMcuEngine() = default;
@@ -89,7 +127,16 @@ public:
     virtual std::string haltReason() const = 0;
     virtual uint64_t cycles() const = 0;
 
+    // Debug foundation: null-checked fast path so Debug Mode OFF costs ~0.
+    void setDebugHook(IDebugHook* hook) { debugHook_ = hook; }
+    IDebugHook* debugHook() const { return debugHook_; }
+    virtual uint32_t debugCapabilities() const {
+        return DCAP_STEP | DCAP_BREAKPOINTS | DCAP_WATCHPOINTS | DCAP_BITFIELDS;
+    }
+
     virtual uint32_t getPC() const = 0;
+    virtual uint32_t readStackPointer() const { return 0; }
+    virtual uint32_t getLinkRegister() const { return 0; }
     virtual std::vector<RegValue> getRegisters() const = 0;
     virtual std::vector<RegValue> getStatusFlags() const = 0;
     virtual bool setRegister(const std::string& name, uint32_t value) {
@@ -101,6 +148,13 @@ public:
     virtual void clearHalt() {}
     virtual uint8_t readMem8(uint32_t addr) const = 0;
     virtual uint32_t readMem32(uint32_t addr) const = 0;
+    // Side-effect-free peek helpers for inspectors, watch expressions, and decoders.
+    virtual uint8_t peekMem8(MemSpace space, uint32_t addr) const {
+        (void)space; return readMem8(addr);
+    }
+    virtual uint32_t peekMem32(MemSpace space, uint32_t addr) const {
+        (void)space; return readMem32(addr);
+    }
     virtual void writeMem32(uint32_t addr, uint32_t value) = 0;
     virtual std::string disassembleAt(uint32_t addr) const = 0;
     virtual std::vector<MemRegionInfo> memoryRegions() const = 0;
@@ -122,6 +176,9 @@ public:
     virtual std::vector<uint8_t> dumpProgramBinary(uint32_t maxBytes = 65536) const {
         (void)maxBytes; return {};
     }
+
+protected:
+    IDebugHook* debugHook_ = nullptr;
 };
 
 } // namespace bopcore

@@ -23,6 +23,12 @@ public:
     uint64_t cycles() const override { return cpu_.state.cycles; }
 
     uint32_t getPC() const override { return cpu_.state.r[15]; }
+    uint32_t readStackPointer() const override { return cpu_.state.r[13]; }
+    uint32_t getLinkRegister() const override { return cpu_.state.r[14]; }
+    uint32_t debugCapabilities() const override {
+        return DCAP_STEP | DCAP_BREAKPOINTS | DCAP_WATCHPOINTS | DCAP_CYCLE_ACCURATE |
+               DCAP_BITFIELDS | DCAP_INTERRUPTS | DCAP_FAULT_CHECKS;
+    }
     std::vector<RegValue> getRegisters() const override;
     std::vector<RegValue> getStatusFlags() const override;
     bool setRegister(const std::string& name, uint32_t value) override;
@@ -30,7 +36,10 @@ public:
     void clearHalt() override { cpu_.state.halted = false; cpu_.state.haltReason.clear(); }
     uint8_t readMem8(uint32_t addr) const override { return cpu_.mem.read8(addr); }
     uint32_t readMem32(uint32_t addr) const override { return cpu_.mem.read32(addr); }
-    void writeMem32(uint32_t addr, uint32_t value) override { cpu_.mem.write32(addr, value); }
+    void writeMem32(uint32_t addr, uint32_t value) override {
+        cpu_.mem.write32(addr, value);
+        if (debugHook_) debugHook_->onMemAccess(this, MemSpace::Unified, addr, 4, value, true);
+    }
     std::string disassembleAt(uint32_t addr) const override;
     std::vector<MemRegionInfo> memoryRegions() const override;
     std::string takeUartOutput() override;

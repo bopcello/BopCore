@@ -946,5 +946,32 @@ std::vector<DbMcuInterrupt> ComponentDatabase::getMcuInterrupts(const std::strin
     return out;
 }
 
+DbMcuStartupCode ComponentDatabase::getMcuStartupCode(const std::string& mcuId) {
+    DbMcuStartupCode out;
+    if (!db_) open();
+    if (!db_) return out;
+
+    StmtGuard g;
+    const char* sql =
+        "SELECT mcu_id, startup_file, language, reset_vector, entry_symbol, "
+        "linker_origin, source_repo, startup_code "
+        "FROM mcu_startup_code WHERE mcu_id = ?1 LIMIT 1";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(g.stmt, 1, mcuId.c_str(), -1, SQLITE_TRANSIENT);
+        if (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            out.found = true;
+            out.mcuId = colStr(g.stmt, 0);
+            out.startupFile = colStr(g.stmt, 1);
+            out.language = colStr(g.stmt, 2);
+            out.resetVector = colStr(g.stmt, 3);
+            out.entrySymbol = colStr(g.stmt, 4);
+            out.linkerOrigin = colStr(g.stmt, 5);
+            out.sourceRepo = colStr(g.stmt, 6);
+            out.startupCode = colStr(g.stmt, 7);
+        }
+    }
+    return out;
+}
+
 } // namespace bopcore
 

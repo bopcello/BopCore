@@ -30,9 +30,16 @@
 
 ---
 
-## ✨ What Makes BopCore v5.4 Unique
+## ✨ What Makes BopCore v5.5 Unique
 
-Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB X), standalone schematic/SPICE tools (KiCad, LTspice, PSpice), or logic-only sandboxes (Logisim). **BopCore v5.4.0** unites firmware, analog/power/digital circuits, thermal physics, and real PC hardware inside one native Win32 + DirectX 11 desktop workspace:
+Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB X), standalone schematic/SPICE tools (KiCad, LTspice, PSpice), or logic-only sandboxes (Logisim). **BopCore v5.5.0** unites firmware, analog/power/digital circuits, thermal physics, live **Debug Mode**, and real PC hardware inside one native Win32 + DirectX 11 desktop workspace:
+
+- **Debug Mode (`Ctrl+Shift+D`) — Zero-Cost When Off** — Tabbed **`Registers` | `Trace` | `Explorer`** pane backed by `DebugController` (`IDebugHook` fast path detached when OFF):
+  - **Live Register Trace** with change-only history during both single-step and `Run`, register filter, `Clear`, and `Copy CSV`.
+  - **MCU Explorer** backed by `components.sqlite`: real Flash storage usage check (`OK` / `OVERFLOW`), full Memory Map, project Source Group (double-click to open), and real **Startup / Boot Code** viewer for all 124 MCUs.
+  - **Conditional Breakpoints, Hit Counts & `MemSpace`-Aware Watchpoints** (`Unified`, `Code`, `IRAM`, `XRAM`, `SFR`, `IO` for Harvard cores like 8051; `Write` / `Read` / `Read/Write` / `Change`).
+  - **Circuit-Aware Breakpoints** — halt every MCU and the circuit solver together when a node crosses a voltage threshold, a component exceeds current/`Tj`, or an SOA fault trips.
+  - **Peripheral Bitfields, Execution Trace, Fault Checks, Coverage & Profiler (`Exact` vs. `Est.`), IRQ Monitor, and State Snapshots & Diff** (using side-effect-free `peekMem*`).
 
 - **29,104+ Unified Component Database (`component_database/components.sqlite`)** — Every core primitive and 29k+ real-world **SPICE models, KiCad symbols (with 518k+ pins), STM32 MCUs, PlatformIO boards, pandapower grid elements, FEMM magnetic cores, OpenPLC targets, and Xilinx 7 FPGAs** are unified into a single SQLite `component_catalog` organized into **8 clean category tabs** (`All`, `Passives`, `Power & Sources`, `Semiconductors`, `Analog ICs`, `Digital Logic`, `Actuators & I/O`, `Power Grid`, `MCU Interface`). Update the database alone to ship new parts without recompiling!
 - **Multi-MCU Co-Simulation & Sample 9** — Run **multiple MCUs simultaneously** on different voltage rails (`5V`, `3.3V`, `1.8V`) in the same circuit! Sample 9 demonstrates an AC sine source, step-down transformer, diode bridge rectifier, 1000µF bulk filter, 3 regulated DC rails with decoupling capacitors, **3 live MCUs** (`STM32F407VG`, `ATmega328P`, `ESP32-C3`), a BSS138 MOSFET bidirectional level shifter, a 1.8V Zener clamp level shifter, and an NPN motor/buzzer stage.
@@ -46,7 +53,7 @@ Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB 
 - **Bundled Native MCU Compilers + Intel HEX Pipeline** — Ships with portable **TinyCC (`tcc`)**, **SDCC (`8051`, `STM8`, `Z80`, `PIC14`, `Padauk`)**, **Arduino CLI (`arduino-cli`)**, and **`ngspice.dll` + XSPICE** right inside the installer, plus automatic probing of `arm-none-eabi-gcc`, `avr-gcc`, `riscv32-unknown-elf-gcc`, `rustc`, `python`, `Renode`, and `QEMU`.
 - **Any-Language to Any-Language Handler** — Write firmware in **Rust**, **MicroPython**, **Arduino (`.ino`)**, **Embedded C**, **Propeller Spin2**, or **Assembly**, translate between any of them on the fly, or hit **Build (`F7`)** to compile & execute on the active MCU.
 - **Host Hardware Bridging & Virtual Sensor Studio (`Ctrl+Shift+S`)** — Bridge emulated MCU peripherals directly to your PC's **Microphone (ADC)**, **Speakers (DAC)**, **Webcam (CSI Luma)**, **Wi-Fi (Sandboxed WinSock2)**, **Bluetooth/BLE**, **Keyboard**, and **USB / COM Ports**, or inject live **Temperature, Humidity, IR/NEC, ToF, 3-Axis IMU, Lux, Pressure, and Potentiometer** waveforms.
-- **USB & Serial Driver Hub (`Ctrl+Shift+D`)** — Hot-plug USB VID:PID detection (`FTDI`, `CP210x`, `CH340/341`, `ST-Link`, `RP2040`, `ESP32`, `Arduino`, `J-Link`, `Microchip`) with bundled Microsoft-signed inbox `WinUSB.sys` INF template and PowerShell driver helper.
+- **USB & Serial Driver Hub (`Ctrl+Shift+U`)** — Hot-plug USB VID:PID detection (`FTDI`, `CP210x`, `CH340/341`, `ST-Link`, `RP2040`, `ESP32`, `Arduino`, `J-Link`, `Microchip`) with bundled Microsoft-signed inbox `WinUSB.sys` INF template and PowerShell driver helper.
 
 ---
 
@@ -144,7 +151,7 @@ All sensors and host hardware bridges are mapped into **BopBridge MMIO (`0xE0100
 
 ## 📦 Installation (Recommended)
 
-1. Download **`BopCore_v5.4.0_Setup.msi`** (or the latest installer) from the [Releases page](https://github.com/bopcello/BopCore/releases/latest).
+1. Download **`BopCore_v5.4.1_Setup.msi`** (or the latest installer) from the [Releases page](https://github.com/bopcello/BopCore/releases/latest).
 2. Run the MSI installer — select any folder using the DPI-aware Windows Explorer picker (updates the displayed path immediately).
 3. Choose **Start Menu** / **Desktop** shortcuts and click **Install**.
 4. Bundled portable toolchains (`Toolchains\`: TinyCC, SDCC, Arduino CLI, `ngspice` + XSPICE), USB sensor driver helpers (`Drivers\`: `bopcore_winusb.inf` + `install_usb_drivers.ps1`), and `.bopproj` file association are automatically configured alongside `BopCore.exe`.

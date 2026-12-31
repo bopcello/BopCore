@@ -183,6 +183,7 @@ bool RiscVEngine::step() {
         haltReason_ = "Program end reached (RISC-V).";
         return false;
     }
+    if (debugHook_) debugHook_->onInstruction(this, pc_, cycles_);
 
     prevX_ = x_;
     prevPc_ = pc_;
@@ -319,6 +320,7 @@ void RiscVEngine::writeMem32(uint32_t addr, uint32_t value) {
         sram_[o + 1] = static_cast<uint8_t>((value >> 8) & 0xFF);
         sram_[o + 2] = static_cast<uint8_t>((value >> 16) & 0xFF);
         sram_[o + 3] = static_cast<uint8_t>((value >> 24) & 0xFF);
+        if (debugHook_) debugHook_->onMemAccess(this, MemSpace::Unified, a, 4, value, true);
         return;
     }
     if (a == 0xE000C000u) {
@@ -330,6 +332,7 @@ void RiscVEngine::writeMem32(uint32_t addr, uint32_t value) {
         return;
     }
     mmio_[a] = value;
+    if (debugHook_) debugHook_->onMemAccess(this, MemSpace::IO, a, 4, value, true);
 }
 
 std::string RiscVEngine::disassembleAt(uint32_t addr) const {

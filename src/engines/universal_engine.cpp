@@ -277,6 +277,7 @@ bool UniversalEngine::step() {
         haltReason_ = "Program end reached (" + archSummary_ + ").";
         return false;
     }
+    if (debugHook_) debugHook_->onInstruction(this, pc_, cycles_);
 
     prevRegs_ = regs_;
     prevSr_ = sr_;
@@ -441,6 +442,7 @@ void UniversalEngine::writeMem32(uint32_t addr, uint32_t value) {
         sram_[o + 1] = static_cast<uint8_t>((value >> 8) & 0xFF);
         sram_[o + 2] = static_cast<uint8_t>((value >> 16) & 0xFF);
         sram_[o + 3] = static_cast<uint8_t>((value >> 24) & 0xFF);
+        if (debugHook_) debugHook_->onMemAccess(this, MemSpace::Unified, a, 4, value, true);
         return;
     }
     if (bridge_ && a >= 0xE0100000u && a <= 0xE01000FFu) {

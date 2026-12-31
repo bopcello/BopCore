@@ -3,6 +3,44 @@
 All notable changes to BopCore are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [5.5.0] - 2026-12-31
+
+### Added
+- **Debug Mode (`Ctrl+Shift+D`) & `DebugController` (Phases 1–4)**:
+  - Null-checked `IDebugHook` fast path on `IMcuEngine` (zero overhead when Debug Mode is OFF), `MemSpace` (`Unified`, `Code`, `IRAM`, `XRAM`, `SFR`, `IO`), `DebugCap` capability flags, side-effect-free `peekMem8`/`peekMem32`, `readStackPointer`, and `getLinkRegister`.
+  - Conditional breakpoints with hit counters (`Always`, `>=`, `==`, `%`), `MemSpace`-aware watchpoints (`Write`/`Read`/`Read/Write`/`Change`), expression evaluator, and `GdbRspClient` breakpoint sync helper.
+  - **Circuit-aware breakpoints** evaluated after `PinRouter::syncStepMulti(...)` to pause all MCUs when a node voltage, branch current, `Tj`, or SOA fault threshold trips.
+  - **Tabbed Left Pane (`Registers` | `Trace` | `Explorer`)**: live change-only register trace during both stepping and `Run` (filter, Clear, Copy CSV), plus real MCU Explorer showing Flash storage usage vs. actual device capacity, Memory Map, Source Group, and startup/boot code viewer.
+  - **`mcu_startup_code` SQLite table** covering all 124 MCUs; cleaned `component_database/` to ship only `components.sqlite`.
+  - **Debug menu views**: `Breakpoints & Watchpoints...`, `Peripheral Bitfields...`, `Execution Trace & Faults...` (ring buffer, stack watermark, unaligned fault check, pin timeline), `Coverage & Profiler...` (labeled `Exact` vs. `Est.`, IRQ monitor), and `State Snapshots...` (capture/diff with non-rewindable host I/O warning).
+  - Unit tests in `tests/test_debug_controller.cpp`.
+
+### Fixed
+- **Window drag & splitter resize flickering**: switched `layoutChildren()` to atomic `BeginDeferWindowPos`/`DeferWindowPos`/`EndDeferWindowPos` with `SWP_NOCOPYBITS`, added `WM_ERASEBKGND` + `WM_SIZE` handling on custom panes, and added `WS_CLIPSIBLINGS`.
+- **Register trace updates during `Run`**: recorded register deltas in `TIMER_RUN` and fixed `SendMessageA` → `PostMessageA` for trace refresh.
+- **Shortcut conflict**: moved **USB Drivers** from `Ctrl+Shift+D` to `Ctrl+Shift+U` so **Debug Mode** owns `Ctrl+Shift+D`.
+
+### Changed
+- Bumped version to `5.5.0` in `VERSION`, `CMakeLists.txt`, and `README.md`.
+- Updated `docs/index.html` with the new **Debug Mode** section.
+
+## [5.4.1] - 2026-12-31
+
+### Added
+- **Dedicated Debug Mode** (`Debug -> Dedicated Debug Mode`, `Ctrl+Shift+D`) with lightweight change-only register tracing (`RegTraceStore`, capped at 4,096 entries/register) recording `(step, line, PC, prev, new)` only when a register changes.
+- **Register Trace History dialog** (`Debug -> Register Trace History...`) with register filter, Clear Trace, and Copy CSV export.
+- **Direct Host Keyboard / MIDI / Keystroke Input** replacing the hardcoded 4×4 matrix keypad in Project Manager, with WinMM MIDI input device enumeration/listening, live key/MIDI capture (`Capture Key`), custom `R×C` matrix sizing and diode direction (`COL2ROW`/`ROW2COL`/`NONE`), and standardized PCB presets:
+  - `Satisfaction75 Rev2` (QMK standard `5×15 COL2ROW`)
+  - `Broccoli Board` (`9×10 COL2ROW`, 84-key)
+  - `SKYWAY-96` (`6×19 COL2ROW`, 99-key)
+- Backward-compatible `.bopproj` XML serialization for `mode`, `preset`, `midi_dev`, `midi_note`, and `direct_pin`.
+
+### Fixed
+- **Disassembly column alignment**: split mnemonic and operands into separate fixed-width monospace columns in `DisasmViewProc` so the rightmost column is uniformly aligned across all MCU architectures.
+
+### Changed
+- Bumped version to `5.4.1` in `VERSION`, `CMakeLists.txt`, and `README.md`.
+
 ## [5.4.0] - 2026-12-31
 
 ### Added

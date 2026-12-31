@@ -43,18 +43,23 @@ struct PinBinding {
 struct MatrixKeyMapping {
     int row = 0;
     int col = 0;
-    std::string label;      // e.g. "A", "1", "ENTER"
-    int hostVk = 0;         // Win32 virtual-key code
+    std::string label;      // e.g. "A", "1", "C4", "ENTER"
+    int hostVk = 0;         // Win32 virtual-key code (0 if unbound)
+    int midiNote = -1;      // MIDI note number 0..127 (-1 if unbound)
+    std::string directPin;  // Optional direct 1:1 MCU pin (e.g. "P0.0")
 };
 
 struct ProjectHidMatrix {
     bool enabled = false;
-    int rows = 4;
-    int cols = 4;
+    std::string mode = "direct"; // "direct", "custom_matrix", "preset_sat75", "preset_broccoli", "preset_skyway96"
+    std::string presetName = "Direct Host Input";
+    int midiDeviceIdx = -1;      // -1 = disabled, >=0 = WinMM MIDI input device index
+    int rows = 1;
+    int cols = 1;
     std::string diodeDir = "COL2ROW"; // "COL2ROW", "ROW2COL", "NONE"
     bool activeLow = true;
-    std::vector<std::string> rowPins; // e.g. {"P0.0","P0.1","P0.2","P0.3"}
-    std::vector<std::string> colPins; // e.g. {"P0.4","P0.5","P0.6","P0.7"}
+    std::vector<std::string> rowPins;
+    std::vector<std::string> colPins;
     std::vector<MatrixKeyMapping> keys;
 };
 

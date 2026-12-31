@@ -192,6 +192,7 @@ bool Z80Engine::step() {
         haltReason_ = "Program end reached (Z80).";
         return false;
     }
+    if (debugHook_) debugHook_->onInstruction(this, pc_, cycles_);
 
     prevR_ = r_;
     prevPc_ = pc_;
@@ -358,6 +359,7 @@ void Z80Engine::writeMem32(uint32_t addr, uint32_t value) {
     mem_[static_cast<uint16_t>(a + 1)] = static_cast<uint8_t>((value >> 8) & 0xFF);
     mem_[static_cast<uint16_t>(a + 2)] = static_cast<uint8_t>((value >> 16) & 0xFF);
     mem_[static_cast<uint16_t>(a + 3)] = static_cast<uint8_t>((value >> 24) & 0xFF);
+    if (debugHook_) debugHook_->onMemAccess(this, MemSpace::Unified, a, 4, value, true);
 }
 
 std::string Z80Engine::disassembleAt(uint32_t addr) const {

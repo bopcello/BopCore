@@ -1,8 +1,0 @@
-5 ohm resistor on a 5 V source (expect 1 A, 5 W)
-V1 in 0 DC 5
-R1 in 0 5
-.control
-op
-print @r1[i] @r1[p]
-.endc
-.end

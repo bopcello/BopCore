@@ -177,6 +177,7 @@ bool Avr8Engine::step() {
         haltReason_ = "Program end reached (AVR8).";
         return false;
     }
+    if (debugHook_) debugHook_->onInstruction(this, pc_, cycles_);
 
     prevR_ = r_;
     prevSreg_ = sreg_;
@@ -376,6 +377,7 @@ void Avr8Engine::writeMem32(uint32_t addr, uint32_t value) {
     data_[static_cast<uint16_t>(a + 1)] = static_cast<uint8_t>((value >> 8) & 0xFF);
     data_[static_cast<uint16_t>(a + 2)] = static_cast<uint8_t>((value >> 16) & 0xFF);
     data_[static_cast<uint16_t>(a + 3)] = static_cast<uint8_t>((value >> 24) & 0xFF);
+    if (debugHook_) debugHook_->onMemAccess(this, MemSpace::Unified, a, 4, value, true);
 }
 
 std::string Avr8Engine::disassembleAt(uint32_t addr) const {

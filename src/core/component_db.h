@@ -227,6 +227,11 @@ struct DbMcuInterrupt {
     std::string mcuId, controller, vectorName, vectorAddrOrNum, enableReg, pendingReg, priorityReg, clearMechanism, notes;
 };
 
+struct DbMcuStartupCode {
+    bool found = false;
+    std::string mcuId, startupFile, language, resetVector, entrySymbol, linkerOrigin, sourceRepo, startupCode;
+};
+
 class ComponentDatabase {
 public:
     static ComponentDatabase& instance();
@@ -256,6 +261,7 @@ public:
     std::vector<DbMcuRegister> getMcuRegisters(const std::string& mcuId);
     std::vector<DbMcuMemoryRegion> getMcuMemoryMap(const std::string& mcuId);
     std::vector<DbMcuInterrupt> getMcuInterrupts(const std::string& mcuId);
+    DbMcuStartupCode getMcuStartupCode(const std::string& mcuId);
 
     static std::string findDatabasePath();
 

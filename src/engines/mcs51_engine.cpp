@@ -282,6 +282,7 @@ bool Mcs51Engine::step() {
         haltReason_ = "Program end reached (8051).";
         return false;
     }
+    if (debugHook_) debugHook_->onInstruction(this, pc_, cycles_);
 
     prevIram_ = iram_;
     prevPc_ = pc_;
@@ -499,8 +500,16 @@ uint32_t Mcs51Engine::readMem32(uint32_t addr) const {
 }
 
 void Mcs51Engine::writeMem32(uint32_t addr, uint32_t value) {
-    if (addr < 256) iram_[addr] = static_cast<uint8_t>(value & 0xFF);
-    else xram_[addr & 0xFFFFu] = static_cast<uint8_t>(value & 0xFF);
+    if (addr < 256) {
+        iram_[addr] = static_cast<uint8_t>(value & 0xFF);
+        if (debugHook_) debugHook_->onMemAccess(this, MemSpace::IRAM, addr, 1, value & 0xFF, true);
+    } else if (addr >= 0x8000u && addr < 0x8100u) {
+        writeSfr(static_cast<uint8_t>(addr - 0x8000u), static_cast<uint8_t>(value & 0xFF));
+        if (debugHook_) debugHook_->onMemAccess(this, MemSpace::SFR, addr - 0x8000u, 1, value & 0xFF, true);
+    } else {
+        xram_[addr & 0xFFFFu] = static_cast<uint8_t>(value & 0xFF);
+        if (debugHook_) debugHook_->onMemAccess(this, MemSpace::XRAM, addr & 0xFFFFu, 1, value & 0xFF, true);
+    }
 }
 
 std::string Mcs51Engine::disassembleAt(uint32_t addr) const {

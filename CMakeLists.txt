@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(BopCore VERSION 5.4.0 LANGUAGES C CXX)
+project(BopCore VERSION 5.5.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -13,6 +13,7 @@ add_executable(BopCore WIN32
     src/core/pack_manager.cpp
     src/core/lang_handler.cpp
     src/core/compiler_runner.cpp
+    src/core/debug_controller.cpp
     src/core/gdb_rsp_client.cpp
     src/core/pin_database.cpp
     src/core/project_manager.cpp
