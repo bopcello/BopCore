@@ -15,7 +15,7 @@
 [![Installer](https://img.shields.io/badge/installer-WiX%20MSI%20x64-0F172A?style=flat-square)](scripts/build_msi.ps1)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square)](LICENSE)
 
-[Download Latest MSI](https://github.com/bopcello/BopCore/releases/latest) · [Interactive Pitch Website](https://bopcello.github.io/BopCore/) · [Circuit & ngspice Studio](#-tinkercad-style-circuit--ngspice-studio) · [Project Manager & PinRouter](#-project-manager-pin-database--importers) · [Bundled Compilers](#-bundled-compilers--any-to-any-language-handler) · [MCU Catalog](#-supported-microcontroller-families)
+[Download Latest MSI](https://github.com/bopcello/BopCore/releases/latest) · [Website](https://bopcello.github.io/BopCore/) · [Circuit & ngspice Studio](#-tinkercad-style-circuit--ngspice-studio) · [Project Manager & PinRouter](#-project-manager-pin-database--importers) · [Bundled Compilers](#-bundled-compilers--any-to-any-language-handler) · [MCU Catalog](#-supported-microcontroller-families)
 
 </div>
 
@@ -30,7 +30,7 @@
 
 ---
 
-## ✨ What Makes BopCore v5.5 Unique
+## ✨ What Makes BopCore Unique
 
 Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB X), standalone schematic/SPICE tools (KiCad, LTspice, PSpice), or logic-only sandboxes (Logisim). **BopCore v5.5.0** unites firmware, analog/power/digital circuits, thermal physics, live **Debug Mode**, and real PC hardware inside one native Win32 + DirectX 11 desktop workspace:
 
