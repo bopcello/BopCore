@@ -75,6 +75,7 @@ footer{padding-block:32px;border-top:2px solid var(--line);font-size:.9rem}
 <section id="debug-mode">
 <h2>Debug Mode: inspect firmware and circuit faults in one pause</h2>
 <p>Turn on <strong>Debug Mode</strong> (<code>Ctrl+Shift+D</code>) when you want deep tracing, and turn it off for zero-cost full-speed runs. Built-in engines share a lightweight hook layer while companion cores stay honest through capability flags.</p>
+<figure><img src="assets/debug_mode_demo.gif" width="1280" height="720" loading="lazy" alt="BopCore Debug Mode running at 8 Hz and switching across Registers, Trace and Explorer tabs"><figcaption>Real capture of Debug Mode running at 8&nbsp;Hz on LPC2148: stepping through the Registers tab, recording live changes in Trace, and checking real Flash usage and startup code in Explorer.</figcaption></figure>
 <div class="cols">
 <div><h3>Registers, Trace &amp; Explorer</h3><p>Live register edits, change-only trace history during stepping and 4–8&nbsp;Hz runs (with CSV export), Flash storage checks against real MCU limits, and startup code straight from the database.</p></div>
 <div><h3>Conditional &amp; Circuit Breakpoints</h3><p>Break on register expressions, hit counts, Harvard-space watchpoints (<code>IRAM</code>/<code>XRAM</code>/<code>SFR</code>), or circuit faults like pin over-voltage, current spikes, and thermal limits.</p></div>

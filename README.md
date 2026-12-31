@@ -57,6 +57,15 @@ Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB 
 
 ---
 
+## 🐞 Debug Mode (v5.5.0)
+
+<div align="center">
+  <img src="docs/assets/debug_mode_demo.gif" alt="BopCore v5.5 Debug Mode Demo" width="88%" />
+  <p><em>Live capture of Debug Mode running at 8 Hz on LPC2148 across Registers, Trace, and Explorer tabs.</em></p>
+</div>
+
+---
+
 ## ⚡ Tinkercad-Style Circuit & ngspice Studio
 
 Press **`Ctrl+Shift+C`** (or **Peripherals → Interactive Circuit & MNA Simulator...**) to open BopCore's DirectX 11 + Dear ImGui node-editor studio:
