@@ -1,4 +1,6 @@
 #pragma once
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -119,6 +121,112 @@ struct DbStats {
     int thermalSpecs = 0;
 };
 
+struct DbFullRatings {
+    bool found = false;
+    std::string partKey;
+    std::string sourceTable;
+    std::string library;
+    std::string partName;
+    std::string uiCategory;
+    std::string mnaClass;
+    std::string package;
+    bool isGeneric = false;
+
+    // General electrical & thermal
+    std::optional<double> pAvgW, iPeakA, iRmsA, vPeakV, vRmsV;
+    std::optional<double> tAmbMinC, tAmbMaxC, pMaxW, tMaxC;
+    std::optional<double> rthJaCPerW, rthJcCPerW, thermalDeratingWPerC;
+    std::optional<double> vMaxWorkingV, surgePulsePowerW;
+    std::optional<double> pivOrVbrV, vForwardDropV;
+
+    // MOSFET
+    std::optional<double> vDssV, vGsThV, vGsMaxV, rDsOnOhm, swTurnOnNs, swTurnOffNs, eAsMj;
+    std::string soaNotes;
+
+    // Diode / Rectifier / Zener
+    std::optional<double> iFA, iFsmA;
+
+    // Transformer
+    std::optional<double> trafoVaRating, priCurrentLimitA, secCurrentLimitA, bSatTesla, voltSecondVs, dielectricBreakdownV;
+    std::string insulationClass;
+
+    // Inductor
+    std::optional<double> iSatA, iRmsThermalA, dcrOhm;
+
+    // Capacitor
+    std::optional<double> capRatedDcV, capRatedAcV, capIRippleA, capEsrOhm, capSelfHeatDtC;
+
+    // Fuse
+    std::optional<double> fuseAmpRatingA, fuseI2tA2s, fuseBreakingCapA;
+
+    // Potentiometer
+    std::optional<double> potMaxWiperIA, potTrackPowerW;
+    std::string potTaperType;
+
+    // Variable Capacitor
+    std::optional<double> varcapBreakdownV, varcapMaxRfIA;
+
+    // Relay / Switch
+    std::optional<double> relayContactIAcA, relayContactIDcA, relayMaxSwV, relayCoilNomV, relayCoilPowerW, relayContactROhm, relayInrushWeldIA;
+
+    // Connector / Wire, Crystal, Optocoupler, Regulator, Battery/Supercap, TVS/Varistor, Thermistor
+    std::optional<double> wireAmpacityA;
+    std::optional<double> xtalMaxDriveUw;
+    std::optional<double> optoIFA, optoVCeoV, optoIsolationVrms;
+    std::optional<double> regVDoV;
+    std::optional<double> batMaxDischargeCRate, batMaxDischargeA, batInternalROhm;
+    std::optional<double> tvsVClampV, tvsIPpA;
+    std::optional<double> thermDissConstMwPerC;
+
+    std::string dataSource;
+    std::string notes;
+};
+
+struct DbGenericTemplate {
+    std::string templateId;
+    std::string displayName;
+    std::string category;
+    std::string mnaClass;
+    std::string description;
+    std::string defaultParamsJson;
+};
+
+struct DbMcuSpec {
+    bool found = false;
+    std::string mcuId, name, aliases, vendor, family, core, archGroup;
+    int bitWidth = 32;
+    double clockMhz = 0.0, clockMaxMhz = 0.0;
+    int flashKb = 0, sramKb = 0;
+    double vddMinV = 0.0, vddMaxV = 0.0, vddNomV = 0.0;
+    double tAmbMinC = -40.0, tAmbMaxC = 85.0, tJMaxC = 125.0;
+    double tThrottleWarnC = 85.0, tThrottleStartC = 95.0, tThermalShutdownC = 125.0;
+    double rthJaCPerW = 55.0, rthJcCPerW = 18.0, pdMaxW = 1.0;
+    std::string engineName;
+    int emulationTier = 1;
+    bool hasFpu = false, hasDsp = false, hasMpu = false;
+    std::string interruptController;
+    int maxIrqCount = 0;
+    std::string operatingModes;
+    int spsrCount = 0;
+    bool hasIftmBitfield = false;
+    std::string svdUrl, peripherals, notes;
+};
+
+struct DbMcuRegister {
+    std::string mcuId, archFamily, regName, fullName, category, addressOrAccess;
+    int bitWidth = 32;
+    std::string resetValue, accessPerm, bitfieldsJson, bankedOrShared, modesPrivilege, sideEffects, status, docReference;
+};
+
+struct DbMcuMemoryRegion {
+    std::string mcuId, regionName, baseAddr, accessPerm, description;
+    int64_t sizeBytes = 0;
+};
+
+struct DbMcuInterrupt {
+    std::string mcuId, controller, vectorName, vectorAddrOrNum, enableReg, pendingReg, priorityReg, clearMechanism, notes;
+};
+
 class ComponentDatabase {
 public:
     static ComponentDatabase& instance();
@@ -141,6 +249,13 @@ public:
     std::vector<DbPinInfo> getKiCadPins(const std::string& library, const std::string& symbol);
     DbPowerType getPowerStdType(const std::string& typeName);
     DbFemmMaterial getFemmMaterial(const std::string& materialName);
+
+    DbFullRatings getFullRatings(const std::string& partKeyOrName);
+    std::vector<DbGenericTemplate> getGenericTemplates();
+    DbMcuSpec getMcuSpec(const std::string& mcuId);
+    std::vector<DbMcuRegister> getMcuRegisters(const std::string& mcuId);
+    std::vector<DbMcuMemoryRegion> getMcuMemoryMap(const std::string& mcuId);
+    std::vector<DbMcuInterrupt> getMcuInterrupts(const std::string& mcuId);
 
     static std::string findDatabasePath();
 

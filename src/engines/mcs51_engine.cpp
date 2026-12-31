@@ -398,16 +398,22 @@ std::vector<RegValue> Mcs51Engine::getRegisters() const {
     uint8_t bank = (sfr_[0xD0] >> 3) & 3u;
     uint8_t rBase = bank * 8;
     std::vector<RegValue> regs;
-    regs.push_back({"A (ACC)", sfr_[0xE0], sfr_[0xE0], 8, "Accumulator"});
-    regs.push_back({"B", sfr_[0xF0], sfr_[0xF0], 8, "B Register"});
+    regs.push_back({"A (ACC)", sfr_[0xE0], sfr_[0xE0], 8, "Accumulator (SFR 0xE0)"});
+    regs.push_back({"B", sfr_[0xF0], sfr_[0xF0], 8, "B Register (SFR 0xF0)"});
     for (int i = 0; i < 8; ++i) {
         regs.push_back({"R" + std::to_string(i), iram_[rBase + i], prevIram_[rBase + i], 8, ""});
     }
-    regs.push_back({"SP", sfr_[0x81], sfr_[0x81], 8, "Stack Pointer"});
-    regs.push_back({"DPTR", dptr_, dptr_, 16, "Data Pointer"});
-    regs.push_back({"P0", sfr_[0x80], sfr_[0x80], 8, "Port 0"});
-    regs.push_back({"P1", sfr_[0x90], sfr_[0x90], 8, "Port 1"});
-    regs.push_back({"P2", sfr_[0xA0], sfr_[0xA0], 8, "Port 2"});
+    regs.push_back({"SP", sfr_[0x81], sfr_[0x81], 8, "Stack Pointer (SFR 0x81)"});
+    regs.push_back({"DPTR", dptr_, dptr_, 16, "Data Pointer (DPH:DPL)"});
+    regs.push_back({"P0", sfr_[0x80], sfr_[0x80], 8, "Port 0 (SFR 0x80)"});
+    regs.push_back({"P1", sfr_[0x90], sfr_[0x90], 8, "Port 1 (SFR 0x90)"});
+    regs.push_back({"P2", sfr_[0xA0], sfr_[0xA0], 8, "Port 2 (SFR 0xA0)"});
+    regs.push_back({"P3", sfr_[0xB0], sfr_[0xB0], 8, "Port 3 (SFR 0xB0)"});
+    regs.push_back({"IE", sfr_[0xA8], sfr_[0xA8], 8, "Interrupt Enable (SFR 0xA8)"});
+    regs.push_back({"IP", sfr_[0xB8], sfr_[0xB8], 8, "Interrupt Priority (SFR 0xB8)"});
+    regs.push_back({"TCON", sfr_[0x88], sfr_[0x88], 8, "Timer Control (SFR 0x88)"});
+    regs.push_back({"TMOD", sfr_[0x89], sfr_[0x89], 8, "Timer Mode (SFR 0x89)"});
+    regs.push_back({"SCON", sfr_[0x98], sfr_[0x98], 8, "Serial Control (SFR 0x98)"});
     regs.push_back({"PC", pc_, prevPc_, 16, "Program Counter"});
     return regs;
 }
@@ -415,12 +421,67 @@ std::vector<RegValue> Mcs51Engine::getRegisters() const {
 std::vector<RegValue> Mcs51Engine::getStatusFlags() const {
     uint8_t psw = sfr_[0xD0];
     return {
-        {"PSW", psw, psw, 8, "Program Status Word"},
-        {"CY", (psw >> 7) & 1u, (psw >> 7) & 1u, 1, "Carry"},
-        {"AC", (psw >> 6) & 1u, (psw >> 6) & 1u, 1, "Aux Carry"},
-        {"OV", (psw >> 2) & 1u, (psw >> 2) & 1u, 1, "Overflow"},
-        {"P",  psw & 1u, psw & 1u, 1, "Parity"},
+        {"PSW", psw, psw, 8, "Program Status Word (SFR 0xD0)"},
+        {"CY", (psw >> 7) & 1u, (psw >> 7) & 1u, 1, "Carry (bit 7)"},
+        {"AC", (psw >> 6) & 1u, (psw >> 6) & 1u, 1, "Aux Carry (bit 6)"},
+        {"F0", (psw >> 5) & 1u, (psw >> 5) & 1u, 1, "User Flag 0 (bit 5)"},
+        {"RS1", (psw >> 4) & 1u, (psw >> 4) & 1u, 1, "Reg Bank Sel 1 (bit 4)"},
+        {"RS0", (psw >> 3) & 1u, (psw >> 3) & 1u, 1, "Reg Bank Sel 0 (bit 3)"},
+        {"OV", (psw >> 2) & 1u, (psw >> 2) & 1u, 1, "Overflow (bit 2)"},
+        {"F1", (psw >> 1) & 1u, (psw >> 1) & 1u, 1, "User Flag 1 (bit 1)"},
+        {"P",  psw & 1u, psw & 1u, 1, "Parity (bit 0)"},
     };
+}
+
+bool Mcs51Engine::setRegister(const std::string& name, uint32_t value) {
+    uint8_t v8 = static_cast<uint8_t>(value & 0xFFu);
+    uint8_t bank = (sfr_[0xD0] >> 3) & 3u;
+    uint8_t rBase = bank * 8;
+    if (name == "A (ACC)" || name == "A" || name == "ACC") { writeSfr(0xE0, v8); return true; }
+    if (name == "B") { writeSfr(0xF0, v8); return true; }
+    if (name.size() == 2 && name[0] == 'R' && name[1] >= '0' && name[1] <= '7') {
+        int i = name[1] - '0';
+        prevIram_[rBase + i] = iram_[rBase + i];
+        iram_[rBase + i] = v8;
+        return true;
+    }
+    if (name == "SP") { writeSfr(0x81, v8); return true; }
+    if (name == "DPTR") {
+        dptr_ = static_cast<uint16_t>(value & 0xFFFFu);
+        sfr_[0x82] = static_cast<uint8_t>(dptr_ & 0xFFu);
+        sfr_[0x83] = static_cast<uint8_t>((dptr_ >> 8) & 0xFFu);
+        return true;
+    }
+    if (name == "P0") { writeSfr(0x80, v8); return true; }
+    if (name == "P1") { writeSfr(0x90, v8); return true; }
+    if (name == "P2") { writeSfr(0xA0, v8); return true; }
+    if (name == "P3") { writeSfr(0xB0, v8); return true; }
+    if (name == "IE") { writeSfr(0xA8, v8); return true; }
+    if (name == "IP") { writeSfr(0xB8, v8); return true; }
+    if (name == "TCON") { writeSfr(0x88, v8); return true; }
+    if (name == "TMOD") { writeSfr(0x89, v8); return true; }
+    if (name == "SCON") { writeSfr(0x98, v8); return true; }
+    if (name == "PC") { prevPc_ = pc_; pc_ = static_cast<uint16_t>(value & 0xFFFFu); return true; }
+    if (name == "PSW") { return setStatusFlag("PSW", value); }
+    return false;
+}
+
+bool Mcs51Engine::setStatusFlag(const std::string& name, uint32_t value) {
+    if (name == "PSW") { writeSfr(0xD0, static_cast<uint8_t>(value & 0xFFu)); return true; }
+    auto setBit = [&](int b) {
+        if (value) sfr_[0xD0] |= static_cast<uint8_t>(1u << b);
+        else sfr_[0xD0] &= static_cast<uint8_t>(~(1u << b));
+        return true;
+    };
+    if (name == "CY") return setBit(7);
+    if (name == "AC") return setBit(6);
+    if (name == "F0") return setBit(5);
+    if (name == "RS1") return setBit(4);
+    if (name == "RS0") return setBit(3);
+    if (name == "OV") return setBit(2);
+    if (name == "F1") return setBit(1);
+    if (name == "P") return setBit(0);
+    return false;
 }
 
 uint8_t Mcs51Engine::readMem8(uint32_t addr) const {

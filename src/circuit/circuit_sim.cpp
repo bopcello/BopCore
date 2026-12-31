@@ -704,23 +704,47 @@ int CircuitSimulator::addDatabaseComponent(const DbPartSummary &part, int x,
 
 bool CircuitSimulator::attachDatabaseMetadata(
     int compId, const std::string &partKeyOrName) {
-  DbThermalSpec spec =
-      ComponentDatabase::instance().getThermalSpec(partKeyOrName);
-  if (!spec.found)
+  auto &db = ComponentDatabase::instance();
+  DbThermalSpec spec = db.getThermalSpec(partKeyOrName);
+  DbFullRatings full = db.getFullRatings(partKeyOrName);
+  if (!spec.found && !full.found)
     return false;
   for (auto &c : comps_) {
     if (c.id == compId) {
-      c.dbPartKey = spec.partKey;
-      c.dbLibrary = spec.library;
-      c.dbPartName = spec.partName;
-      c.rthJa = spec.rthJa;
-      c.tjMaxC = spec.tjMaxC;
-      c.pdMaxW = spec.pdMaxW;
-      c.vMaxV = spec.vMaxV;
-      c.iMaxA = spec.iMaxA;
-      c.thermalCap = std::max(0.05, spec.thermalCap);
-      if (c.type == CompType::Fuse && spec.iMaxA > 0.0) {
-        c.value = spec.iMaxA;
+      if (spec.found) {
+        c.dbPartKey = spec.partKey;
+        c.dbLibrary = spec.library;
+        c.dbPartName = spec.partName;
+        c.rthJa = spec.rthJa;
+        c.tjMaxC = spec.tjMaxC;
+        c.pdMaxW = spec.pdMaxW;
+        c.vMaxV = spec.vMaxV;
+        c.iMaxA = spec.iMaxA;
+        c.thermalCap = std::max(0.05, spec.thermalCap);
+      }
+      if (full.found) {
+        if (c.dbPartKey.empty()) {
+          c.dbPartKey = full.partKey;
+          c.dbLibrary = full.library;
+          c.dbPartName = full.partName;
+        }
+        if (full.rthJaCPerW) c.rthJa = *full.rthJaCPerW;
+        if (full.tMaxC) c.tjMaxC = *full.tMaxC;
+        if (full.pMaxW) c.pdMaxW = *full.pMaxW;
+        if (full.vMaxWorkingV) c.vMaxV = *full.vMaxWorkingV;
+        if (full.iRmsA) c.iMaxA = *full.iRmsA;
+        if (full.iPeakA) c.iPeakMaxA = *full.iPeakA;
+        else c.iPeakMaxA = c.iMaxA * 2.0;
+        if (full.vPeakV) c.vPeakMaxV = *full.vPeakV;
+        else if (full.vDssV) c.vPeakMaxV = *full.vDssV;
+        else if (full.capRatedDcV) c.vPeakMaxV = *full.capRatedDcV;
+        else if (full.pivOrVbrV) c.vPeakMaxV = *full.pivOrVbrV;
+        else c.vPeakMaxV = c.vMaxV * 1.1;
+        if (c.type == CompType::Fuse && full.fuseAmpRatingA && *full.fuseAmpRatingA > 0.0) {
+          c.value = *full.fuseAmpRatingA;
+          c.iMaxA = *full.fuseAmpRatingA;
+          c.iPeakMaxA = *full.fuseAmpRatingA * 1.5;
+        }
       }
       return true;
     }
@@ -728,13 +752,37 @@ bool CircuitSimulator::attachDatabaseMetadata(
   return false;
 }
 
+void CircuitSimulator::recordFault(int compId, const std::string &label,
+                                   const std::string &severity,
+                                   const std::string &msg) {
+  // Deduplicate repeated identical fault on the same component in the last 16 entries
+  size_t start = faults_.size() > 16 ? faults_.size() - 16 : 0;
+  for (size_t i = start; i < faults_.size(); ++i) {
+    if (faults_[i].compId == compId && faults_[i].message == msg) {
+      faults_[i].simTime = time_;
+      return;
+    }
+  }
+  if (faults_.size() >= 256)
+    faults_.erase(faults_.begin());
+  faults_.push_back({compId, label, severity, msg, time_});
+}
+
 void CircuitSimulator::resetThermalAndFaults() {
+  faults_.clear();
   for (auto &c : comps_) {
     c.junctionTempC = ambientTempC_;
     c.ambientTempC = ambientTempC_;
     c.powerWatts = 0.0;
     c.overTempFault = false;
     c.overPowerFault = false;
+    c.overCurrentFault = false;
+    c.overVoltageFault = false;
+    c.underVoltageFault = false;
+    c.thermalThrottleWarn = false;
+    c.thermalThrottleActive = false;
+    c.thermalShutdownFault = false;
+    c.lastFaultMsg.clear();
     c.fuseBlown = false;
   }
 }
@@ -1335,17 +1383,102 @@ void CircuitSimulator::step(double dt,
           iAmp = (dv + c.value) / 10.0;
         c.lastCurrentMa = iAmp * 1000.0;
         c.powerWatts = std::abs(dv * iAmp);
-      } else if (c.type == CompType::NpnTransistor ||
-                 c.type == CompType::PnpTransistor ||
-                 c.type == CompType::NmosFet || c.type == CompType::PmosFet ||
-                 c.type == CompType::Jfet) {
-        if (c.pinNodes.size() >= 3) {
-          double v12 =
-              nodeVoltages_[c.pinNodes[1]] - nodeVoltages_[c.pinNodes[2]];
-          double iAmp = std::abs(v12) / 5.0;
-          c.lastCurrentMa = iAmp * 1000.0;
-          c.powerWatts = std::abs(v12 * iAmp) * 0.25;
-        }
+      } else if (c.type == CompType::Varistor) {
+        double vclamp = std::max(3.0, c.value);
+        double iAmp = (std::abs(dv) > vclamp)
+                          ? ((std::abs(dv) - vclamp) / 2.0) * (dv >= 0.0 ? 1.0 : -1.0)
+                          : 0.0;
+        c.lastCurrentMa = iAmp * 1000.0;
+        c.powerWatts = std::abs(dv * iAmp);
+      } else if (c.type == CompType::DiodeBridge && c.pinNodes.size() >= 4) {
+        auto evalD = [&](int a, int k, double &iOut, double &pOut) {
+          double vd = nodeVoltages_[a] - nodeVoltages_[k];
+          if (vd > 0.65) {
+            double iD = (vd - 0.7) / 4.0;
+            iOut = std::max(iOut, std::abs(iD));
+            pOut += std::abs(vd * iD);
+          }
+        };
+        double iMax = 0.0, pTot = 0.0;
+        evalD(c.pinNodes[0], c.pinNodes[2], iMax, pTot);
+        evalD(c.pinNodes[1], c.pinNodes[2], iMax, pTot);
+        evalD(c.pinNodes[3], c.pinNodes[0], iMax, pTot);
+        evalD(c.pinNodes[3], c.pinNodes[1], iMax, pTot);
+        c.lastCurrentMa = iMax * 1000.0;
+        c.powerWatts = pTot;
+      } else if (c.type == CompType::Optocoupler && c.pinNodes.size() >= 4) {
+        // pins: 0=LED+, 1=LED-, 2=COL, 3=EMIT (matches step() MNA stamp)
+        double vLed =
+            nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
+        double vCe =
+            nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[3]];
+        double iLed = (vLed > 1.1) ? ((vLed - 1.2) / 30.0) : 0.0;
+        double iCe = (vLed > 1.2) ? (vCe / 10.0) : 0.0;
+        double pLed = (iLed > 0.0) ? std::abs(vLed * iLed) : 0.0;
+        double pCe = (vLed > 1.2) ? std::abs(vCe * iCe) : 0.0;
+        c.lastCurrentMa = (std::abs(iLed) + std::abs(iCe)) * 1000.0;
+        c.powerWatts = pLed + pCe;
+      } else if (c.type == CompType::RelaySwitch && c.pinNodes.size() >= 4) {
+        double vCoil =
+            nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
+        double vContact =
+            nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[3]];
+        double iCoil = vCoil / 120.0;
+        double iContact = c.closed ? (vContact * 20.0) : 0.0;
+        c.lastCurrentMa = std::max(std::abs(iCoil), std::abs(iContact)) * 1000.0;
+        c.powerWatts = std::abs(vCoil * iCoil) + std::abs(vContact * iContact);
+      } else if (c.type == CompType::Transformer && c.pinNodes.size() >= 4) {
+        double vPri =
+            nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
+        double iPri = vPri / 10.0;
+        c.lastCurrentMa = std::abs(iPri) * 1000.0;
+        c.powerWatts = std::abs(vPri * iPri);
+      } else if (c.type == CompType::NpnTransistor && c.pinNodes.size() >= 3) {
+        double vbe =
+            nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[2]];
+        double vce =
+            nodeVoltages_[c.pinNodes[1]] - nodeVoltages_[c.pinNodes[2]];
+        double iB = std::abs(vbe) / 1000.0;
+        double iC = (vbe > 0.65) ? (std::abs(vce) / 5.0) : 0.0;
+        c.lastCurrentMa = iC * 1000.0;
+        c.powerWatts = std::abs(vbe * iB) + std::abs(vce * iC);
+      } else if (c.type == CompType::PnpTransistor && c.pinNodes.size() >= 3) {
+        double veb =
+            nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[0]];
+        double vec =
+            nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[1]];
+        double iB = std::abs(veb) / 1000.0;
+        double iC = (veb > 0.65) ? (std::abs(vec) / 5.0) : 0.0;
+        c.lastCurrentMa = iC * 1000.0;
+        c.powerWatts = std::abs(veb * iB) + std::abs(vec * iC);
+      } else if (c.type == CompType::NmosFet && c.pinNodes.size() >= 3) {
+        // pins: 0=G, 1=D, 2=S (matches step() MNA stamp: Rds_on = 0.2 Ohm)
+        double vgs =
+            nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[2]];
+        double vds =
+            nodeVoltages_[c.pinNodes[1]] - nodeVoltages_[c.pinNodes[2]];
+        double vth = (c.value > 0.2) ? c.value : 2.0;
+        double iD = (vgs > vth) ? (std::abs(vds) / 0.2) : 0.0;
+        c.lastCurrentMa = iD * 1000.0;
+        c.powerWatts = std::abs(vds * iD);
+      } else if (c.type == CompType::PmosFet && c.pinNodes.size() >= 3) {
+        double vsg =
+            nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[0]];
+        double vsd =
+            nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[1]];
+        double vth = (std::abs(c.value) > 0.2) ? std::abs(c.value) : 2.0;
+        double iD = (vsg > vth) ? (std::abs(vsd) / 0.2) : 0.0;
+        c.lastCurrentMa = iD * 1000.0;
+        c.powerWatts = std::abs(vsd * iD);
+      } else if (c.type == CompType::Jfet && c.pinNodes.size() >= 3) {
+        double vgs =
+            nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[2]];
+        double vds =
+            nodeVoltages_[c.pinNodes[1]] - nodeVoltages_[c.pinNodes[2]];
+        double vp = (c.value < -0.1) ? c.value : -2.0;
+        double iD = (vgs > vp) ? (std::abs(vds) / 50.0) : 0.0;
+        c.lastCurrentMa = iD * 1000.0;
+        c.powerWatts = std::abs(vds * iD);
       } else if (c.type == CompType::LinearRegulator &&
                  c.pinNodes.size() >= 3) {
         double vin =
@@ -1392,8 +1525,119 @@ void CircuitSimulator::step(double dt,
           ((c.powerWatts - (c.junctionTempC - c.ambientTempC) / rth) / cth) *
           dt;
       c.junctionTempC = std::clamp(c.junctionTempC + dT, -65.0, 400.0);
+
+      // Comprehensive database-driven SOA & safety checks
+      double iAbsA = std::abs(c.lastCurrentMa) * 1e-3;
+      double vAbsV = std::abs(c.lastVoltage);
+      double iPeakLim = (c.iPeakMaxA > 0.0) ? c.iPeakMaxA : (c.iMaxA * 2.0);
+      double vPeakLim = (c.vPeakMaxV > 0.0) ? c.vPeakMaxV : (c.vMaxV * 1.1);
+      double pdLim = std::max(0.05, c.pdMaxW);
+
       c.overTempFault = (c.junctionTempC >= c.tjMaxC);
-      c.overPowerFault = (c.powerWatts > std::max(0.05, c.pdMaxW));
+      c.overPowerFault = (c.powerWatts > pdLim);
+      c.overCurrentFault = (iPeakLim > 0.0 && iAbsA > iPeakLim);
+      c.overVoltageFault = (vPeakLim > 0.0 && vAbsV > vPeakLim);
+      c.underVoltageFault = (c.lastVoltage < c.vMinLimitV);
+      c.lastFaultMsg.clear();
+
+      char fbuf[192];
+      if (c.fuseBlown) {
+        c.lastFaultMsg = "Fuse blown (over-current)";
+        recordFault(c.id, c.label, "CRITICAL", c.lastFaultMsg);
+      }
+      if (c.type == CompType::McuPin) {
+        double vddMax = c.mcuVdd + 0.3;
+        double pinIMaxA = 0.025; // Default 25mA absolute pin drive check
+        double tWarn = c.tThrottleWarnC;
+        double tStart = c.tThrottleStartC;
+        double tShut = c.tThermalShutdownC;
+        for (const auto &mn : mcuNodes_) {
+          if (mn.instanceId == c.mcuInstance) {
+            DbMcuSpec ms = ComponentDatabase::instance().getMcuSpec(mn.mcuId);
+            if (ms.found) {
+              vddMax = ms.vddMaxV + 0.3;
+              tWarn = ms.tThrottleWarnC;
+              tStart = ms.tThrottleStartC;
+              tShut = ms.tThermalShutdownC;
+            }
+            break;
+          }
+        }
+        if (c.lastVoltage > vddMax) {
+          c.overVoltageFault = true;
+          std::snprintf(fbuf, sizeof(fbuf),
+                        "MCU pin over-voltage: %.2fV > max %.2fV",
+                        c.lastVoltage, vddMax);
+          c.lastFaultMsg = fbuf;
+          recordFault(c.id, c.label, "CRITICAL", c.lastFaultMsg);
+        } else if (c.lastVoltage < -0.3) {
+          c.underVoltageFault = true;
+          std::snprintf(fbuf, sizeof(fbuf),
+                        "MCU pin negative voltage: %.2fV < -0.30V",
+                        c.lastVoltage);
+          c.lastFaultMsg = fbuf;
+          recordFault(c.id, c.label, "CRITICAL", c.lastFaultMsg);
+        }
+        if (iAbsA > pinIMaxA) {
+          c.overCurrentFault = true;
+          std::snprintf(fbuf, sizeof(fbuf),
+                        "MCU pin over-current: %.1fmA > %.1fmA limit",
+                        iAbsA * 1000.0, pinIMaxA * 1000.0);
+          c.lastFaultMsg = fbuf;
+          recordFault(c.id, c.label, "ERROR", c.lastFaultMsg);
+        }
+        c.thermalThrottleWarn = (c.junctionTempC >= tWarn);
+        c.thermalThrottleActive = (c.junctionTempC >= tStart);
+        c.thermalShutdownFault = (c.junctionTempC >= tShut);
+        if (c.thermalShutdownFault) {
+          std::snprintf(fbuf, sizeof(fbuf),
+                        "MCU thermal shutdown: Tj=%.1fC >= %.1fC",
+                        c.junctionTempC, tShut);
+          c.lastFaultMsg = fbuf;
+          recordFault(c.id, c.label, "CRITICAL", c.lastFaultMsg);
+        } else if (c.thermalThrottleActive) {
+          std::snprintf(fbuf, sizeof(fbuf),
+                        "MCU thermal throttle active: Tj=%.1fC >= %.1fC",
+                        c.junctionTempC, tStart);
+          c.lastFaultMsg = fbuf;
+          recordFault(c.id, c.label, "ERROR", c.lastFaultMsg);
+        } else if (c.thermalThrottleWarn) {
+          std::snprintf(fbuf, sizeof(fbuf),
+                        "MCU thermal warning: Tj=%.1fC >= %.1fC",
+                        c.junctionTempC, tWarn);
+          c.lastFaultMsg = fbuf;
+          recordFault(c.id, c.label, "WARN", c.lastFaultMsg);
+        }
+      } else {
+        if (c.overTempFault) {
+          std::snprintf(fbuf, sizeof(fbuf),
+                        "Self-heating over max temp: Tj=%.1fC >= %.1fC",
+                        c.junctionTempC, c.tjMaxC);
+          c.lastFaultMsg = fbuf;
+          recordFault(c.id, c.label, "CRITICAL", c.lastFaultMsg);
+        }
+        if (c.overPowerFault) {
+          std::snprintf(fbuf, sizeof(fbuf),
+                        "Power rating exceeded: %.3fW > %.3fW max",
+                        c.powerWatts, pdLim);
+          c.lastFaultMsg = fbuf;
+          recordFault(c.id, c.label, "ERROR", c.lastFaultMsg);
+        }
+        if (c.overCurrentFault) {
+          std::snprintf(fbuf, sizeof(fbuf),
+                        "Peak current exceeded: %.3fA > %.3fA max",
+                        iAbsA, iPeakLim);
+          c.lastFaultMsg = fbuf;
+          recordFault(c.id, c.label, "ERROR", c.lastFaultMsg);
+        }
+        if (c.overVoltageFault) {
+          std::snprintf(fbuf, sizeof(fbuf),
+                        "Peak voltage exceeded: %.2fV > %.2fV max",
+                        vAbsV, vPeakLim);
+          c.lastFaultMsg = fbuf;
+          recordFault(c.id, c.label, "ERROR", c.lastFaultMsg);
+        }
+      }
     }
 
     ScopeSample samp;

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bopcore_project version="1.0" schemaVersion="1" name="Thermal Stress &amp; Self-Heating Faults Showcase" origin="bopcore">
+  <metadata author="bopcore" created="2026-12-31T12:25:00Z" modified="2026-12-31T12:25:00Z" bopcore_version="5.0.0" />
+  <mcu id="lpc2148" clock_hz="60000000" vcc_mv="3300" adc_bits="10" />
+  <datasheet_pack source="BopCore Parametric Datasheet (NXP LPC2148)" url="" local_file="" sha256="" />
+  <sources active="main.c">
+    <file name="main.c" path="" lang="c" sha256="" embedded="true"><![CDATA[/* BopCore Showcase: Thermal Throttling, Self-Heating & SOA Faults
+ * Open the Circuit panel and run simulation to watch components heat up and fault:
+ *   1. R_SAFE (1k Ohm @ 5V)   -> Safe reference (~25 mW, stays cool)
+ *   2. R_BURN (10 Ohm @ 5V)   -> 2.5 W, over-power + self-heating over TjMax
+ *   3. D_BURN (Diode @ 5V)    -> ~4.3 W forward overload, self-heating over TjMax
+ *   4. U_OPTO (Optocoupler)   -> Overdriven LED & phototransistor, self-heating over TjMax
+ *   5. Q_NMOS (NMOSFET ON)    -> Shorted D-S with Vgs=5V (Rds_on=0.2 Ohm), 125 W thermal runaway
+ *   6. D_LED  (Direct LED)    -> No current-limiting resistor, over-power fault
+ *   7. F_BLOW (1A Fuse)       -> Instant over-current trip (FUSE-BLOWN)
+ *   8. P0.0   (MCU Pin @ 5V)  -> Over-voltage fault on 3.3V MCU rail
+ */
+#include <stdint.h>
+
+int main(void) {
+    volatile uint32_t ticks = 0;
+    while (1) {
+        ticks++;
+    }
+    return 0;
+}
+]]></file>
+  </sources>
+  <firmware_cache valid="false" source_sha256="" mcu_id="" compiler="" entry_point="0x00000000" code_size="0" data_size="0" />
+  <circuit format="bopckt" engine="mna" source_file="">
+    <bopckt_json><![CDATA[{
+  "components": [
+    {"id":1,"type":1,"label":"VCC 5V","x":40,"y":180,"value":5,"mcuPin":0,"mcuInst":0},
+    {"id":2,"type":0,"label":"GND","x":620,"y":180,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":3,"type":4,"label":"R_SAFE 1k","x":260,"y":40,"value":1000,"mcuPin":0,"mcuInst":0},
+    {"id":4,"type":4,"label":"R_BURN 10R","x":260,"y":110,"value":10,"mcuPin":0,"mcuInst":0},
+    {"id":5,"type":19,"label":"D_BURN 0.7V","x":260,"y":180,"value":0.7,"mcuPin":0,"mcuInst":0},
+    {"id":6,"type":34,"label":"U_OPTO","x":260,"y":260,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":7,"type":22,"label":"Q_NMOS","x":260,"y":350,"value":2,"mcuPin":0,"mcuInst":0},
+    {"id":8,"type":7,"label":"D_LED","x":440,"y":40,"value":0,"mcuPin":0,"mcuInst":0},
+    {"id":9,"type":36,"label":"F_BLOW 1A","x":440,"y":110,"value":1,"mcuPin":0,"mcuInst":0},
+    {"id":10,"type":3,"label":"MCU P0.0","x":440,"y":180,"value":3.3,"mcuPin":0,"mcuInst":0}
+  ],
+  "mcus": [
+    {"inst":0,"mcuId":"lpc2148","label":"MCU0","vdd":3.3,"x":-160,"y":180}
+  ],
+  "wires": [
+    {"a":1,"pa":0,"b":3,"pb":0},
+    {"a":3,"pa":1,"b":2,"pb":0},
+    {"a":1,"pa":0,"b":4,"pb":0},
+    {"a":4,"pa":1,"b":2,"pb":0},
+    {"a":1,"pa":0,"b":5,"pb":0},
+    {"a":5,"pa":1,"b":2,"pb":0},
+    {"a":1,"pa":0,"b":6,"pb":0},
+    {"a":6,"pa":1,"b":2,"pb":0},
+    {"a":1,"pa":0,"b":6,"pb":2},
+    {"a":6,"pa":3,"b":2,"pb":0},
+    {"a":1,"pa":0,"b":7,"pb":0},
+    {"a":1,"pa":0,"b":7,"pb":1},
+    {"a":7,"pa":2,"b":2,"pb":0},
+    {"a":1,"pa":0,"b":8,"pb":0},
+    {"a":8,"pa":1,"b":2,"pb":0},
+    {"a":1,"pa":0,"b":9,"pb":0},
+    {"a":9,"pa":1,"b":2,"pb":0},
+    {"a":1,"pa":0,"b":10,"pb":0}
+  ]
+}
+]]></bopckt_json>
+  </circuit>
+  <hid_matrix enabled="false" rows="4" cols="4" diode="COL2ROW" active_low="true">
+    <row_pins />
+    <col_pins />
+  </hid_matrix>
+</bopcore_project>
+

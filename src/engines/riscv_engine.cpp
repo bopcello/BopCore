@@ -57,6 +57,8 @@ void RiscVEngine::reset() {
     x_[2] = 0x20010000u; // SP top of 64KB SRAM
     prevX_ = x_;
     pc_ = prevPc_ = 0;
+    mstatus_ = prevMstatus_ = 0x1800u;
+    mie_ = mtvec_ = mepc_ = mcause_ = mip_ = mscratch_ = 0;
     std::fill(sram_.begin(), sram_.end(), 0);
     mmio_.clear();
     cycles_ = 0;
@@ -222,20 +224,70 @@ bool RiscVEngine::step() {
 }
 
 std::vector<RegValue> RiscVEngine::getRegisters() const {
-    static const char* abi[16] = {
+    static const char* abi[32] = {
         "x0(zero)", "x1(ra)", "x2(sp)", "x3(gp)", "x4(tp)", "x5(t0)", "x6(t1)", "x7(t2)",
-        "x8(s0)", "x9(s1)", "x10(a0)", "x11(a1)", "x12(a2)", "x13(a3)", "x14(a4)", "x15(a5)"
+        "x8(s0)", "x9(s1)", "x10(a0)", "x11(a1)", "x12(a2)", "x13(a3)", "x14(a4)", "x15(a5)",
+        "x16(a6)", "x17(a7)", "x18(s2)", "x19(s3)", "x20(s4)", "x21(s5)", "x22(s6)", "x23(s7)",
+        "x24(s8)", "x25(s9)", "x26(s10)", "x27(s11)", "x28(t3)", "x29(t4)", "x30(t5)", "x31(t6)"
     };
     std::vector<RegValue> regs;
-    for (int i = 0; i < 16; ++i) {
-        regs.push_back({abi[i], x_[i], prevX_[i], 32, ""});
+    int count = (devId_ == "ch32v003") ? 16 : 32; // RV32EC has 16 GPRs
+    regs.reserve(count + 7);
+    for (int i = 0; i < count; ++i) {
+        regs.push_back({abi[i], x_[i], prevX_[i], 32, (i == 0) ? "Hardwired Zero" : "", (i != 0)});
     }
     regs.push_back({"PC", pc_, prevPc_, 32, "Program Counter"});
+    regs.push_back({"mie", mie_, mie_, 32, "Machine Interrupt Enable CSR (0x304)"});
+    regs.push_back({"mtvec", mtvec_, mtvec_, 32, "Machine Trap-Vector Base CSR (0x305)"});
+    regs.push_back({"mscratch", mscratch_, mscratch_, 32, "Machine Scratch CSR (0x340)"});
+    regs.push_back({"mepc", mepc_, mepc_, 32, "Machine Exception PC CSR (0x341)"});
+    regs.push_back({"mcause", mcause_, mcause_, 32, "Machine Trap Cause CSR (0x342)"});
+    regs.push_back({"mip", mip_, mip_, 32, "Machine Interrupt Pending CSR (0x344)"});
     return regs;
 }
 
 std::vector<RegValue> RiscVEngine::getStatusFlags() const {
-    return {{"mstatus", 0x1800, 0x1800, 32, "Machine Mode"}};
+    return {
+        {"mstatus", mstatus_, prevMstatus_, 32, "Machine Status CSR (0x300)"},
+        {"MIE", (mstatus_ >> 3) & 1u, (prevMstatus_ >> 3) & 1u, 1, "Global Machine Int Enable (bit 3)"},
+        {"MPIE", (mstatus_ >> 7) & 1u, (prevMstatus_ >> 7) & 1u, 1, "Previous MIE (bit 7)"},
+        {"MPP", (mstatus_ >> 11) & 3u, (prevMstatus_ >> 11) & 3u, 2, "Previous Privilege Mode (bits 12:11)"},
+    };
+}
+
+bool RiscVEngine::setRegister(const std::string& name, uint32_t value) {
+    static const char* abi[32] = {
+        "x0(zero)", "x1(ra)", "x2(sp)", "x3(gp)", "x4(tp)", "x5(t0)", "x6(t1)", "x7(t2)",
+        "x8(s0)", "x9(s1)", "x10(a0)", "x11(a1)", "x12(a2)", "x13(a3)", "x14(a4)", "x15(a5)",
+        "x16(a6)", "x17(a7)", "x18(s2)", "x19(s3)", "x20(s4)", "x21(s5)", "x22(s6)", "x23(s7)",
+        "x24(s8)", "x25(s9)", "x26(s10)", "x27(s11)", "x28(t3)", "x29(t4)", "x30(t5)", "x31(t6)"
+    };
+    if (name == "x0(zero)" || name == "x0" || name == "zero") return false; // hardwired 0
+    for (int i = 1; i < 32; ++i) {
+        if (name == abi[i] || name == ("x" + std::to_string(i))) {
+            prevX_[i] = x_[i];
+            x_[i] = value;
+            return true;
+        }
+    }
+    if (name == "PC") { prevPc_ = pc_; pc_ = value; return true; }
+    if (name == "mstatus") { return setStatusFlag("mstatus", value); }
+    if (name == "mie") { mie_ = value; return true; }
+    if (name == "mtvec") { mtvec_ = value; return true; }
+    if (name == "mscratch") { mscratch_ = value; return true; }
+    if (name == "mepc") { mepc_ = value; return true; }
+    if (name == "mcause") { mcause_ = value; return true; }
+    if (name == "mip") { mip_ = value; return true; }
+    return false;
+}
+
+bool RiscVEngine::setStatusFlag(const std::string& name, uint32_t value) {
+    prevMstatus_ = mstatus_;
+    if (name == "mstatus") { mstatus_ = value; return true; }
+    if (name == "MIE") { if (value) mstatus_ |= (1u << 3); else mstatus_ &= ~(1u << 3); return true; }
+    if (name == "MPIE") { if (value) mstatus_ |= (1u << 7); else mstatus_ &= ~(1u << 7); return true; }
+    if (name == "MPP") { mstatus_ = (mstatus_ & ~(3u << 11)) | ((value & 3u) << 11); return true; }
+    return false;
 }
 
 uint8_t RiscVEngine::readMem8(uint32_t addr) const {

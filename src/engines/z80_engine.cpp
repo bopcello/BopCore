@@ -296,11 +296,52 @@ std::vector<RegValue> Z80Engine::getRegisters() const {
 std::vector<RegValue> Z80Engine::getStatusFlags() const {
     uint8_t f = r_[6];
     return {
-        {"F", f, prevR_[6], 8, "Status"},
+        {"F", f, prevR_[6], 8, "Status (S Z - H - P/V N C)"},
         {"S", (f >> 7) & 1u, (prevR_[6] >> 7) & 1u, 1, "Sign"},
         {"Z", (f >> 6) & 1u, (prevR_[6] >> 6) & 1u, 1, "Zero"},
+        {"H", (f >> 4) & 1u, (prevR_[6] >> 4) & 1u, 1, "Half Carry"},
+        {"P/V", (f >> 2) & 1u, (prevR_[6] >> 2) & 1u, 1, "Parity / Overflow"},
+        {"N", (f >> 1) & 1u, (prevR_[6] >> 1) & 1u, 1, "Add/Subtract"},
         {"C", f & 1u, prevR_[6] & 1u, 1, "Carry"},
     };
+}
+
+bool Z80Engine::setRegister(const std::string& name, uint32_t value) {
+    auto setR = [&](int idx) {
+        prevR_[idx] = r_[idx];
+        r_[idx] = static_cast<uint8_t>(value & 0xFFu);
+        return true;
+    };
+    if (name == "B") return setR(0);
+    if (name == "C") return setR(1);
+    if (name == "D") return setR(2);
+    if (name == "E") return setR(3);
+    if (name == "H") return setR(4);
+    if (name == "L") return setR(5);
+    if (name == "F") return setR(6);
+    if (name == "A") return setR(7);
+    if (name == "IX") { ix_ = static_cast<uint16_t>(value & 0xFFFFu); return true; }
+    if (name == "IY") { iy_ = static_cast<uint16_t>(value & 0xFFFFu); return true; }
+    if (name == "SP") { sp_ = static_cast<uint16_t>(value & 0xFFFFu); return true; }
+    if (name == "PC") { prevPc_ = pc_; pc_ = static_cast<uint16_t>(value & 0xFFFFu); return true; }
+    return false;
+}
+
+bool Z80Engine::setStatusFlag(const std::string& name, uint32_t value) {
+    prevR_[6] = r_[6];
+    if (name == "F") { r_[6] = static_cast<uint8_t>(value & 0xFFu); return true; }
+    auto setBit = [&](int b) {
+        if (value) r_[6] |= static_cast<uint8_t>(1u << b);
+        else r_[6] &= static_cast<uint8_t>(~(1u << b));
+        return true;
+    };
+    if (name == "S") return setBit(7);
+    if (name == "Z") return setBit(6);
+    if (name == "H") return setBit(4);
+    if (name == "P/V") return setBit(2);
+    if (name == "N") return setBit(1);
+    if (name == "C") return setBit(0);
+    return false;
 }
 
 uint32_t Z80Engine::readMem32(uint32_t addr) const {

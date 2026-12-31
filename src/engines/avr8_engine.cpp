@@ -275,24 +275,91 @@ bool Avr8Engine::step() {
 
 std::vector<RegValue> Avr8Engine::getRegisters() const {
     std::vector<RegValue> regs;
-    regs.reserve(20);
-    for (int i = 16; i < 32; ++i) {
-        regs.push_back({"R" + std::to_string(i), r_[i], prevR_[i], 8, ""});
+    regs.reserve(37);
+    for (int i = 0; i < 32; ++i) {
+        const char* note = (i == 1) ? "Zero/Mul" : "";
+        regs.push_back({"R" + std::to_string(i), r_[i], prevR_[i], 8, note});
     }
-    regs.push_back({"R0", r_[0], prevR_[0], 8, ""});
-    regs.push_back({"R1", r_[1], prevR_[1], 8, "Zero/Mul"});
-    regs.push_back({"SP", sp_, sp_, 16, "Stack Pointer"});
+    uint16_t x = static_cast<uint16_t>(r_[26] | (static_cast<uint16_t>(r_[27]) << 8));
+    uint16_t y = static_cast<uint16_t>(r_[28] | (static_cast<uint16_t>(r_[29]) << 8));
+    uint16_t z = static_cast<uint16_t>(r_[30] | (static_cast<uint16_t>(r_[31]) << 8));
+    uint16_t px = static_cast<uint16_t>(prevR_[26] | (static_cast<uint16_t>(prevR_[27]) << 8));
+    uint16_t py = static_cast<uint16_t>(prevR_[28] | (static_cast<uint16_t>(prevR_[29]) << 8));
+    uint16_t pz = static_cast<uint16_t>(prevR_[30] | (static_cast<uint16_t>(prevR_[31]) << 8));
+    regs.push_back({"X (R27:R26)", x, px, 16, "X Pointer"});
+    regs.push_back({"Y (R29:R28)", y, py, 16, "Y Pointer"});
+    regs.push_back({"Z (R31:R30)", z, pz, 16, "Z Pointer"});
+    regs.push_back({"SP", sp_, sp_, 16, "Stack Pointer (SPH:SPL)"});
     regs.push_back({"PC", pc_, prevPc_, 16, "Program Counter"});
     return regs;
 }
 
 std::vector<RegValue> Avr8Engine::getStatusFlags() const {
     return {
-        {"SREG", sreg_, prevSreg_, 8, "AVR Status"},
+        {"SREG", sreg_, prevSreg_, 8, "AVR Status Register (0x3F / 0x5F)"},
+        {"I", (sreg_ >> 7) & 1u, (prevSreg_ >> 7) & 1u, 1, "Global Interrupt Enable"},
+        {"T", (sreg_ >> 6) & 1u, (prevSreg_ >> 6) & 1u, 1, "Bit Copy Storage"},
+        {"H", (sreg_ >> 5) & 1u, (prevSreg_ >> 5) & 1u, 1, "Half Carry"},
+        {"S", (sreg_ >> 4) & 1u, (prevSreg_ >> 4) & 1u, 1, "Sign (N xor V)"},
+        {"V", (sreg_ >> 3) & 1u, (prevSreg_ >> 3) & 1u, 1, "Two's Complement Overflow"},
         {"N", (sreg_ >> 2) & 1u, (prevSreg_ >> 2) & 1u, 1, "Negative"},
         {"Z", (sreg_ >> 1) & 1u, (prevSreg_ >> 1) & 1u, 1, "Zero"},
         {"C", sreg_ & 1u, prevSreg_ & 1u, 1, "Carry"},
     };
+}
+
+bool Avr8Engine::setRegister(const std::string& name, uint32_t value) {
+    if (name.size() >= 2 && name[0] == 'R') {
+        try {
+            int idx = std::stoi(name.substr(1));
+            if (idx >= 0 && idx < 32) {
+                prevR_[idx] = r_[idx];
+                r_[idx] = static_cast<uint8_t>(value & 0xFFu);
+                return true;
+            }
+        } catch (...) {}
+    }
+    if (name == "X (R27:R26)" || name == "X") {
+        prevR_[26] = r_[26]; prevR_[27] = r_[27];
+        r_[26] = static_cast<uint8_t>(value & 0xFFu);
+        r_[27] = static_cast<uint8_t>((value >> 8) & 0xFFu);
+        return true;
+    }
+    if (name == "Y (R29:R28)" || name == "Y") {
+        prevR_[28] = r_[28]; prevR_[29] = r_[29];
+        r_[28] = static_cast<uint8_t>(value & 0xFFu);
+        r_[29] = static_cast<uint8_t>((value >> 8) & 0xFFu);
+        return true;
+    }
+    if (name == "Z (R31:R30)" || name == "Z") {
+        prevR_[30] = r_[30]; prevR_[31] = r_[31];
+        r_[30] = static_cast<uint8_t>(value & 0xFFu);
+        r_[31] = static_cast<uint8_t>((value >> 8) & 0xFFu);
+        return true;
+    }
+    if (name == "SP") { sp_ = static_cast<uint16_t>(value & 0xFFFFu); return true; }
+    if (name == "PC") { prevPc_ = pc_; pc_ = static_cast<uint16_t>(value & 0xFFFFu); return true; }
+    if (name == "SREG") { return setStatusFlag("SREG", value); }
+    return false;
+}
+
+bool Avr8Engine::setStatusFlag(const std::string& name, uint32_t value) {
+    prevSreg_ = sreg_;
+    if (name == "SREG") { sreg_ = static_cast<uint8_t>(value & 0xFFu); return true; }
+    auto setBit = [&](int b) {
+        if (value) sreg_ |= static_cast<uint8_t>(1u << b);
+        else sreg_ &= static_cast<uint8_t>(~(1u << b));
+        return true;
+    };
+    if (name == "I") return setBit(7);
+    if (name == "T") return setBit(6);
+    if (name == "H") return setBit(5);
+    if (name == "S") return setBit(4);
+    if (name == "V") return setBit(3);
+    if (name == "N") return setBit(2);
+    if (name == "Z") return setBit(1);
+    if (name == "C") return setBit(0);
+    return false;
 }
 
 uint32_t Avr8Engine::readMem32(uint32_t addr) const {

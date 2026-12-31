@@ -52,22 +52,79 @@ std::vector<RegValue> Arm7Engine::getRegisters() const {
         "R8", "R9", "R10", "R11", "R12", "R13 (SP)", "R14 (LR)", "R15 (PC)"
     };
     std::vector<RegValue> regs;
-    regs.reserve(16);
+    regs.reserve(21);
     for (int i = 0; i < 16; ++i) {
         regs.push_back({names[i], cpu_.state.r[i], cpu_.state.prev_r[i], 32, ""});
     }
+    regs.push_back({"SPSR_fiq", cpu_.state.spsr_fiq, cpu_.state.prev_spsr_fiq, 32, "Saved PSR (FIQ mode)"});
+    regs.push_back({"SPSR_irq", cpu_.state.spsr_irq, cpu_.state.prev_spsr_irq, 32, "Saved PSR (IRQ mode)"});
+    regs.push_back({"SPSR_svc", cpu_.state.spsr_svc, cpu_.state.prev_spsr_svc, 32, "Saved PSR (SVC mode)"});
+    regs.push_back({"SPSR_abt", cpu_.state.spsr_abt, cpu_.state.prev_spsr_abt, 32, "Saved PSR (Abort mode)"});
+    regs.push_back({"SPSR_und", cpu_.state.spsr_und, cpu_.state.prev_spsr_und, 32, "Saved PSR (Undefined mode)"});
     return regs;
 }
 
 std::vector<RegValue> Arm7Engine::getStatusFlags() const {
     std::vector<RegValue> flags;
-    flags.push_back({"CPSR", cpu_.state.cpsr, cpu_.state.prev_cpsr, 32, ""});
-    flags.push_back({"N", cpu_.state.flagN() ? 1u : 0u, (cpu_.state.prev_cpsr >> 31) & 1u, 1, "Negative"});
-    flags.push_back({"Z", cpu_.state.flagZ() ? 1u : 0u, (cpu_.state.prev_cpsr >> 30) & 1u, 1, "Zero"});
-    flags.push_back({"C", cpu_.state.flagC() ? 1u : 0u, (cpu_.state.prev_cpsr >> 29) & 1u, 1, "Carry"});
-    flags.push_back({"V", cpu_.state.flagV() ? 1u : 0u, (cpu_.state.prev_cpsr >> 28) & 1u, 1, "Overflow"});
-    flags.push_back({"Mode", cpu_.state.mode(), cpu_.state.prev_cpsr & 0x1Fu, 5, "CPU Mode"});
+    flags.push_back({"CPSR", cpu_.state.cpsr, cpu_.state.prev_cpsr, 32, "Current Program Status Register (N Z C V Q | I F T M)"});
+    flags.push_back({"N", cpu_.state.flagN() ? 1u : 0u, (cpu_.state.prev_cpsr >> 31) & 1u, 1, "Negative (bit 31)"});
+    flags.push_back({"Z", cpu_.state.flagZ() ? 1u : 0u, (cpu_.state.prev_cpsr >> 30) & 1u, 1, "Zero (bit 30)"});
+    flags.push_back({"C", cpu_.state.flagC() ? 1u : 0u, (cpu_.state.prev_cpsr >> 29) & 1u, 1, "Carry (bit 29)"});
+    flags.push_back({"V", cpu_.state.flagV() ? 1u : 0u, (cpu_.state.prev_cpsr >> 28) & 1u, 1, "Overflow (bit 28)"});
+    flags.push_back({"Q", cpu_.state.flagQ() ? 1u : 0u, (cpu_.state.prev_cpsr >> 27) & 1u, 1, "Saturation (bit 27, E variants)"});
+    flags.push_back({"I (IFTM)", cpu_.state.flagI() ? 1u : 0u, (cpu_.state.prev_cpsr >> 7) & 1u, 1, "IRQ Disable (bit 7)"});
+    flags.push_back({"F (IFTM)", cpu_.state.flagF() ? 1u : 0u, (cpu_.state.prev_cpsr >> 6) & 1u, 1, "FIQ Disable (bit 6)"});
+    flags.push_back({"T (IFTM)", cpu_.state.flagT() ? 1u : 0u, (cpu_.state.prev_cpsr >> 5) & 1u, 1, "Thumb State (bit 5)"});
+    flags.push_back({"M (Mode)", cpu_.state.mode(), cpu_.state.prev_cpsr & 0x1Fu, 5, CpuState::modeName(cpu_.state.mode())});
     return flags;
+}
+
+bool Arm7Engine::setRegister(const std::string& name, uint32_t value) {
+    static const char* names[16] = {
+        "R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7",
+        "R8", "R9", "R10", "R11", "R12", "R13 (SP)", "R14 (LR)", "R15 (PC)"
+    };
+    for (int i = 0; i < 16; ++i) {
+        if (name == names[i]) {
+            cpu_.state.prev_r[i] = cpu_.state.r[i];
+            cpu_.state.r[i] = value;
+            return true;
+        }
+    }
+    if (name == "SP") { cpu_.state.prev_r[13] = cpu_.state.r[13]; cpu_.state.r[13] = value; return true; }
+    if (name == "LR") { cpu_.state.prev_r[14] = cpu_.state.r[14]; cpu_.state.r[14] = value; return true; }
+    if (name == "PC") { cpu_.state.prev_r[15] = cpu_.state.r[15]; cpu_.state.r[15] = value; return true; }
+    if (name == "SPSR_fiq") { cpu_.state.prev_spsr_fiq = cpu_.state.spsr_fiq; cpu_.state.spsr_fiq = value; if (cpu_.state.mode() == CpuState::MODE_FIQ) cpu_.state.spsr = value; return true; }
+    if (name == "SPSR_irq") { cpu_.state.prev_spsr_irq = cpu_.state.spsr_irq; cpu_.state.spsr_irq = value; if (cpu_.state.mode() == CpuState::MODE_IRQ) cpu_.state.spsr = value; return true; }
+    if (name == "SPSR_svc") { cpu_.state.prev_spsr_svc = cpu_.state.spsr_svc; cpu_.state.spsr_svc = value; if (cpu_.state.mode() == CpuState::MODE_SVC) cpu_.state.spsr = value; return true; }
+    if (name == "SPSR_abt") { cpu_.state.prev_spsr_abt = cpu_.state.spsr_abt; cpu_.state.spsr_abt = value; if (cpu_.state.mode() == CpuState::MODE_ABT) cpu_.state.spsr = value; return true; }
+    if (name == "SPSR_und") { cpu_.state.prev_spsr_und = cpu_.state.spsr_und; cpu_.state.spsr_und = value; if (cpu_.state.mode() == CpuState::MODE_UND) cpu_.state.spsr = value; return true; }
+    if (name == "SPSR") { cpu_.state.setActiveSpsr(value); return true; }
+    if (name == "CPSR") { return setStatusFlag("CPSR", value); }
+    return false;
+}
+
+bool Arm7Engine::setStatusFlag(const std::string& name, uint32_t value) {
+    cpu_.state.prev_cpsr = cpu_.state.cpsr;
+    if (name == "CPSR") {
+        uint32_t newMode = value & 0x1Fu;
+        if (newMode != cpu_.state.mode()) cpu_.state.switchMode(newMode);
+        cpu_.state.cpsr = (cpu_.state.cpsr & 0x1Fu) | (value & ~0x1Fu);
+        return true;
+    }
+    if (name == "N") { cpu_.state.setFlagN(value != 0); return true; }
+    if (name == "Z") { cpu_.state.setFlagZ(value != 0); return true; }
+    if (name == "C") { cpu_.state.setFlagC(value != 0); return true; }
+    if (name == "V") { cpu_.state.setFlagV(value != 0); return true; }
+    if (name == "Q") { cpu_.state.setFlagQ(value != 0); return true; }
+    if (name == "I (IFTM)" || name == "I") { cpu_.state.setFlagI(value != 0); return true; }
+    if (name == "F (IFTM)" || name == "F") { cpu_.state.setFlagF(value != 0); return true; }
+    if (name == "T (IFTM)" || name == "T") { cpu_.state.setFlagT(value != 0); return true; }
+    if (name == "M (Mode)" || name == "Mode") {
+        cpu_.state.switchMode(value & 0x1Fu);
+        return true;
+    }
+    return false;
 }
 
 std::string Arm7Engine::disassembleAt(uint32_t addr) const {

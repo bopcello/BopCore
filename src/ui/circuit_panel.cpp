@@ -100,6 +100,7 @@ struct CktStudioState {
   bool useNgspice = true;
   bool positionsSeeded = false;
   bool fitRequested = true;
+  bool helpHoverMode = false;
   int selectedPreset = 0;
   int selectedCompId = 0;
   int inspectedCompId = 0;
@@ -117,6 +118,10 @@ struct CktStudioState {
   bool potRInvalid = false;
   char spiceCmdBuf[128] = "op";
   char customSpiceBuf[8192]{};
+  std::vector<std::string> undoStack;
+  std::vector<std::string> redoStack;
+  bool hasClipboard = false;
+  CircuitComp clipboardComp;
   bool spiceTextDirty = true;
   std::string statusMsg = "Drag parts or click pins to wire. Rectangular MCU "
                           "IC displays live datasheet pins.";
@@ -397,20 +402,37 @@ void renderStudioFrame(CktStudioState *st) {
       ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
       ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoBringToFrontOnFocus;
 
-  ImGui::Begin("BopCore Circuit & Mixed-Signal Studio", nullptr, rootFlags);
+  ImGui::Begin("Circuit Studio", nullptr, rootFlags);
 
   // 1. Top Toolbar
+  auto itemTip = [&](const char *shortcut, const char *desc) {
+    if (!ImGui::IsItemHovered())
+      return;
+    bool hasShortcut = (shortcut && shortcut[0] != '\0');
+    bool showDesc = (st->helpHoverMode && desc && desc[0] != '\0');
+    if (hasShortcut && showDesc) {
+      ImGui::SetTooltip("%s\n%s", shortcut, desc);
+    } else if (hasShortcut) {
+      ImGui::SetTooltip("%s", shortcut);
+    } else if (showDesc) {
+      ImGui::SetTooltip("%s", desc);
+    }
+  };
+
   {
-    if (ImGui::Button(st->simRunning ? "Pause Sim" : "Run Sim")) {
+    if (ImGui::Button(st->simRunning ? "Pause" : "Run")) {
       st->simRunning = !st->simRunning;
     }
+    itemTip(st->simRunning ? "Pause simulation" : "Run simulation",
+            "Pause or resume continuous circuit simulation.");
     ImGui::SameLine();
     bool ngOk = st->ngspice && st->ngspice->isAvailable();
     if (ngOk) {
-      ImGui::Checkbox("ngspice+XSPICE", &st->useNgspice);
+      ImGui::Checkbox("ngspice", &st->useNgspice);
+      itemTip("ngspice solver", "Use ngspice for circuit solving; uncheck for "
+                                "the built-in MNA solver.");
     } else {
-      ImGui::TextColored(ImVec4(0.4f, 0.85f, 1.0f, 1.0f),
-                         "[MNA Solver Active]");
+      ImGui::TextColored(ImVec4(0.4f, 0.85f, 1.0f, 1.0f), "Built-in solver");
     }
     ImGui::SameLine();
     ImGui::SetNextItemWidth(250);
@@ -438,24 +460,27 @@ void renderStudioFrame(CktStudioState *st) {
       }
       ImGui::EndCombo();
     }
+    itemTip("", "Load a built-in example circuit.");
     ImGui::SameLine();
     if (st->probeMode) {
       ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.05f, 0.48f, 0.85f, 1.0f));
       ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
     }
-    if (ImGui::Button(st->probeMode ? "Probe Mode: ON" : "Probe Mode")) {
+    if (ImGui::Button("Probe")) {
       st->probeMode = !st->probeMode;
       st->statusMsg = st->probeMode
-                          ? "Probe Mode ON: Click any wire, pin, or component "
-                            "to add a scope channel (Shift=Current, Alt=Power)."
-                          : "Probe Mode OFF.";
+                          ? "Probe ON: click wire/pin/part (Shift=I, Alt=P)."
+                          : "Probe OFF.";
     }
     if (st->probeMode) {
       ImGui::PopStyleColor(2);
     }
+    itemTip("", "Toggle click-to-probe mode. Click a wire or pin for voltage, "
+                "Shift+Click for current, or Alt+Click for power.");
     ImGui::SameLine();
-    if (ImGui::Button("Fit View"))
+    if (ImGui::Button("Fit"))
       st->fitRequested = true;
+    itemTip("", "Zoom and center the schematic to fit all components.");
     ImGui::SameLine();
     if (ImGui::Button("Clear")) {
       st->sim->clear();
@@ -464,16 +489,20 @@ void renderStudioFrame(CktStudioState *st) {
       st->inspectedCompId = 0;
       st->spiceTextDirty = true;
     }
+    itemTip("", "Remove all components and wires from the canvas.");
     ImGui::SameLine();
-    if (ImGui::Button("Import (.circ/.asc/.net/.kicad/.fzz/.dig/Wokwi)")) {
+    if (ImGui::Button("Import...")) {
       char path[MAX_PATH] = "";
       OPENFILENAMEA ofn{};
       ofn.lStructSize = sizeof(ofn);
       ofn.hwndOwner = st->hwnd;
-      ofn.lpstrFilter =
-          "All Schematics & "
-          "Netlists\0*.bopckt;*.circ;*.asc;*.net;*.cir;*.sp;*.spice;*.kicad_"
-          "sch;*.sch;*.dig;*.sim1;*.fzz;*.json;*.cjs\0All Files (*.*)\0*.*\0";
+      ofn.lpstrFilter = "Circuit "
+                        "(*.bopckt;*.circ;*.asc;*.net;*.cir;*.sp;*.spice;*."
+                        "kicad_sch;*.sch;*.dig;*.sim1;*.fzz;*.json;*.cjs)\0"
+                        "*.bopckt;*.circ;*.asc;*.net;*.cir;*.sp;*.spice;*."
+                        "kicad_sch;*.sch;*.dig;*.sim1;*.fzz;*.json;*.cjs\0"
+                        "All Files (*.*)\0*.*\0";
+      ofn.lpstrTitle = "Import Circuit";
       ofn.lpstrFile = path;
       ofn.nMaxFile = MAX_PATH;
       ofn.Flags = OFN_FILEMUSTEXIST;
@@ -490,8 +519,9 @@ void renderStudioFrame(CktStudioState *st) {
         }
       }
     }
+    itemTip("", "Import a circuit schematic or netlist file.");
     ImGui::SameLine();
-    if (ImGui::Button("Save .bopckt")) {
+    if (ImGui::Button("Save...")) {
       char path[MAX_PATH] = "circuit.bopckt";
       OPENFILENAMEA ofn{};
       ofn.lStructSize = sizeof(ofn);
@@ -499,6 +529,7 @@ void renderStudioFrame(CktStudioState *st) {
       ofn.lpstrFilter = "BopCore Circuit (*.bopckt)\0*.bopckt\0SPICE Netlist "
                         "(*.cir)\0*.cir\0KiCad Netlist (*.net)\0*.net\0Wokwi "
                         "Diagram (*.json)\0*.json\0";
+      ofn.lpstrTitle = "Save Circuit";
       ofn.lpstrFile = path;
       ofn.nMaxFile = MAX_PATH;
       ofn.lpstrDefExt = "bopckt";
@@ -519,9 +550,21 @@ void renderStudioFrame(CktStudioState *st) {
         st->statusMsg = std::string("Saved circuit -> ") + path;
       }
     }
+    itemTip("", "Save the circuit as .bopckt, SPICE, KiCad, or Wokwi JSON.");
     ImGui::SameLine();
     if (ImGui::Button("Close"))
       st->done = true;
+    itemTip("", "Close Circuit Studio and return to the editor.");
+    ImGui::SameLine();
+    if (st->helpHoverMode)
+      ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.18f, 0.52f, 0.85f, 1.0f));
+    if (ImGui::Button("What's this##StudioHelpHover"))
+      st->helpHoverMode = !st->helpHoverMode;
+    if (st->helpHoverMode)
+      ImGui::PopStyleColor();
+    if (ImGui::IsItemHovered())
+      ImGui::SetTooltip("What's this: %s\nToggle hover descriptions.",
+                        st->helpHoverMode ? "ON" : "OFF");
   }
 
   ImGui::Separator();
@@ -541,9 +584,12 @@ void renderStudioFrame(CktStudioState *st) {
     }
 
     ImGui::SetNextItemWidth(-1.0f);
-    bool searchChanged = ImGui::InputTextWithHint(
-        "##PartSearch", "Search 29k+ parts (1N4148, LM7805, STM32...)",
-        st->searchBuf, sizeof(st->searchBuf));
+    bool searchChanged =
+        ImGui::InputTextWithHint("##PartSearch", "Search parts...",
+                                 st->searchBuf, sizeof(st->searchBuf));
+    if (st->helpHoverMode && ImGui::IsItemHovered())
+      ImGui::SetTooltip("Search components by name, part number, or category. "
+                        "Click a result to place it.");
 
     if (ImGui::BeginTabBar("CategoryPaletteTabs",
                            ImGuiTabBarFlags_FittingPolicyScroll |
@@ -666,7 +712,7 @@ void renderStudioFrame(CktStudioState *st) {
                            selComp->overTempFault ? " OVER-TEMP" : "",
                            selComp->overPowerFault ? " OVER-POWER" : "",
                            selComp->fuseBlown ? " FUSE-BLOWN" : "");
-        if (ImGui::SmallButton("Reset Thermal & Faults")) {
+        if (ImGui::SmallButton("Reset Faults")) {
           st->sim->resetThermalAndFaults();
         }
       }
@@ -1039,6 +1085,9 @@ void renderStudioFrame(CktStudioState *st) {
                          ? static_cast<size_t>(lid.Get() - 100000)
                          : SIZE_MAX;
         if (idx < st->sim->wires().size() && ed::AcceptDeletedItem()) {
+          st->undoStack.push_back(st->sim->toJson());
+          if (st->undoStack.size() > 50) st->undoStack.erase(st->undoStack.begin());
+          st->redoStack.clear();
           auto w = st->sim->wires()[idx];
           st->sim->removeWireBetween(w.fromCompId, w.fromPin, w.toCompId,
                                      w.toPin);
@@ -1050,12 +1099,135 @@ void renderStudioFrame(CktStudioState *st) {
         bool isMcuIc =
             (nid.Get() >= MCU_IC_NODE_ID && nid.Get() < MCU_IC_PIN_BASE);
         if (!isMcuIc && ed::AcceptDeletedItem()) {
+          st->undoStack.push_back(st->sim->toJson());
+          if (st->undoStack.size() > 50) st->undoStack.erase(st->undoStack.begin());
+          st->redoStack.clear();
           st->sim->removeComponent(static_cast<int>(nid.Get()));
           st->spiceTextDirty = true;
         }
       }
     }
     ed::EndDelete();
+
+    // 3e-2. Keyboard Shortcuts: Ctrl+C, Ctrl+V, Ctrl+X, Ctrl+Z, Ctrl+Y, Ctrl+D, Delete, Escape
+    {
+      ImGuiIO &io = ImGui::GetIO();
+      if (!io.WantTextInput && st->sim) {
+        auto pushUndo = [&]() {
+          st->undoStack.push_back(st->sim->toJson());
+          if (st->undoStack.size() > 50)
+            st->undoStack.erase(st->undoStack.begin());
+          st->redoStack.clear();
+        };
+        auto findSelectedComp = [&]() -> const CircuitComp * {
+          for (const auto &c : st->sim->components()) {
+            if (c.id == st->selectedCompId)
+              return &c;
+          }
+          return nullptr;
+        };
+        auto pasteClipboard = [&]() {
+          if (!st->hasClipboard)
+            return;
+          pushUndo();
+          int newId = 0;
+          if (!st->clipboardComp.dbPartKey.empty()) {
+            DbPartSummary p = ComponentDatabase::instance().getCatalogPart(
+                st->clipboardComp.dbPartKey);
+            if (!p.partKey.empty())
+              newId = st->sim->addDatabaseComponent(
+                  p, st->clipboardComp.x + 40, st->clipboardComp.y + 30);
+          }
+          if (newId == 0) {
+            newId = st->sim->addComponent(
+                st->clipboardComp.type, st->clipboardComp.label + "_copy",
+                st->clipboardComp.x + 40, st->clipboardComp.y + 30,
+                st->clipboardComp.value, st->clipboardComp.mcuPinIndex,
+                st->clipboardComp.mcuInstance);
+          }
+          for (auto &nc : st->sim->componentsMut()) {
+            if (nc.id == newId) {
+              nc.value = st->clipboardComp.value;
+              nc.param2 = st->clipboardComp.param2;
+              nc.label = st->clipboardComp.label + "_copy";
+              break;
+            }
+          }
+          st->selectedCompId = newId;
+          st->clipboardComp.x += 40;
+          st->clipboardComp.y += 30;
+          st->positionsSeeded = false;
+          st->spiceTextDirty = true;
+          st->statusMsg = "Pasted component.";
+        };
+
+        if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_C, false)) {
+          if (const CircuitComp *c = findSelectedComp()) {
+            st->clipboardComp = *c;
+            st->hasClipboard = true;
+            st->statusMsg = "Copied " + c->label;
+          }
+        } else if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_V, false)) {
+          pasteClipboard();
+        } else if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_X, false)) {
+          if (const CircuitComp *c = findSelectedComp()) {
+            st->clipboardComp = *c;
+            st->hasClipboard = true;
+            pushUndo();
+            std::string lbl = c->label;
+            st->sim->removeComponent(c->id);
+            st->selectedCompId = 0;
+            st->spiceTextDirty = true;
+            st->statusMsg = "Cut " + lbl;
+          }
+        } else if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_D, false)) {
+          if (const CircuitComp *c = findSelectedComp()) {
+            st->clipboardComp = *c;
+            st->hasClipboard = true;
+            pasteClipboard();
+            st->statusMsg = "Duplicated " + c->label;
+          }
+        } else if (io.KeyCtrl &&
+                   ((ImGui::IsKeyPressed(ImGuiKey_Z, false) && io.KeyShift) ||
+                    ImGui::IsKeyPressed(ImGuiKey_Y, false))) {
+          if (!st->redoStack.empty()) {
+            st->undoStack.push_back(st->sim->toJson());
+            std::string snap = st->redoStack.back();
+            st->redoStack.pop_back();
+            st->sim->fromJson(snap);
+            st->positionsSeeded = false;
+            st->spiceTextDirty = true;
+            st->statusMsg = "Redo applied.";
+          }
+        } else if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Z, false)) {
+          if (!st->undoStack.empty()) {
+            st->redoStack.push_back(st->sim->toJson());
+            std::string snap = st->undoStack.back();
+            st->undoStack.pop_back();
+            st->sim->fromJson(snap);
+            st->positionsSeeded = false;
+            st->spiceTextDirty = true;
+            st->statusMsg = "Undo applied.";
+          }
+        } else if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) ||
+                   ImGui::IsKeyPressed(ImGuiKey_Backspace, false)) {
+          if (st->selectedCompId > 0) {
+            pushUndo();
+            st->sim->removeComponent(st->selectedCompId);
+            st->selectedCompId = 0;
+            st->spiceTextDirty = true;
+            st->statusMsg = "Deleted selected component.";
+          }
+        } else if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+          st->selectedCompId = 0;
+        }
+      }
+      // Show latest live simulation fault if any
+      if (st->sim && !st->sim->faults().empty()) {
+        const auto &lf = st->sim->faults().back();
+        st->statusMsg = "[" + lf.severity + "] " + lf.label + ": " + lf.message;
+      }
+    }
 
     if (st->fitRequested) {
       ed::NavigateToContent(0.0f);
@@ -1185,596 +1357,562 @@ void renderStudioFrame(CktStudioState *st) {
   ImGui::BeginChild("ScopeDock", ImVec2(0, 0), true);
   {
     if (ImGui::BeginTabBar("BottomStudioTabs")) {
-        if (ImGui::BeginTabItem("Oscilloscope & High-Res Graph")) {
-          // Top control bar: Mode + High-Res Time Span (1ps..1Ts) + Export
-          if (ImGui::RadioButton("Live", !st->viewHighRes)) {
-            st->viewHighRes = false;
-          }
-          ImGui::SameLine();
-          if (ImGui::RadioButton("High-Res", st->viewHighRes)) {
+      if (ImGui::BeginTabItem("Oscilloscope")) {
+        // Top control bar: Mode + High-Res Time Span (1ps..1Ts) + Export
+        if (ImGui::RadioButton("Live", !st->viewHighRes)) {
+          st->viewHighRes = false;
+        }
+        ImGui::SameLine();
+        if (ImGui::RadioButton("High-Res", st->viewHighRes)) {
+          st->viewHighRes = true;
+        }
+        ImGui::SameLine();
+        ImGui::TextDisabled("|");
+        ImGui::SameLine();
+        ImGui::Text("Start:");
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(62.0f);
+        ImGui::InputText("##HrStart", st->hrStartBuf, sizeof(st->hrStartBuf));
+        ImGui::SameLine();
+        ImGui::Text("Stop:");
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(68.0f);
+        ImGui::InputText("##HrStop", st->hrStopBuf, sizeof(st->hrStopBuf));
+        ImGui::SameLine();
+        ImGui::Text("Step:");
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(62.0f);
+        ImGui::InputText("##HrStep", st->hrStepBuf, sizeof(st->hrStepBuf));
+        ImGui::SameLine();
+        if (ImGui::Button("Run High-Res")) {
+          double tStart = 0.0, tStop = 0.02, tStep = 0.0;
+          bool okStart = parseScopeTime(st->hrStartBuf, tStart, false);
+          bool okStop = parseScopeTime(st->hrStopBuf, tStop, true);
+          bool autoStep =
+              (toLowerCkt(st->hrStepBuf) == "auto" || st->hrStepBuf[0] == '\0');
+          bool okStep =
+              autoStep ? true : parseScopeTime(st->hrStepBuf, tStep, false);
+          if (!okStart || !okStop || !okStep || tStop <= tStart) {
+            st->scopeTimeInvalid = true;
+            st->statusMsg =
+                "Invalid time span (use e.g. 0s, 1ps, 100ns, 20ms, 1Ts).";
+          } else {
+            st->scopeTimeInvalid = false;
+            if (st->probes.empty())
+              autoSeedProbes(st);
+            auto mcuStates = collectMcuStates(st);
+            st->highResCapture = runHighResTransient(
+                *st->sim, st->ngspice, st->useNgspice, st->probes, tStart,
+                tStop, autoStep ? 0.0 : tStep, mcuStates);
             st->viewHighRes = true;
-          }
-          ImGui::SameLine();
-          ImGui::TextDisabled("|");
-          ImGui::SameLine();
-          ImGui::Text("Start:");
-          ImGui::SameLine();
-          ImGui::SetNextItemWidth(62.0f);
-          ImGui::InputText("##HrStart", st->hrStartBuf, sizeof(st->hrStartBuf));
-          ImGui::SameLine();
-          ImGui::Text("Stop:");
-          ImGui::SameLine();
-          ImGui::SetNextItemWidth(68.0f);
-          ImGui::InputText("##HrStop", st->hrStopBuf, sizeof(st->hrStopBuf));
-          ImGui::SameLine();
-          ImGui::Text("Step:");
-          ImGui::SameLine();
-          ImGui::SetNextItemWidth(62.0f);
-          ImGui::InputText("##HrStep", st->hrStepBuf, sizeof(st->hrStepBuf));
-          ImGui::SameLine();
-          if (ImGui::Button("Run High-Res")) {
-            double tStart = 0.0, tStop = 0.02, tStep = 0.0;
-            bool okStart = parseScopeTime(st->hrStartBuf, tStart, false);
-            bool okStop = parseScopeTime(st->hrStopBuf, tStop, true);
-            bool autoStep = (toLowerCkt(st->hrStepBuf) == "auto" ||
-                             st->hrStepBuf[0] == '\0');
-            bool okStep =
-                autoStep ? true : parseScopeTime(st->hrStepBuf, tStep, false);
-            if (!okStart || !okStop || !okStep || tStop <= tStart) {
-              st->scopeTimeInvalid = true;
-              st->statusMsg =
-                  "Invalid time span (use e.g. 0s, 1ps, 100ns, 20ms, 1Ts).";
-            } else {
-              st->scopeTimeInvalid = false;
-              if (st->probes.empty())
-                autoSeedProbes(st);
-              auto mcuStates = collectMcuStates(st);
-              st->highResCapture = runHighResTransient(
-                  *st->sim, st->ngspice, st->useNgspice, st->probes, tStart,
-                  tStop, autoStep ? 0.0 : tStep, mcuStates);
-              st->viewHighRes = true;
-              st->scopeZoomX = 1.0f;
-              st->scopePanX = 0.0f;
-              st->statusMsg = st->highResCapture.statusMsg;
-            }
-          }
-          ImGui::SameLine();
-          if (ImGui::Button("Export Graph")) {
-            ScopeCapture activeCap =
-                st->viewHighRes ? st->highResCapture : buildLiveCapture(st);
-            if (!activeCap.valid || activeCap.time.size() < 2) {
-              st->statusMsg = "No waveform data to export (add probes or run "
-                              "High-Res first).";
-            } else {
-              char path[MAX_PATH] = "waveform.svg";
-              OPENFILENAMEA ofn{};
-              ofn.lStructSize = sizeof(ofn);
-              ofn.hwndOwner = st->hwnd;
-              ofn.lpstrFilter =
-                  "Vector Graph SVG (*.svg)\0*.svg\0CSV Data (*.csv)\0*.csv\0";
-              ofn.lpstrFile = path;
-              ofn.nMaxFile = MAX_PATH;
-              ofn.lpstrDefExt = "svg";
-              ofn.Flags = OFN_OVERWRITEPROMPT;
-              if (GetSaveFileNameA(&ofn)) {
-                std::string sp(path);
-                std::string err;
-                bool ok = false;
-                if (toLowerCkt(sp).rfind(".csv") == sp.size() - 4) {
-                  ok = exportScopeCsv(sp, activeCap, err);
-                } else {
-                  ok = exportScopeSvg(sp, activeCap, 1400, 720, err);
-                }
-                st->statusMsg = ok ? ("Exported graph -> " + sp) : err;
-              }
-            }
-          }
-          ImGui::SameLine();
-          if (ImGui::SmallButton("Reset Zoom")) {
             st->scopeZoomX = 1.0f;
             st->scopePanX = 0.0f;
+            st->statusMsg = st->highResCapture.statusMsg;
           }
-          if (st->scopeTimeInvalid) {
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Export Graph")) {
+          ScopeCapture activeCap =
+              st->viewHighRes ? st->highResCapture : buildLiveCapture(st);
+          if (!activeCap.valid || activeCap.time.size() < 2) {
+            st->statusMsg = "No waveform data to export (add probes or run "
+                            "High-Res first).";
+          } else {
+            char path[MAX_PATH] = "waveform.svg";
+            OPENFILENAMEA ofn{};
+            ofn.lStructSize = sizeof(ofn);
+            ofn.hwndOwner = st->hwnd;
+            ofn.lpstrFilter =
+                "Vector Graph SVG (*.svg)\0*.svg\0CSV Data (*.csv)\0*.csv\0";
+            ofn.lpstrFile = path;
+            ofn.nMaxFile = MAX_PATH;
+            ofn.lpstrDefExt = "svg";
+            ofn.Flags = OFN_OVERWRITEPROMPT;
+            if (GetSaveFileNameA(&ofn)) {
+              std::string sp(path);
+              std::string err;
+              bool ok = false;
+              if (toLowerCkt(sp).rfind(".csv") == sp.size() - 4) {
+                ok = exportScopeCsv(sp, activeCap, err);
+              } else {
+                ok = exportScopeSvg(sp, activeCap, 1400, 720, err);
+              }
+              st->statusMsg = ok ? ("Exported graph -> " + sp) : err;
+            }
+          }
+        }
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Reset Zoom")) {
+          st->scopeZoomX = 1.0f;
+          st->scopePanX = 0.0f;
+        }
+        if (st->scopeTimeInvalid) {
+          ImGui::SameLine();
+          ImGui::TextColored(ImVec4(0.85f, 0.14f, 0.14f, 1.0f), "Bad time!");
+        }
+
+        // Split: Left Channel List (unlimited channels) + Right
+        // Waveform Plot
+        float availScopeH = std::max(60.0f, ImGui::GetContentRegionAvail().y);
+        ImGui::BeginChild("ScopeChannels", ImVec2(235.0f, availScopeH), true);
+        {
+          if (ImGui::SmallButton("+ Auto-Probe")) {
+            autoSeedProbes(st);
+          }
+          ImGui::SameLine();
+          if (ImGui::SmallButton("Clear All")) {
+            st->probes.clear();
+          }
+          ImGui::Separator();
+          if (st->probes.empty()) {
+            ImGui::TextWrapped(
+                "Click 'Probe Mode' or right-click any wire, pin, or "
+                "component to add channels.");
+          }
+          int removeIdx = -1;
+          for (size_t pi = 0; pi < st->probes.size(); ++pi) {
+            auto &pr = st->probes[pi];
+            ImGui::PushID(pr.id);
+            ImGui::Checkbox("##vis", &pr.visible);
             ImGui::SameLine();
-            ImGui::TextColored(ImVec4(0.85f, 0.14f, 0.14f, 1.0f), "Bad time!");
+            ImVec4 colVec = ImGui::ColorConvertU32ToFloat4(pr.color);
+            ImGui::ColorButton("##col", colVec, ImGuiColorEditFlags_NoTooltip,
+                               ImVec2(10, 14));
+            ImGui::SameLine();
+            const char *u = (pr.quantity == ScopeQuantity::Voltage)   ? "V"
+                            : (pr.quantity == ScopeQuantity::Current) ? "A"
+                                                                      : "W";
+            double liveVal = 0.0;
+            if (pr.compId > 0) {
+              for (const auto &c : st->sim->components()) {
+                if (c.id == pr.compId) {
+                  liveVal = (pr.quantity == ScopeQuantity::Voltage)
+                                ? c.lastVoltage
+                            : (pr.quantity == ScopeQuantity::Current)
+                                ? (c.lastCurrentMa * 1e-3)
+                                : c.powerWatts;
+                  break;
+                }
+              }
+            } else if (pr.nodeId >= 0) {
+              liveVal = st->sim->nodeVoltage(pr.nodeId);
+            }
+            ImGui::Text("%s %s", pr.label.c_str(),
+                        formatEngineeringValue(liveVal, u).c_str());
+            ImGui::SameLine(ImGui::GetContentRegionAvail().x - 16.0f);
+            if (ImGui::SmallButton("x")) {
+              removeIdx = static_cast<int>(pi);
+            }
+            ImGui::PopID();
           }
+          if (removeIdx >= 0) {
+            st->probes.erase(st->probes.begin() + removeIdx);
+          }
+        }
+        ImGui::EndChild();
 
-                // Split: Left Channel List (unlimited channels) + Right
-                // Waveform Plot
-                float availScopeH =
-                    std::max(60.0f, ImGui::GetContentRegionAvail().y);
-                ImGui::BeginChild("ScopeChannels", ImVec2(235.0f, availScopeH),
-                                  true);
-                {
-                  if (ImGui::SmallButton("+ Auto-Probe")) {
-                    autoSeedProbes(st);
+        ImGui::SameLine();
+
+        // Waveform Plot Canvas
+        ImGui::BeginChild("ScopePlotPane", ImVec2(0, availScopeH), false);
+        {
+          ScopeCapture activeCap =
+              st->viewHighRes ? st->highResCapture : buildLiveCapture(st);
+          ImDrawList *dl = ImGui::GetWindowDrawList();
+          ImVec2 pos = ImGui::GetCursorScreenPos();
+          ImVec2 sz = ImGui::GetContentRegionAvail();
+          if (sz.x > 60.0f && sz.y > 40.0f) {
+            dl->AddRectFilled(pos, ImVec2(pos.x + sz.x, pos.y + sz.y),
+                              IM_COL32(250, 251, 253, 255), 4.0f);
+            dl->AddRect(pos, ImVec2(pos.x + sz.x, pos.y + sz.y),
+                        IM_COL32(203, 213, 225, 255), 4.0f);
+
+            const float padL = 56.0f, padR = 12.0f, padT = 14.0f, padB = 20.0f;
+            float plotW = std::max(20.0f, sz.x - padL - padR);
+            float plotH = std::max(20.0f, sz.y - padT - padB);
+            ImVec2 p0(pos.x + padL, pos.y + padT);
+            ImVec2 p1(p0.x + plotW, p0.y + plotH);
+
+            // Handle mouse wheel zoom & drag pan inside plot
+            ImGui::InvisibleButton("##ScopeHit", sz);
+            bool hovered = ImGui::IsItemHovered();
+            if (hovered) {
+              float wheel = ImGui::GetIO().MouseWheel;
+              if (wheel != 0.0f) {
+                float factor = (wheel > 0.0f) ? 1.25f : 0.8f;
+                st->scopeZoomX =
+                    std::clamp(st->scopeZoomX * factor, 1.0f, 1000.0f);
+                st->scopePanX =
+                    std::clamp(st->scopePanX, 0.0f,
+                               std::max(0.0f, 1.0f - 1.0f / st->scopeZoomX));
+              }
+              if (ImGui::IsMouseDragging(ImGuiMouseButton_Left) &&
+                  st->scopeZoomX > 1.0f) {
+                float dxNorm = ImGui::GetIO().MouseDelta.x / plotW;
+                st->scopePanX =
+                    std::clamp(st->scopePanX - dxNorm / st->scopeZoomX, 0.0f,
+                               std::max(0.0f, 1.0f - 1.0f / st->scopeZoomX));
+              }
+            }
+
+            if (activeCap.valid && activeCap.time.size() > 1) {
+              double fullT0 = activeCap.time.front();
+              double fullT1 = activeCap.time.back();
+              if (fullT1 <= fullT0)
+                fullT1 = fullT0 + 1e-12;
+              double fullSpan = fullT1 - fullT0;
+              double viewSpan = fullSpan / static_cast<double>(st->scopeZoomX);
+              double tMin =
+                  fullT0 + static_cast<double>(st->scopePanX) * fullSpan;
+              double tMax = tMin + viewSpan;
+
+              // Auto-range Y across visible series inside [tMin, tMax]
+              double yMin = 1e30, yMax = -1e30;
+              for (size_t si = 0; si < activeCap.series.size(); ++si) {
+                if (si < st->probes.size() && !st->probes[si].visible)
+                  continue;
+                const auto &vals = activeCap.series[si].values;
+                for (size_t i = 0;
+                     i < std::min(activeCap.time.size(), vals.size()); ++i) {
+                  if (activeCap.time[i] < tMin || activeCap.time[i] > tMax)
+                    continue;
+                  double v = vals[i];
+                  if (std::isfinite(v)) {
+                    yMin = std::min(yMin, v);
+                    yMax = std::max(yMax, v);
                   }
-                  ImGui::SameLine();
-                  if (ImGui::SmallButton("Clear All")) {
-                    st->probes.clear();
+                }
+              }
+              if (yMin > yMax) {
+                yMin = 0.0;
+                yMax = 5.0;
+              }
+              if (std::abs(yMax - yMin) < 1e-12) {
+                yMin -= 0.5;
+                yMax += 0.5;
+              } else {
+                double m = (yMax - yMin) * 0.08;
+                yMin -= m;
+                yMax += m;
+              }
+
+              // Gridlines & axis labels
+              for (int gx = 0; gx <= 4; ++gx) {
+                float frac = static_cast<float>(gx) / 4.0f;
+                float x = p0.x + frac * plotW;
+                dl->AddLine(ImVec2(x, p0.y), ImVec2(x, p1.y),
+                            IM_COL32(226, 232, 240, 255));
+                double tv = tMin + static_cast<double>(frac) * viewSpan;
+                std::string ts = formatEngineeringValue(tv, "s");
+                dl->AddText(ImVec2(x - 18.0f, p1.y + 3.0f),
+                            IM_COL32(71, 85, 105, 255), ts.c_str());
+              }
+              for (int gy = 0; gy <= 4; ++gy) {
+                float frac = static_cast<float>(gy) / 4.0f;
+                float y = p1.y - frac * plotH;
+                dl->AddLine(ImVec2(p0.x, y), ImVec2(p1.x, y),
+                            IM_COL32(226, 232, 240, 255));
+                double yv = yMin + static_cast<double>(frac) * (yMax - yMin);
+                std::string ys = formatEngineeringInput(yv);
+                dl->AddText(ImVec2(pos.x + 4.0f, y - 6.0f),
+                            IM_COL32(71, 85, 105, 255), ys.c_str());
+              }
+
+              // Plot traces (clipped to plot rect)
+              dl->PushClipRect(p0, p1, true);
+              for (size_t si = 0; si < activeCap.series.size(); ++si) {
+                if (si < st->probes.size() && !st->probes[si].visible)
+                  continue;
+                const auto &ser = activeCap.series[si];
+                size_t n = std::min(activeCap.time.size(), ser.values.size());
+                if (n < 2)
+                  continue;
+                size_t stride = std::max<size_t>(1, n / 2000);
+                ImVec2 prevPt{};
+                bool hasPrev = false;
+                for (size_t i = 0; i < n; i += stride) {
+                  double t = activeCap.time[i];
+                  float x =
+                      p0.x + static_cast<float>((t - tMin) / viewSpan) * plotW;
+                  float y = p1.y - static_cast<float>((ser.values[i] - yMin) /
+                                                      (yMax - yMin)) *
+                                       plotH;
+                  ImVec2 curPt(x, y);
+                  if (hasPrev) {
+                    dl->AddLine(prevPt, curPt, ser.color, 1.8f);
                   }
-                  ImGui::Separator();
-                  if (st->probes.empty()) {
-                    ImGui::TextWrapped(
-                        "Click 'Probe Mode' or right-click any wire, pin, or "
-                        "component to add channels.");
-                  }
-                  int removeIdx = -1;
-                  for (size_t pi = 0; pi < st->probes.size(); ++pi) {
-                    auto &pr = st->probes[pi];
-                    ImGui::PushID(pr.id);
-                    ImGui::Checkbox("##vis", &pr.visible);
-                    ImGui::SameLine();
-                    ImVec4 colVec = ImGui::ColorConvertU32ToFloat4(pr.color);
-                    ImGui::ColorButton("##col", colVec,
-                                       ImGuiColorEditFlags_NoTooltip,
-                                       ImVec2(10, 14));
-                    ImGui::SameLine();
+                  prevPt = curPt;
+                  hasPrev = true;
+                }
+              }
+              dl->PopClipRect();
+
+              // Crosshair readout on hover
+              if (hovered) {
+                float mx = std::clamp(ImGui::GetMousePos().x, p0.x, p1.x);
+                dl->AddLine(ImVec2(mx, p0.y), ImVec2(mx, p1.y),
+                            IM_COL32(100, 116, 139, 180));
+                double tHover =
+                    tMin + static_cast<double>((mx - p0.x) / plotW) * viewSpan;
+                auto it = std::lower_bound(activeCap.time.begin(),
+                                           activeCap.time.end(), tHover);
+                size_t idx = static_cast<size_t>(
+                    std::distance(activeCap.time.begin(), it));
+                if (idx >= activeCap.time.size())
+                  idx = activeCap.time.size() - 1;
+                ImGui::BeginTooltip();
+                ImGui::Text(
+                    "t = %s (%s)",
+                    formatEngineeringValue(activeCap.time[idx], "s").c_str(),
+                    activeCap.engineUsed.c_str());
+                for (size_t si = 0; si < activeCap.series.size(); ++si) {
+                  if (si < st->probes.size() && !st->probes[si].visible)
+                    continue;
+                  const auto &ser = activeCap.series[si];
+                  if (idx < ser.values.size()) {
                     const char *u =
-                        (pr.quantity == ScopeQuantity::Voltage)   ? "V"
-                        : (pr.quantity == ScopeQuantity::Current) ? "A"
-                                                                  : "W";
-                    double liveVal = 0.0;
-                    if (pr.compId > 0) {
-                      for (const auto &c : st->sim->components()) {
-                        if (c.id == pr.compId) {
-                          liveVal = (pr.quantity == ScopeQuantity::Voltage)
-                                        ? c.lastVoltage
-                                    : (pr.quantity == ScopeQuantity::Current)
-                                        ? (c.lastCurrentMa * 1e-3)
-                                        : c.powerWatts;
-                          break;
-                        }
-                      }
-                    } else if (pr.nodeId >= 0) {
-                      liveVal = st->sim->nodeVoltage(pr.nodeId);
-                    }
-                    ImGui::Text("%s %s", pr.label.c_str(),
-                                formatEngineeringValue(liveVal, u).c_str());
-                    ImGui::SameLine(ImGui::GetContentRegionAvail().x - 16.0f);
-                    if (ImGui::SmallButton("x")) {
-                      removeIdx = static_cast<int>(pi);
-                    }
-                    ImGui::PopID();
-                  }
-                  if (removeIdx >= 0) {
-                    st->probes.erase(st->probes.begin() + removeIdx);
+                        (ser.quantity == ScopeQuantity::Voltage)   ? "V"
+                        : (ser.quantity == ScopeQuantity::Current) ? "A"
+                                                                   : "W";
+                    ImGui::TextColored(
+                        ImGui::ColorConvertU32ToFloat4(ser.color), "%s: %s",
+                        ser.label.c_str(),
+                        formatEngineeringValue(ser.values[idx], u).c_str());
                   }
                 }
-                ImGui::EndChild();
-
-                ImGui::SameLine();
-
-                // Waveform Plot Canvas
-                ImGui::BeginChild("ScopePlotPane", ImVec2(0, availScopeH),
-                                  false);
-                {
-                  ScopeCapture activeCap = st->viewHighRes
-                                               ? st->highResCapture
-                                               : buildLiveCapture(st);
-                  ImDrawList *dl = ImGui::GetWindowDrawList();
-                  ImVec2 pos = ImGui::GetCursorScreenPos();
-                  ImVec2 sz = ImGui::GetContentRegionAvail();
-                  if (sz.x > 60.0f && sz.y > 40.0f) {
-                    dl->AddRectFilled(pos, ImVec2(pos.x + sz.x, pos.y + sz.y),
-                                      IM_COL32(250, 251, 253, 255), 4.0f);
-                    dl->AddRect(pos, ImVec2(pos.x + sz.x, pos.y + sz.y),
-                                IM_COL32(203, 213, 225, 255), 4.0f);
-
-                    const float padL = 56.0f, padR = 12.0f, padT = 14.0f,
-                                padB = 20.0f;
-                    float plotW = std::max(20.0f, sz.x - padL - padR);
-                    float plotH = std::max(20.0f, sz.y - padT - padB);
-                    ImVec2 p0(pos.x + padL, pos.y + padT);
-                    ImVec2 p1(p0.x + plotW, p0.y + plotH);
-
-                    // Handle mouse wheel zoom & drag pan inside plot
-                    ImGui::InvisibleButton("##ScopeHit", sz);
-                    bool hovered = ImGui::IsItemHovered();
-                    if (hovered) {
-                      float wheel = ImGui::GetIO().MouseWheel;
-                      if (wheel != 0.0f) {
-                        float factor = (wheel > 0.0f) ? 1.25f : 0.8f;
-                        st->scopeZoomX =
-                            std::clamp(st->scopeZoomX * factor, 1.0f, 1000.0f);
-                        st->scopePanX = std::clamp(
-                            st->scopePanX, 0.0f,
-                            std::max(0.0f, 1.0f - 1.0f / st->scopeZoomX));
-                      }
-                      if (ImGui::IsMouseDragging(ImGuiMouseButton_Left) &&
-                          st->scopeZoomX > 1.0f) {
-                        float dxNorm = ImGui::GetIO().MouseDelta.x / plotW;
-                        st->scopePanX = std::clamp(
-                            st->scopePanX - dxNorm / st->scopeZoomX, 0.0f,
-                            std::max(0.0f, 1.0f - 1.0f / st->scopeZoomX));
-                      }
-                    }
-
-                    if (activeCap.valid && activeCap.time.size() > 1) {
-                      double fullT0 = activeCap.time.front();
-                      double fullT1 = activeCap.time.back();
-                      if (fullT1 <= fullT0)
-                        fullT1 = fullT0 + 1e-12;
-                      double fullSpan = fullT1 - fullT0;
-                      double viewSpan =
-                          fullSpan / static_cast<double>(st->scopeZoomX);
-                      double tMin =
-                          fullT0 +
-                          static_cast<double>(st->scopePanX) * fullSpan;
-                      double tMax = tMin + viewSpan;
-
-                      // Auto-range Y across visible series inside [tMin, tMax]
-                      double yMin = 1e30, yMax = -1e30;
-                      for (size_t si = 0; si < activeCap.series.size(); ++si) {
-                        if (si < st->probes.size() && !st->probes[si].visible)
-                          continue;
-                        const auto &vals = activeCap.series[si].values;
-                        for (size_t i = 0;
-                             i < std::min(activeCap.time.size(), vals.size());
-                             ++i) {
-                          if (activeCap.time[i] < tMin ||
-                              activeCap.time[i] > tMax)
-                            continue;
-                          double v = vals[i];
-                          if (std::isfinite(v)) {
-                            yMin = std::min(yMin, v);
-                            yMax = std::max(yMax, v);
-                          }
-                        }
-                      }
-                      if (yMin > yMax) {
-                        yMin = 0.0;
-                        yMax = 5.0;
-                      }
-                      if (std::abs(yMax - yMin) < 1e-12) {
-                        yMin -= 0.5;
-                        yMax += 0.5;
-                      } else {
-                        double m = (yMax - yMin) * 0.08;
-                        yMin -= m;
-                        yMax += m;
-                      }
-
-                      // Gridlines & axis labels
-                      for (int gx = 0; gx <= 4; ++gx) {
-                        float frac = static_cast<float>(gx) / 4.0f;
-                        float x = p0.x + frac * plotW;
-                        dl->AddLine(ImVec2(x, p0.y), ImVec2(x, p1.y),
-                                    IM_COL32(226, 232, 240, 255));
-                        double tv = tMin + static_cast<double>(frac) * viewSpan;
-                        std::string ts = formatEngineeringValue(tv, "s");
-                        dl->AddText(ImVec2(x - 18.0f, p1.y + 3.0f),
-                                    IM_COL32(71, 85, 105, 255), ts.c_str());
-                      }
-                      for (int gy = 0; gy <= 4; ++gy) {
-                        float frac = static_cast<float>(gy) / 4.0f;
-                        float y = p1.y - frac * plotH;
-                        dl->AddLine(ImVec2(p0.x, y), ImVec2(p1.x, y),
-                                    IM_COL32(226, 232, 240, 255));
-                        double yv =
-                            yMin + static_cast<double>(frac) * (yMax - yMin);
-                        std::string ys = formatEngineeringInput(yv);
-                        dl->AddText(ImVec2(pos.x + 4.0f, y - 6.0f),
-                                    IM_COL32(71, 85, 105, 255), ys.c_str());
-                      }
-
-                      // Plot traces (clipped to plot rect)
-                      dl->PushClipRect(p0, p1, true);
-                      for (size_t si = 0; si < activeCap.series.size(); ++si) {
-                        if (si < st->probes.size() && !st->probes[si].visible)
-                          continue;
-                        const auto &ser = activeCap.series[si];
-                        size_t n =
-                            std::min(activeCap.time.size(), ser.values.size());
-                        if (n < 2)
-                          continue;
-                        size_t stride = std::max<size_t>(1, n / 2000);
-                        ImVec2 prevPt{};
-                        bool hasPrev = false;
-                        for (size_t i = 0; i < n; i += stride) {
-                          double t = activeCap.time[i];
-                          float x =
-                              p0.x +
-                              static_cast<float>((t - tMin) / viewSpan) * plotW;
-                          float y =
-                              p1.y - static_cast<float>((ser.values[i] - yMin) /
-                                                        (yMax - yMin)) *
-                                         plotH;
-                          ImVec2 curPt(x, y);
-                          if (hasPrev) {
-                            dl->AddLine(prevPt, curPt, ser.color, 1.8f);
-                          }
-                          prevPt = curPt;
-                          hasPrev = true;
-                        }
-                      }
-                      dl->PopClipRect();
-
-                      // Crosshair readout on hover
-                      if (hovered) {
-                        float mx =
-                            std::clamp(ImGui::GetMousePos().x, p0.x, p1.x);
-                        dl->AddLine(ImVec2(mx, p0.y), ImVec2(mx, p1.y),
-                                    IM_COL32(100, 116, 139, 180));
-                        double tHover =
-                            tMin +
-                            static_cast<double>((mx - p0.x) / plotW) * viewSpan;
-                        auto it =
-                            std::lower_bound(activeCap.time.begin(),
-                                             activeCap.time.end(), tHover);
-                        size_t idx = static_cast<size_t>(
-                            std::distance(activeCap.time.begin(), it));
-                        if (idx >= activeCap.time.size())
-                          idx = activeCap.time.size() - 1;
-                        ImGui::BeginTooltip();
-                        ImGui::Text(
-                            "t = %s (%s)",
-                            formatEngineeringValue(activeCap.time[idx], "s")
-                                .c_str(),
-                            activeCap.engineUsed.c_str());
-                        for (size_t si = 0; si < activeCap.series.size();
-                             ++si) {
-                          if (si < st->probes.size() && !st->probes[si].visible)
-                            continue;
-                          const auto &ser = activeCap.series[si];
-                          if (idx < ser.values.size()) {
-                            const char *u =
-                                (ser.quantity == ScopeQuantity::Voltage) ? "V"
-                                : (ser.quantity == ScopeQuantity::Current)
-                                    ? "A"
-                                    : "W";
-                            ImGui::TextColored(
-                                ImGui::ColorConvertU32ToFloat4(ser.color),
-                                "%s: %s", ser.label.c_str(),
-                                formatEngineeringValue(ser.values[idx], u)
-                                    .c_str());
-                          }
-                        }
-                        ImGui::EndTooltip();
-                      }
-                    } else {
-                      dl->AddText(ImVec2(p0.x + 12.0f, p0.y + 12.0f),
-                                  IM_COL32(100, 116, 139, 255),
-                                  "No active traces. Use Probe Mode or + "
-                                  "Auto-Probe, or Run High-Res.");
-                    }
-                  }
-                }
-                ImGui::EndChild();
-                ImGui::EndTabItem();
+                ImGui::EndTooltip();
               }
-
-              if (ImGui::BeginTabItem("SPICE Netlist & ngspice Engine")) {
-                if (st->spiceTextDirty) {
-                  st->sim->syncNets();
-                  std::vector<PinBinding> emptyB;
-                  std::string net = CircuitImporter::exportSpiceNetlist(
-                      *st->sim,
-                      st->project ? st->project->circuit.bindings : emptyB);
-                  std::snprintf(st->customSpiceBuf, sizeof(st->customSpiceBuf),
-                                "%s", net.c_str());
-                  st->spiceTextDirty = false;
-                }
-
-                bool ngAvail = st->ngspice && st->ngspice->isAvailable();
-                ImGui::TextColored(
-                    ngAvail ? ImVec4(0.08f, 0.52f, 0.24f, 1.0f)
-                            : ImVec4(0.80f, 0.35f, 0.02f, 1.0f),
-                    "%s",
-                    ngAvail
-                        ? "ngspice-47 + XSPICE (Open-Source SPICE3f5) Active"
-                        : "ngspice.dll not loaded (Built-in MNA active)");
-                ImGui::SameLine();
-                if (ImGui::SmallButton("Sync from Schematic")) {
-                  st->spiceTextDirty = true;
-                }
-                ImGui::SameLine();
-                if (ImGui::SmallButton("Load Netlist") && st->ngspice) {
-                  bool ok = st->ngspice->loadNetlist(st->customSpiceBuf);
-                  st->statusMsg =
-                      ok ? "Loaded custom SPICE netlist into ngspice."
-                         : "ngspice rejected netlist (check SPICE log).";
-                }
-                ImGui::SameLine();
-                ImGui::SetNextItemWidth(220.0f);
-                bool runCmdEnter = ImGui::InputTextWithHint(
-                    "##SpiceCmd", "op / tran 100u 20m / print all",
-                    st->spiceCmdBuf, sizeof(st->spiceCmdBuf),
-                    ImGuiInputTextFlags_EnterReturnsTrue);
-                ImGui::SameLine();
-                if ((ImGui::SmallButton("Run") || runCmdEnter) && st->ngspice) {
-                  st->ngspice->runCommand(st->spiceCmdBuf);
-                }
-                ImGui::SameLine();
-                if (ImGui::SmallButton(".op") && st->ngspice) {
-                  st->ngspice->runCommand("op");
-                }
-                ImGui::SameLine();
-                if (ImGui::SmallButton("tran 100u 20m") && st->ngspice) {
-                  st->ngspice->runCommand("tran 100u 20m");
-                }
-                ImGui::SameLine();
-                if (ImGui::SmallButton("print all") && st->ngspice) {
-                  st->ngspice->runCommand("print all");
-                }
-
-                float halfW = ImGui::GetContentRegionAvail().x * 0.48f;
-                float remH = std::max(60.0f, ImGui::GetContentRegionAvail().y);
-                ImGui::InputTextMultiline(
-                    "##SpiceNetlistEdit", st->customSpiceBuf,
-                    sizeof(st->customSpiceBuf), ImVec2(halfW, remH));
-                ImGui::SameLine();
-                ImGui::BeginChild("NgspiceLogPane", ImVec2(0, remH), true);
-                if (st->ngspice) {
-                  ImGui::TextUnformatted(st->ngspice->lastLog().c_str());
-                } else {
-                  ImGui::TextDisabled("ngspice backend unavailable.");
-                }
-                ImGui::EndChild();
-                ImGui::EndTabItem();
-              }
-              ImGui::EndTabBar();
+            } else {
+              dl->AddText(ImVec2(p0.x + 12.0f, p0.y + 12.0f),
+                          IM_COL32(100, 116, 139, 255),
+                          "No active traces. Use Probe Mode or + "
+                          "Auto-Probe, or Run High-Res.");
             }
           }
-          ImGui::EndChild();
-
-          ImGui::End();
-
-          ImGui::Render();
-          const float clearCol[4] = {0.96f, 0.97f, 0.98f, 1.0f};
-          st->pd3dContext->OMSetRenderTargets(1, &st->pMainRtv, nullptr);
-          st->pd3dContext->ClearRenderTargetView(st->pMainRtv, clearCol);
-          ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
-          st->pSwapChain->Present(1, 0);
         }
-
-      } // namespace
-
-      void showCircuitStudioDialog(
-          HWND parent, HINSTANCE hInst, CircuitSimulator * sim,
-          IMcuEngine * engine, BridgeManager * bridge, BopProject * project,
-          NgspiceBackend * ngspice, KeyboardMatrix * matrix,
-          const std::vector<IMcuEngine *> &extraEngines) {
-        static bool reg = false;
-        if (!reg) {
-          WNDCLASSEXA wc{sizeof(wc),
-                         CS_CLASSDC,
-                         CktStudioWndProc,
-                         0,
-                         0,
-                         hInst,
-                         LoadIconA(hInst, MAKEINTRESOURCEA(1)),
-                         LoadCursorA(nullptr, IDC_ARROW),
-                         nullptr,
-                         nullptr,
-                         "BopCoreImGuiCircuitWnd",
-                         LoadIconA(hInst, MAKEINTRESOURCEA(1))};
-          RegisterClassExA(&wc);
-          reg = true;
-        }
-
-        CktStudioState st;
-        st.sim = sim;
-        st.engine = engine;
-        st.extraEngines = extraEngines;
-        st.bridge = bridge;
-        st.project = project;
-        st.ngspice = ngspice;
-        st.matrix = matrix;
-        std::string mcuId = project ? project->mcuId
-                                    : (engine ? engine->deviceId() : "lpc2148");
-        st.ds = McuPinDatabase::getDatasheet(mcuId);
-        for (IMcuEngine *ee : extraEngines) {
-          if (ee)
-            st.extraDatasheets.push_back(
-                McuPinDatabase::getDatasheet(ee->deviceId()));
-        }
-
-        RECT pr{};
-        GetWindowRect(parent, &pr);
-        int w = 1160, h = 740;
-        EnableWindow(parent, FALSE);
-        st.hwnd = CreateWindowExA(
-            0, "BopCoreImGuiCircuitWnd",
-            "BopCore - Tinkercad-Style Circuit & ngspice Mixed-Signal Studio",
-            WS_OVERLAPPEDWINDOW | WS_VISIBLE,
-            pr.left + ((pr.right - pr.left) - w) / 2,
-            pr.top + ((pr.bottom - pr.top) - h) / 2, w, h, parent, nullptr,
-            hInst, nullptr);
-        SetWindowLongPtrA(st.hwnd, GWLP_USERDATA,
-                          reinterpret_cast<LONG_PTR>(&st));
-
-        if (!createDeviceD3D(&st)) {
-          cleanupDeviceD3D(&st);
-          DestroyWindow(st.hwnd);
-          EnableWindow(parent, TRUE);
-          MessageBoxA(parent,
-                      "Failed to initialize DirectX 11 for Circuit Studio.",
-                      "BopCore", MB_OK | MB_ICONERROR);
-          return;
-        }
-
-        IMGUI_CHECKVERSION();
-        ImGui::CreateContext();
-        ImGui::StyleColorsLight();
-        ImGuiStyle &style = ImGui::GetStyle();
-        style.WindowRounding = 4.0f;
-        style.FrameRounding = 3.0f;
-        style.FrameBorderSize = 1.0f;
-        style.Colors[ImGuiCol_WindowBg] = ImVec4(0.97f, 0.98f, 0.99f, 1.00f);
-        style.Colors[ImGuiCol_ChildBg] = ImVec4(1.00f, 1.00f, 1.00f, 1.00f);
-        style.Colors[ImGuiCol_Border] = ImVec4(0.82f, 0.85f, 0.90f, 1.00f);
-        ImGui_ImplWin32_Init(st.hwnd);
-        ImGui_ImplDX11_Init(st.pd3dDevice, st.pd3dContext);
-
-        ed::Config cfg;
-        cfg.SettingsFile = nullptr;
-        st.edCtx = ed::CreateEditor(&cfg);
-
-        if (st.ngspice && st.ngspice->init() && st.sim) {
-          st.ngspice->loadNetlist(CircuitImporter::exportSpiceNetlist(*st.sim));
-        }
-        if (st.sim && st.probes.empty()) {
-          autoSeedProbes(&st);
-        }
-
-        DWORD lastTick = GetTickCount();
-        MSG msg{};
-        while (!st.done) {
-          while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE)) {
-            TranslateMessage(&msg);
-            DispatchMessageA(&msg);
-            if (msg.message == WM_QUIT)
-              st.done = true;
-          }
-          if (st.done)
-            break;
-
-          DWORD now = GetTickCount();
-          if (st.simRunning && now - lastTick >= 25) {
-            double dt = std::min(0.05, (now - lastTick) / 1000.0);
-            lastTick = now;
-            if (st.matrix && st.project && st.project->hidMatrix.enabled) {
-              st.matrix->pollHostKeyboard();
-              st.matrix->applyMatrixSignalsToMcu(st.engine);
-            }
-            if (st.sim) {
-              std::vector<PinBinding> emptyB;
-              std::vector<IMcuEngine *> allEngines = {st.engine};
-              std::vector<McuDatasheet> allDs = {st.ds};
-              for (size_t ei = 0; ei < st.extraEngines.size(); ++ei) {
-                allEngines.push_back(st.extraEngines[ei]);
-                allDs.push_back(ei < st.extraDatasheets.size()
-                                    ? st.extraDatasheets[ei]
-                                    : st.ds);
-              }
-              PinRouter::syncStepMulti(
-                  allEngines, allDs, *st.sim,
-                  st.useNgspice ? st.ngspice : nullptr, st.bridge, dt,
-                  st.project ? st.project->circuit.bindings : emptyB);
-            }
-          }
-          renderStudioFrame(&st);
-        }
-
-        if (st.project && st.sim) {
-          st.project->circuit.bopcktJson = st.sim->toJson();
-          st.project->circuit.spiceNetlist =
-              CircuitImporter::exportSpiceNetlist(*st.sim,
-                                                  st.project->circuit.bindings);
-        }
-
-        if (st.edCtx) {
-          ed::DestroyEditor(st.edCtx);
-          st.edCtx = nullptr;
-        }
-        ImGui_ImplDX11_Shutdown();
-        ImGui_ImplWin32_Shutdown();
-        ImGui::DestroyContext();
-        cleanupDeviceD3D(&st);
-        DestroyWindow(st.hwnd);
-        EnableWindow(parent, TRUE);
-        SetForegroundWindow(parent);
+        ImGui::EndChild();
+        ImGui::EndTabItem();
       }
 
-    } // namespace bopcore
+      if (ImGui::BeginTabItem("SPICE Netlist")) {
+        if (st->spiceTextDirty) {
+          st->sim->syncNets();
+          std::vector<PinBinding> emptyB;
+          std::string net = CircuitImporter::exportSpiceNetlist(
+              *st->sim, st->project ? st->project->circuit.bindings : emptyB);
+          std::snprintf(st->customSpiceBuf, sizeof(st->customSpiceBuf), "%s",
+                        net.c_str());
+          st->spiceTextDirty = false;
+        }
+
+        bool ngAvail = st->ngspice && st->ngspice->isAvailable();
+        ImGui::TextColored(
+            ngAvail ? ImVec4(0.08f, 0.52f, 0.24f, 1.0f)
+                    : ImVec4(0.80f, 0.35f, 0.02f, 1.0f),
+            "%s", ngAvail ? "ngspice ready" : "Built-in solver active");
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Sync from Schematic")) {
+          st->spiceTextDirty = true;
+        }
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Load Netlist") && st->ngspice) {
+          bool ok = st->ngspice->loadNetlist(st->customSpiceBuf);
+          st->statusMsg = ok ? "Loaded custom SPICE netlist into ngspice."
+                             : "ngspice rejected netlist (check SPICE log).";
+        }
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(220.0f);
+        bool runCmdEnter = ImGui::InputTextWithHint(
+            "##SpiceCmd", "op / tran 100u 20m / print all", st->spiceCmdBuf,
+            sizeof(st->spiceCmdBuf), ImGuiInputTextFlags_EnterReturnsTrue);
+        ImGui::SameLine();
+        if ((ImGui::SmallButton("Run") || runCmdEnter) && st->ngspice) {
+          st->ngspice->runCommand(st->spiceCmdBuf);
+        }
+        ImGui::SameLine();
+        if (ImGui::SmallButton(".op") && st->ngspice) {
+          st->ngspice->runCommand("op");
+        }
+        ImGui::SameLine();
+        if (ImGui::SmallButton("tran 100u 20m") && st->ngspice) {
+          st->ngspice->runCommand("tran 100u 20m");
+        }
+        ImGui::SameLine();
+        if (ImGui::SmallButton("print all") && st->ngspice) {
+          st->ngspice->runCommand("print all");
+        }
+
+        float halfW = ImGui::GetContentRegionAvail().x * 0.48f;
+        float remH = std::max(60.0f, ImGui::GetContentRegionAvail().y);
+        ImGui::InputTextMultiline("##SpiceNetlistEdit", st->customSpiceBuf,
+                                  sizeof(st->customSpiceBuf),
+                                  ImVec2(halfW, remH));
+        ImGui::SameLine();
+        ImGui::BeginChild("NgspiceLogPane", ImVec2(0, remH), true);
+        if (st->ngspice) {
+          ImGui::TextUnformatted(st->ngspice->lastLog().c_str());
+        } else {
+          ImGui::TextDisabled("ngspice backend unavailable.");
+        }
+        ImGui::EndChild();
+        ImGui::EndTabItem();
+      }
+      ImGui::EndTabBar();
+    }
+  }
+  ImGui::EndChild();
+
+  ImGui::End();
+
+  ImGui::Render();
+  const float clearCol[4] = {0.96f, 0.97f, 0.98f, 1.0f};
+  st->pd3dContext->OMSetRenderTargets(1, &st->pMainRtv, nullptr);
+  st->pd3dContext->ClearRenderTargetView(st->pMainRtv, clearCol);
+  ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+  st->pSwapChain->Present(1, 0);
+}
+
+} // namespace
+
+void showCircuitStudioDialog(HWND parent, HINSTANCE hInst,
+                             CircuitSimulator *sim, IMcuEngine *engine,
+                             BridgeManager *bridge, BopProject *project,
+                             NgspiceBackend *ngspice, KeyboardMatrix *matrix,
+                             const std::vector<IMcuEngine *> &extraEngines) {
+  static bool reg = false;
+  if (!reg) {
+    WNDCLASSEXA wc{sizeof(wc),
+                   CS_CLASSDC,
+                   CktStudioWndProc,
+                   0,
+                   0,
+                   hInst,
+                   LoadIconA(hInst, MAKEINTRESOURCEA(1)),
+                   LoadCursorA(nullptr, IDC_ARROW),
+                   nullptr,
+                   nullptr,
+                   "BopCoreImGuiCircuitWnd",
+                   LoadIconA(hInst, MAKEINTRESOURCEA(1))};
+    RegisterClassExA(&wc);
+    reg = true;
+  }
+
+  CktStudioState st;
+  st.sim = sim;
+  st.engine = engine;
+  st.extraEngines = extraEngines;
+  st.bridge = bridge;
+  st.project = project;
+  st.ngspice = ngspice;
+  st.matrix = matrix;
+  std::string mcuId =
+      project ? project->mcuId : (engine ? engine->deviceId() : "lpc2148");
+  st.ds = McuPinDatabase::getDatasheet(mcuId);
+  for (IMcuEngine *ee : extraEngines) {
+    if (ee)
+      st.extraDatasheets.push_back(
+          McuPinDatabase::getDatasheet(ee->deviceId()));
+  }
+
+  RECT pr{};
+  GetWindowRect(parent, &pr);
+  int w = 1160, h = 740;
+  EnableWindow(parent, FALSE);
+  st.hwnd =
+      CreateWindowExA(0, "BopCoreImGuiCircuitWnd", "BopCore - Circuit Studio",
+                      WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                      pr.left + ((pr.right - pr.left) - w) / 2,
+                      pr.top + ((pr.bottom - pr.top) - h) / 2, w, h, parent,
+                      nullptr, hInst, nullptr);
+  SetWindowLongPtrA(st.hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&st));
+
+  if (!createDeviceD3D(&st)) {
+    cleanupDeviceD3D(&st);
+    DestroyWindow(st.hwnd);
+    EnableWindow(parent, TRUE);
+    MessageBoxA(parent, "Failed to initialize DirectX 11 for Circuit Studio.",
+                "BopCore", MB_OK | MB_ICONERROR);
+    return;
+  }
+
+  IMGUI_CHECKVERSION();
+  ImGui::CreateContext();
+  ImGui::StyleColorsLight();
+  ImGuiStyle &style = ImGui::GetStyle();
+  style.WindowRounding = 4.0f;
+  style.FrameRounding = 3.0f;
+  style.FrameBorderSize = 1.0f;
+  style.Colors[ImGuiCol_WindowBg] = ImVec4(0.97f, 0.98f, 0.99f, 1.00f);
+  style.Colors[ImGuiCol_ChildBg] = ImVec4(1.00f, 1.00f, 1.00f, 1.00f);
+  style.Colors[ImGuiCol_Border] = ImVec4(0.82f, 0.85f, 0.90f, 1.00f);
+  ImGui_ImplWin32_Init(st.hwnd);
+  ImGui_ImplDX11_Init(st.pd3dDevice, st.pd3dContext);
+
+  ed::Config cfg;
+  cfg.SettingsFile = nullptr;
+  st.edCtx = ed::CreateEditor(&cfg);
+
+  if (st.ngspice && st.ngspice->init() && st.sim) {
+    st.ngspice->loadNetlist(CircuitImporter::exportSpiceNetlist(*st.sim));
+  }
+  if (st.sim && st.probes.empty()) {
+    autoSeedProbes(&st);
+  }
+
+  DWORD lastTick = GetTickCount();
+  MSG msg{};
+  while (!st.done) {
+    while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE)) {
+      TranslateMessage(&msg);
+      DispatchMessageA(&msg);
+      if (msg.message == WM_QUIT)
+        st.done = true;
+    }
+    if (st.done)
+      break;
+
+    DWORD now = GetTickCount();
+    if (st.simRunning && now - lastTick >= 25) {
+      double dt = std::min(0.05, (now - lastTick) / 1000.0);
+      lastTick = now;
+      if (st.matrix && st.project && st.project->hidMatrix.enabled) {
+        st.matrix->pollHostKeyboard();
+        st.matrix->applyMatrixSignalsToMcu(st.engine);
+      }
+      if (st.sim) {
+        std::vector<PinBinding> emptyB;
+        std::vector<IMcuEngine *> allEngines = {st.engine};
+        std::vector<McuDatasheet> allDs = {st.ds};
+        for (size_t ei = 0; ei < st.extraEngines.size(); ++ei) {
+          allEngines.push_back(st.extraEngines[ei]);
+          allDs.push_back(
+              ei < st.extraDatasheets.size() ? st.extraDatasheets[ei] : st.ds);
+        }
+        PinRouter::syncStepMulti(
+            allEngines, allDs, *st.sim, st.useNgspice ? st.ngspice : nullptr,
+            st.bridge, dt, st.project ? st.project->circuit.bindings : emptyB);
+      }
+    }
+    renderStudioFrame(&st);
+  }
+
+  if (st.project && st.sim) {
+    st.project->circuit.bopcktJson = st.sim->toJson();
+    st.project->circuit.spiceNetlist = CircuitImporter::exportSpiceNetlist(
+        *st.sim, st.project->circuit.bindings);
+  }
+
+  if (st.edCtx) {
+    ed::DestroyEditor(st.edCtx);
+    st.edCtx = nullptr;
+  }
+  ImGui_ImplDX11_Shutdown();
+  ImGui_ImplWin32_Shutdown();
+  ImGui::DestroyContext();
+  cleanupDeviceD3D(&st);
+  DestroyWindow(st.hwnd);
+  EnableWindow(parent, TRUE);
+  SetForegroundWindow(parent);
+}
+
+} // namespace bopcore

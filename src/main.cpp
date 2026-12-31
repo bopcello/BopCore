@@ -5,6 +5,7 @@
 #include <commdlg.h>
 #include <shellapi.h>
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -63,6 +64,13 @@ enum {
   ID_PROJ_OPEN,
   ID_PROJ_SAVE,
   ID_PROJ_IMPORT,
+  ID_IMPORT_PROJECT,
+  ID_IMPORT_CIRCUIT,
+  ID_IMPORT_CODE,
+  ID_IMPORT_FIRMWARE,
+  ID_IMPORT_CONFIG,
+  ID_IMPORT_DATASHEET,
+  ID_IMPORT_ANY,
   ID_PROJ_MANAGER,
   ID_PROJ_ADD_FILE,
   ID_PROJ_REMOVE_FILE,
@@ -124,11 +132,14 @@ enum {
   ID_HELP_GITHUB = 1509,
   ID_HELP_REPORT_ISSUE = 1510,
   ID_HELP_LICENSE = 1511,
+  ID_HELP_HOVER_MODE = 1512,
 
   ID_CTRL_EDITOR = 2001,
   ID_CTRL_OUTPUT,
   ID_CTRL_MEM_ADDR,
   ID_CTRL_MEM_GO,
+  ID_CTRL_REG_EDIT,
+  ID_CTRL_REG_WRITE,
   ID_CTRL_FILE_COMBO,
   ID_CTRL_RUNMODE_COMBO,
   ID_CTRL_LANG_COMBO,
@@ -164,6 +175,14 @@ static HWND g_hwndMain = nullptr;
 static HWND g_hwndStatus = nullptr;
 static HWND g_hwndEditor = nullptr;
 static HWND g_hwndRegView = nullptr;
+static HWND g_hwndRegEdit = nullptr;
+static HWND g_hwndRegWriteBtn = nullptr;
+static WNDPROC g_origRegEditProc = nullptr;
+static bool g_regEditActive = false;
+static bool g_regEditIsFlag = false;
+static bool g_regEditEditable = true;
+static std::string g_regEditName;
+static int g_regEditBitWidth = 32;
 static HWND g_hwndDisasm = nullptr;
 static HWND g_hwndOutput = nullptr;
 static HWND g_hwndMemView = nullptr;
@@ -175,6 +194,10 @@ static HWND g_hwndRemFileBtn = nullptr;
 static HWND g_hwndRunModeCombo = nullptr;
 static HWND g_hwndLangCombo = nullptr;
 static HWND g_hwndSpeedCombo = nullptr;
+static HWND g_hwndHelpHoverBtn = nullptr;
+static HWND g_hwndTooltip = nullptr;
+static HWND g_hwndHelpBtnTip = nullptr;
+static bool g_hoverHelpMode = false;
 static int g_runSpeedMode =
     3; // 0=0.5Hz,1=1Hz,2=2Hz,3=4Hz,4=8Hz,5=16Hz,6=32Hz,7=Realtime,8=Custom
 static int g_prevSpeedMode = 3;
@@ -1342,12 +1365,11 @@ static void removeActiveProjectFile(HWND parent) {
 static void doNewProject(HWND parent) {
   // Step 1 (Keil uVision style): Ask for the target MCU BEFORE saving.
   bopcore::LibrarySelection sel = bopcore::showLibraryExplorerDialog(
-      parent, g_hInst, g_activeMcuId,
-      "New Project - Select Target MCU (Step 1 of 2)", "Select MCU & Save...");
+      parent, g_hInst, g_activeMcuId, "New Project - Select MCU", "Next...");
   if (!sel.accepted || sel.mcuId.empty())
     return;
 
-  // Step 2: Save the new .bopproj file first.
+  // Save the new .bopproj file.
   char path[MAX_PATH] = "NewProject.bopproj";
   OPENFILENAMEA ofn{};
   ofn.lStructSize = sizeof(ofn);
@@ -1357,7 +1379,7 @@ static void doNewProject(HWND parent) {
   ofn.lpstrFile = path;
   ofn.nMaxFile = MAX_PATH;
   ofn.lpstrDefExt = "bopproj";
-  ofn.lpstrTitle = "Save New BopCore Project (.bopproj) (Step 2 of 2)";
+  ofn.lpstrTitle = "Save New Project";
   ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST;
   if (!GetSaveFileNameA(&ofn))
     return;
@@ -1716,6 +1738,8 @@ static void doRunToCursor() {
   refreshAllDebugViews(true);
 }
 
+static void cancelRegEdit();
+
 static void doRun() {
   if (!g_engine || g_running)
     return;
@@ -1736,6 +1760,7 @@ static void doRun() {
   if (g_engine->isHalted()) {
     doReset();
   }
+  cancelRegEdit();
   g_running = true;
   g_stepAccumulator = 0.0;
   g_effectiveRunHz = 0.0;
@@ -1885,18 +1910,226 @@ static void drawPcArrow(HDC hdc, int x, int cy) {
 }
 
 // ============================================================================
-// Registers Pane WindowProc
+// Registers Pane WindowProc (3 columns: Register | Value (Hex) | Decimal)
 // ============================================================================
+static bool parseRegInputValue(const std::string &raw, uint32_t &outVal) {
+  std::string s;
+  for (char c : raw) {
+    if (!std::isspace(static_cast<unsigned char>(c)) && c != '_')
+      s.push_back(c);
+  }
+  if (s.empty())
+    return false;
+  char *endPtr = nullptr;
+  // Binary prefix 0b / 0B
+  if (s.size() > 2 && s[0] == '0' && (s[1] == 'b' || s[1] == 'B')) {
+    unsigned long long v = std::strtoull(s.c_str() + 2, &endPtr, 2);
+    if (endPtr && *endPtr == '\0') {
+      outVal = static_cast<uint32_t>(v);
+      return true;
+    }
+    return false;
+  }
+  // Trailing 'h' / 'H' hex suffix
+  if (s.size() > 1 && (s.back() == 'h' || s.back() == 'H')) {
+    std::string hx = s.substr(0, s.size() - 1);
+    unsigned long long v = std::strtoull(hx.c_str(), &endPtr, 16);
+    if (endPtr && *endPtr == '\0') {
+      outVal = static_cast<uint32_t>(v);
+      return true;
+    }
+    return false;
+  }
+  // Signed decimal
+  if (s[0] == '-') {
+    long long v = std::strtoll(s.c_str(), &endPtr, 10);
+    if (endPtr && *endPtr == '\0') {
+      outVal = static_cast<uint32_t>(static_cast<int32_t>(v));
+      return true;
+    }
+    return false;
+  }
+  // Auto-detect 0x hex or base-10 decimal (avoid octal surprise for e.g. 08)
+  if (s.size() > 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) {
+    unsigned long long v = std::strtoull(s.c_str() + 2, &endPtr, 16);
+    if (endPtr && *endPtr == '\0') {
+      outVal = static_cast<uint32_t>(v);
+      return true;
+    }
+    return false;
+  }
+  unsigned long long v = std::strtoull(s.c_str(), &endPtr, 10);
+  if (endPtr && *endPtr == '\0') {
+    outVal = static_cast<uint32_t>(v);
+    return true;
+  }
+  return false;
+}
+
+static void cancelRegEdit() {
+  g_regEditActive = false;
+  if (g_hwndRegEdit)
+    ShowWindow(g_hwndRegEdit, SW_HIDE);
+  if (g_hwndRegWriteBtn)
+    ShowWindow(g_hwndRegWriteBtn, SW_HIDE);
+  if (g_hwndRegView)
+    InvalidateRect(g_hwndRegView, nullptr, FALSE);
+}
+
+static void commitRegEdit() {
+  if (!g_regEditActive || !g_engine || !g_hwndRegEdit)
+    return;
+  if (g_running) {
+    appendOutput("[Reg] Stop execution (Esc) before forcibly writing a register.\r\n");
+    return;
+  }
+  if (!g_regEditEditable) {
+    appendOutput("[Reg] " + g_regEditName + " is read-only.\r\n");
+    cancelRegEdit();
+    return;
+  }
+  char buf[128] = {};
+  GetWindowTextA(g_hwndRegEdit, buf, sizeof(buf));
+  uint32_t val = 0;
+  if (!parseRegInputValue(buf, val)) {
+    appendOutput(std::string("[Reg] Invalid value '") + buf +
+                 "'. Use decimal (e.g. 120, -5), hex (0x78), or binary (0b1111).\r\n");
+    return;
+  }
+  uint32_t mask = (g_regEditBitWidth >= 32) ? 0xFFFFFFFFu : ((1u << g_regEditBitWidth) - 1u);
+  val &= mask;
+
+  bool ok = g_regEditIsFlag
+                ? g_engine->setStatusFlag(g_regEditName, val)
+                : g_engine->setRegister(g_regEditName, val);
+  if (ok) {
+    char msg[192];
+    if (g_regEditBitWidth <= 8)
+      std::snprintf(msg, sizeof(msg), "[Reg] Force-wrote %s = 0x%02X (%u)\r\n",
+                    g_regEditName.c_str(), val & 0xFFu, val & 0xFFu);
+    else if (g_regEditBitWidth <= 16)
+      std::snprintf(msg, sizeof(msg), "[Reg] Force-wrote %s = 0x%04X (%u)\r\n",
+                    g_regEditName.c_str(), val & 0xFFFFu, val & 0xFFFFu);
+    else
+      std::snprintf(msg, sizeof(msg), "[Reg] Force-wrote %s = 0x%08X (%u)\r\n",
+                    g_regEditName.c_str(), val, val);
+    appendOutput(msg);
+    if (g_engine->isHalted()) {
+      appendOutput("[Reg] CPU is halted. Press Step Into (F11) only if unhalted, or press Run (F5) when stopped at a breakpoint / Stop (Esc).\r\n");
+    }
+    cancelRegEdit();
+    refreshAllDebugViews(false);
+  } else {
+    appendOutput("[Reg] Register '" + g_regEditName + "' could not be written.\r\n");
+    cancelRegEdit();
+  }
+}
+
+static LRESULT CALLBACK RegEditSubProc(HWND hwnd, UINT msg, WPARAM wParam,
+                                       LPARAM lParam) {
+  if (msg == WM_KEYDOWN) {
+    if (wParam == VK_RETURN) {
+      commitRegEdit();
+      return 0;
+    }
+    if (wParam == VK_ESCAPE) {
+      cancelRegEdit();
+      return 0;
+    }
+  }
+  return CallWindowProcA(g_origRegEditProc, hwnd, msg, wParam, lParam);
+}
+
+static void ensureRegEditControls(HWND parent) {
+  if (!g_hwndRegEdit) {
+    g_hwndRegEdit = CreateWindowExA(
+        WS_EX_CLIENTEDGE, "EDIT", "",
+        WS_CHILD | ES_AUTOHSCROLL,
+        0, 0, 80, 18, parent,
+        reinterpret_cast<HMENU>(static_cast<INT_PTR>(ID_CTRL_REG_EDIT)),
+        g_hInst, nullptr);
+    SendMessageA(g_hwndRegEdit, WM_SETFONT,
+                 reinterpret_cast<WPARAM>(g_fontMono), TRUE);
+    g_origRegEditProc = reinterpret_cast<WNDPROC>(
+        SetWindowLongPtrA(g_hwndRegEdit, GWLP_WNDPROC,
+                          reinterpret_cast<LONG_PTR>(RegEditSubProc)));
+  }
+  if (!g_hwndRegWriteBtn) {
+    g_hwndRegWriteBtn = CreateWindowExA(
+        0, "BUTTON", "Write",
+        WS_CHILD | BS_PUSHBUTTON,
+        0, 0, 46, 18, parent,
+        reinterpret_cast<HMENU>(static_cast<INT_PTR>(ID_CTRL_REG_WRITE)),
+        g_hInst, nullptr);
+    SendMessageA(g_hwndRegWriteBtn, WM_SETFONT,
+                 reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+  }
+}
+
+static void beginRegEdit(HWND hwnd, const std::string &name, uint32_t value,
+                         int bitWidth, bool isFlag, bool editable,
+                         int rowY, int rowH, int colX, int colW,
+                         bool initDecimal) {
+  if (g_running || !g_engine)
+    return;
+  if (!editable) {
+    appendOutput("[Reg] " + name + " is read-only and cannot be edited.\r\n");
+    return;
+  }
+  ensureRegEditControls(hwnd);
+  RECT rc;
+  GetClientRect(hwnd, &rc);
+  g_regEditActive = true;
+  g_regEditIsFlag = isFlag;
+  g_regEditEditable = editable;
+  g_regEditName = name;
+  g_regEditBitWidth = bitWidth;
+
+  char vbuf[32];
+  if (initDecimal) {
+    std::snprintf(vbuf, sizeof(vbuf), "%u", value);
+  } else if (bitWidth <= 8) {
+    std::snprintf(vbuf, sizeof(vbuf), "0x%02X", value & 0xFFu);
+  } else if (bitWidth <= 16) {
+    std::snprintf(vbuf, sizeof(vbuf), "0x%04X", value & 0xFFFFu);
+  } else {
+    std::snprintf(vbuf, sizeof(vbuf), "0x%08X", value);
+  }
+
+  int btnW = S(46);
+  int editW = std::max(S(60), colW - S(2));
+  int editX = colX;
+  if (editX + editW + btnW + S(4) > rc.right) {
+    editX = std::max<int>(S(4), static_cast<int>(rc.right) - btnW - editW - S(4));
+  }
+  SetWindowPos(g_hwndRegEdit, HWND_TOP, editX, rowY, editW, rowH,
+               SWP_SHOWWINDOW);
+  SetWindowPos(g_hwndRegWriteBtn, HWND_TOP, editX + editW + S(2), rowY, btnW,
+               rowH, SWP_SHOWWINDOW);
+  SetWindowTextA(g_hwndRegEdit, vbuf);
+  SendMessageA(g_hwndRegEdit, EM_SETSEL, 0, -1);
+  SetFocus(g_hwndRegEdit);
+}
+
 static LRESULT CALLBACK RegViewProc(HWND hwnd, UINT msg, WPARAM wParam,
                                     LPARAM lParam) {
   switch (msg) {
+  case WM_COMMAND: {
+    if (LOWORD(wParam) == ID_CTRL_REG_WRITE) {
+      commitRegEdit();
+      return 0;
+    }
+    break;
+  }
   case WM_MOUSEWHEEL: {
+    cancelRegEdit();
     int delta = GET_WHEEL_DELTA_WPARAM(wParam);
     g_regScroll = std::max(0, g_regScroll - (delta / 120) * 3);
     InvalidateRect(hwnd, nullptr, FALSE);
     return 0;
   }
   case WM_VSCROLL: {
+    cancelRegEdit();
     SCROLLINFO si = {};
     si.cbSize = sizeof(si);
     si.fMask = SIF_ALL;
@@ -1925,25 +2158,68 @@ static LRESULT CALLBACK RegViewProc(HWND hwnd, UINT msg, WPARAM wParam,
     return 0;
   }
   case WM_LBUTTONDOWN: {
+    int x = LOWORD(lParam);
     int y = HIWORD(lParam);
     int hdrH = S(22), colH = S(20), rowH = S(18);
+    RECT rc;
+    GetClientRect(hwnd, &rc);
+    int split1 = S(104);
+    int split2 = split1 + S(92);
+    if (split2 > rc.right - S(58))
+      split2 = std::max<int>(split1 + S(56), static_cast<int>(rc.right) - S(58));
     if (y < hdrH) {
-      POINT pt = {LOWORD(lParam), y};
+      POINT pt = {x, y};
       MapWindowPoints(hwnd, g_hwndMain, &pt, 1);
       SendMessageA(g_hwndMain, WM_START_PANE_DRAG, PANE_REGS,
                    MAKELPARAM(pt.x, pt.y));
       return 0;
     }
     if (y >= hdrH + colH) {
-      int row = (y - (hdrH + colH)) / rowH + g_regScroll;
+      int visRow = (y - (hdrH + colH)) / rowH;
+      int row = visRow + g_regScroll;
+      int rowY = hdrH + colH + visRow * rowH;
       if (row == 0) {
+        cancelRegEdit();
         g_coreExpanded = !g_coreExpanded;
         InvalidateRect(hwnd, nullptr, FALSE);
       } else if (g_coreExpanded && g_engine) {
-        int cpsrRow = 1 + static_cast<int>(g_engine->getRegisters().size());
-        if (row == cpsrRow) {
-          g_cpsrExpanded = !g_cpsrExpanded;
-          InvalidateRect(hwnd, nullptr, FALSE);
+        auto regs = g_engine->getRegisters();
+        auto flags = g_engine->getStatusFlags();
+        int regCount = static_cast<int>(regs.size());
+        int cpsrRow = 1 + regCount;
+        if (row >= 1 && row <= regCount) {
+          const auto &rv = regs[row - 1];
+          if (x >= split1 && !g_running) {
+            bool initDec = (x >= split2);
+            int colX = initDec ? split2 : split1;
+            int colW = initDec ? (rc.right - split2 - S(2)) : (split2 - split1);
+            beginRegEdit(hwnd, rv.name, rv.value, rv.bitWidth, false,
+                         rv.editable, rowY, rowH, colX, colW, initDec);
+          }
+        } else if (!flags.empty() && row == cpsrRow) {
+          if (x < split1) {
+            cancelRegEdit();
+            g_cpsrExpanded = !g_cpsrExpanded;
+            InvalidateRect(hwnd, nullptr, FALSE);
+          } else if (!g_running) {
+            bool initDec = (x >= split2);
+            int colX = initDec ? split2 : split1;
+            int colW = initDec ? (rc.right - split2 - S(2)) : (split2 - split1);
+            beginRegEdit(hwnd, flags[0].name, flags[0].value, flags[0].bitWidth,
+                         true, flags[0].editable, rowY, rowH, colX, colW,
+                         initDec);
+          }
+        } else if (!flags.empty() && g_cpsrExpanded && row > cpsrRow) {
+          int fi = row - cpsrRow;
+          if (fi >= 1 && fi < static_cast<int>(flags.size()) && x >= split1 &&
+              !g_running) {
+            const auto &fv = flags[fi];
+            bool initDec = (x >= split2);
+            int colX = initDec ? split2 : split1;
+            int colW = initDec ? (rc.right - split2 - S(2)) : (split2 - split1);
+            beginRegEdit(hwnd, fv.name, fv.value, fv.bitWidth, true,
+                         fv.editable, rowY, rowH, colX, colW, initDec);
+          }
         }
       }
     }
@@ -1964,7 +2240,10 @@ static LRESULT CALLBACK RegViewProc(HWND hwnd, UINT msg, WPARAM wParam,
     DeleteObject(bg);
 
     int hdrH = S(22), colH = S(20), rowH = S(18);
-    int splitX = S(112);
+    int split1 = S(104);
+    int split2 = split1 + S(92);
+    if (split2 > rc.right - S(58))
+      split2 = std::max<int>(split1 + S(56), static_cast<int>(rc.right) - S(58));
     int contentTop = hdrH + colH;
 
     auto regs = (g_coreExpanded && g_engine)
@@ -1999,7 +2278,8 @@ static LRESULT CALLBACK RegViewProc(HWND hwnd, UINT msg, WPARAM wParam,
     SetScrollInfo(hwnd, SB_VERT, &si, TRUE);
 
     RECT hdr = {0, 0, rc.right, hdrH};
-    drawKeilPaneHeader(memDC, hdr, "Registers");
+    drawKeilPaneHeader(memDC, hdr,
+                       g_running ? "Registers" : "Registers (click to edit)");
 
     // Column header
     RECT colHdr = {0, hdrH, rc.right, contentTop};
@@ -2010,22 +2290,27 @@ static LRESULT CALLBACK RegViewProc(HWND hwnd, UINT msg, WPARAM wParam,
     HPEN oldPen = static_cast<HPEN>(SelectObject(memDC, gridPen));
     MoveToEx(memDC, 0, contentTop - 1, nullptr);
     LineTo(memDC, rc.right, contentTop - 1);
-    MoveToEx(memDC, splitX, hdrH, nullptr);
-    LineTo(memDC, splitX, rc.bottom);
+    MoveToEx(memDC, split1, hdrH, nullptr);
+    LineTo(memDC, split1, rc.bottom);
+    MoveToEx(memDC, split2, hdrH, nullptr);
+    LineTo(memDC, split2, rc.bottom);
 
     SetBkMode(memDC, TRANSPARENT);
     HFONT oldF = static_cast<HFONT>(SelectObject(memDC, g_fontUi));
     SetTextColor(memDC, RGB(60, 60, 60));
-    RECT r1 = {S(6), hdrH, splitX - S(2), contentTop};
-    RECT r2 = {splitX + S(6), hdrH, rc.right - S(4), contentTop};
+    RECT r1 = {S(6), hdrH, split1 - S(2), contentTop};
+    RECT r2 = {split1 + S(5), hdrH, split2 - S(2), contentTop};
+    RECT r3 = {split2 + S(5), hdrH, rc.right - S(4), contentTop};
     DrawTextA(memDC, "Register", -1, &r1, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-    DrawTextA(memDC, "Value", -1, &r2, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    DrawTextA(memDC, "Value (Hex)", -1, &r2,
+              DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    DrawTextA(memDC, "Decimal", -1, &r3, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
     int rowIdx = 0;
     int y = contentTop;
 
-    auto drawRow = [&](const char *name, const char *val, bool changed,
-                       int indent) {
+    auto drawRow = [&](const char *name, const char *hexVal, const char *decVal,
+                       bool changed, int indent, bool readOnly = false) {
       if (rowIdx++ < g_regScroll || y >= rc.bottom)
         return;
       if (changed) {
@@ -2037,45 +2322,55 @@ static LRESULT CALLBACK RegViewProc(HWND hwnd, UINT msg, WPARAM wParam,
       MoveToEx(memDC, 0, y + rowH - 1, nullptr);
       LineTo(memDC, rc.right, y + rowH - 1);
 
-      RECT nr = {S(6) + indent, y, splitX - S(4), y + rowH};
-      RECT vr = {splitX + S(6), y, rc.right - S(4), y + rowH};
+      RECT nr = {S(6) + indent, y, split1 - S(4), y + rowH};
+      RECT vr = {split1 + S(5), y, split2 - S(4), y + rowH};
+      RECT dr = {split2 + S(5), y, rc.right - S(4), y + rowH};
       SelectObject(memDC, g_fontUi);
-      SetTextColor(memDC, RGB(20, 20, 20));
+      SetTextColor(memDC, readOnly ? RGB(110, 110, 110) : RGB(20, 20, 20));
       DrawTextA(memDC, name, -1, &nr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
       SelectObject(memDC, g_fontMono);
-      SetTextColor(memDC, changed ? RGB(0, 0, 200) : RGB(0, 0, 0));
-      DrawTextA(memDC, val, -1, &vr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+      SetTextColor(memDC, changed ? RGB(0, 0, 200)
+                                  : (readOnly ? RGB(110, 110, 110) : RGB(0, 0, 0)));
+      DrawTextA(memDC, hexVal, -1, &vr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+      DrawTextA(memDC, decVal, -1, &dr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
       y += rowH;
     };
 
     // Core node
-    drawRow(g_coreExpanded ? "[-] Core" : "[+] Core", "", false, 0);
+    drawRow(g_coreExpanded ? "[-] Core" : "[+] Core", "", "", false, 0);
     if (g_coreExpanded && g_engine) {
       for (const auto &rv : regs) {
-        char vbuf[32];
-        if (rv.bitWidth <= 8)
-          std::snprintf(vbuf, sizeof(vbuf), "0x%02X", rv.value & 0xFFu);
-        else if (rv.bitWidth <= 16)
-          std::snprintf(vbuf, sizeof(vbuf), "0x%04X", rv.value & 0xFFFFu);
-        else
-          std::snprintf(vbuf, sizeof(vbuf), "0x%08X", rv.value);
-        drawRow(rv.name.c_str(), vbuf, rv.value != rv.prevValue, S(14));
+        char hbuf[32], dbuf[32];
+        if (rv.bitWidth <= 8) {
+          std::snprintf(hbuf, sizeof(hbuf), "0x%02X", rv.value & 0xFFu);
+          std::snprintf(dbuf, sizeof(dbuf), "%u", rv.value & 0xFFu);
+        } else if (rv.bitWidth <= 16) {
+          std::snprintf(hbuf, sizeof(hbuf), "0x%04X", rv.value & 0xFFFFu);
+          std::snprintf(dbuf, sizeof(dbuf), "%u", rv.value & 0xFFFFu);
+        } else {
+          std::snprintf(hbuf, sizeof(hbuf), "0x%08X", rv.value);
+          std::snprintf(dbuf, sizeof(dbuf), "%u", rv.value);
+        }
+        drawRow(rv.name.c_str(), hbuf, dbuf, rv.value != rv.prevValue, S(12),
+                !rv.editable);
       }
 
       if (!flags.empty()) {
-        char cbuf[32];
+        char cbuf[32], dbuf[32];
         std::snprintf(cbuf, sizeof(cbuf), "0x%08X", flags[0].value);
+        std::snprintf(dbuf, sizeof(dbuf), "%u", flags[0].value);
         std::string hdrName =
             std::string(g_cpsrExpanded ? "[-] " : "[+] ") + flags[0].name;
-        drawRow(hdrName.c_str(), cbuf, flags[0].value != flags[0].prevValue,
-                S(14));
+        drawRow(hdrName.c_str(), cbuf, dbuf, flags[0].value != flags[0].prevValue,
+                S(12), !flags[0].editable);
         if (g_cpsrExpanded) {
           for (size_t fi = 1; fi < flags.size(); ++fi) {
             char fb[16];
             std::snprintf(fb, sizeof(fb), "%u", flags[fi].value);
-            drawRow(flags[fi].name.c_str(), fb,
-                    flags[fi].value != flags[fi].prevValue, S(28));
+            drawRow(flags[fi].name.c_str(), fb, fb,
+                    flags[fi].value != flags[fi].prevValue, S(24),
+                    !flags[fi].editable);
           }
         }
       }
@@ -2321,14 +2616,14 @@ static TbBtnInfo g_tbBtns[] = {
     {ID_FILE_NEW, "New", 6, 40, nullptr},
     {ID_FILE_OPEN, "Open", 48, 44, nullptr},
     {ID_FILE_SAVE, "Save", 94, 44, nullptr},
-    {ID_BUILD_ASM, "Build F7", 148, 66, nullptr},
-    {ID_DBG_RESET, "RST", 224, 38, nullptr},
-    {ID_DBG_RUN, "Run F5", 264, 58, nullptr},
-    {ID_DBG_STOP, "Stop", 324, 44, nullptr},
-    {ID_DBG_STEP_INTO, "Step F11", 372, 66, nullptr},
-    {ID_DBG_STEP_OVER, "Over F10", 440, 66, nullptr},
-    {ID_DBG_STEP_OUT, "Out", 508, 38, nullptr},
-    {ID_DBG_TOGGLE_BP, "BP F9", 550, 50, nullptr},
+    {ID_BUILD_ASM, "Build", 148, 48, nullptr},
+    {ID_DBG_RESET, "Reset", 206, 48, nullptr},
+    {ID_DBG_RUN, "Run", 256, 42, nullptr},
+    {ID_DBG_STOP, "Stop", 300, 44, nullptr},
+    {ID_DBG_STEP_INTO, "Step Into", 348, 66, nullptr},
+    {ID_DBG_STEP_OVER, "Step Over", 416, 68, nullptr},
+    {ID_DBG_STEP_OUT, "Step Out", 486, 62, nullptr},
+    {ID_DBG_TOGGLE_BP, "Breakpoint", 550, 74, nullptr},
 };
 
 static void layoutToolbar() {
@@ -2340,33 +2635,38 @@ static void layoutToolbar() {
     }
   }
   if (g_hwndFileCombo) {
-    MoveWindow(g_hwndFileCombo, S(608), S(5), S(150), S(180), TRUE);
+    MoveWindow(g_hwndFileCombo, S(630), S(5), S(130), S(180), TRUE);
     SendMessageA(g_hwndFileCombo, WM_SETFONT,
                  reinterpret_cast<WPARAM>(g_fontUi), TRUE);
   }
   if (g_hwndAddFileBtn) {
-    MoveWindow(g_hwndAddFileBtn, S(762), S(4), S(46), S(26), TRUE);
+    MoveWindow(g_hwndAddFileBtn, S(764), S(4), S(42), S(26), TRUE);
     SendMessageA(g_hwndAddFileBtn, WM_SETFONT,
                  reinterpret_cast<WPARAM>(g_fontUi), TRUE);
   }
   if (g_hwndRemFileBtn) {
-    MoveWindow(g_hwndRemFileBtn, S(810), S(4), S(44), S(26), TRUE);
+    MoveWindow(g_hwndRemFileBtn, S(808), S(4), S(40), S(26), TRUE);
     SendMessageA(g_hwndRemFileBtn, WM_SETFONT,
                  reinterpret_cast<WPARAM>(g_fontUi), TRUE);
   }
   if (g_hwndRunModeCombo) {
-    MoveWindow(g_hwndRunModeCombo, S(858), S(5), S(126), S(140), TRUE);
+    MoveWindow(g_hwndRunModeCombo, S(852), S(5), S(112), S(140), TRUE);
     SendMessageA(g_hwndRunModeCombo, WM_SETFONT,
                  reinterpret_cast<WPARAM>(g_fontUi), TRUE);
   }
   if (g_hwndLangCombo) {
-    MoveWindow(g_hwndLangCombo, S(988), S(5), S(118), S(140), TRUE);
+    MoveWindow(g_hwndLangCombo, S(968), S(5), S(104), S(140), TRUE);
     SendMessageA(g_hwndLangCombo, WM_SETFONT,
                  reinterpret_cast<WPARAM>(g_fontUi), TRUE);
   }
   if (g_hwndSpeedCombo) {
-    MoveWindow(g_hwndSpeedCombo, S(1110), S(5), S(112), S(180), TRUE);
+    MoveWindow(g_hwndSpeedCombo, S(1076), S(5), S(96), S(180), TRUE);
     SendMessageA(g_hwndSpeedCombo, WM_SETFONT,
+                 reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+  }
+  if (g_hwndHelpHoverBtn) {
+    MoveWindow(g_hwndHelpHoverBtn, S(1178), S(4), S(78), S(26), TRUE);
+    SendMessageA(g_hwndHelpHoverBtn, WM_SETFONT,
                  reinterpret_cast<WPARAM>(g_fontUi), TRUE);
   }
 }
@@ -2501,11 +2801,19 @@ static void createMenuBar(HWND hwnd) {
   AppendMenuA(hFile, MF_STRING, ID_FILE_SAVE, "&Save File\tCtrl+S");
   AppendMenuA(hFile, MF_STRING, ID_FILE_SAVEAS, "Save File &As...");
   AppendMenuA(hFile, MF_SEPARATOR, 0, nullptr);
-  AppendMenuA(hFile, MF_STRING, ID_PROJ_NEW, "New &Project (.bopproj)...");
-  AppendMenuA(hFile, MF_STRING, ID_PROJ_OPEN, "Open P&roject (.bopproj)...");
-  AppendMenuA(hFile, MF_STRING, ID_PROJ_SAVE, "Save Pro&ject (.bopproj)...");
-  AppendMenuA(hFile, MF_STRING, ID_PROJ_IMPORT,
-              "&Import Industry Project / Circuit...");
+  AppendMenuA(hFile, MF_STRING, ID_PROJ_NEW, "New &Project...");
+  AppendMenuA(hFile, MF_STRING, ID_PROJ_OPEN, "Open P&roject...");
+  AppendMenuA(hFile, MF_STRING, ID_PROJ_SAVE, "Save Pro&ject...");
+  HMENU hImport = CreatePopupMenu();
+  AppendMenuA(hImport, MF_STRING, ID_IMPORT_PROJECT, "&Project...");
+  AppendMenuA(hImport, MF_STRING, ID_IMPORT_CIRCUIT, "&Circuit...");
+  AppendMenuA(hImport, MF_STRING, ID_IMPORT_CODE, "C&ode...");
+  AppendMenuA(hImport, MF_STRING, ID_IMPORT_FIRMWARE, "&Firmware...");
+  AppendMenuA(hImport, MF_STRING, ID_IMPORT_CONFIG, "Co&nfig...");
+  AppendMenuA(hImport, MF_STRING, ID_IMPORT_DATASHEET, "&Datasheet...");
+  AppendMenuA(hImport, MF_SEPARATOR, 0, nullptr);
+  AppendMenuA(hImport, MF_STRING, ID_IMPORT_ANY, "&Any Supported File...");
+  AppendMenuA(hFile, MF_POPUP, reinterpret_cast<UINT_PTR>(hImport), "&Import");
   AppendMenuA(hFile, MF_SEPARATOR, 0, nullptr);
   AppendMenuA(hFile, MF_STRING, ID_FILE_EXIT, "E&xit");
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hFile), "&File");
@@ -2522,15 +2830,13 @@ static void createMenuBar(HWND hwnd) {
 
   HMENU hProj = CreatePopupMenu();
   AppendMenuA(hProj, MF_STRING, ID_PROJ_MANAGER,
-              "&Project Manager, Datasheet && Matrix...\tCtrl+Shift+P");
+              "&Project Manager...\tCtrl+Shift+P");
   AppendMenuA(hProj, MF_SEPARATOR, 0, nullptr);
-  AppendMenuA(hProj, MF_STRING, ID_PROJ_ADD_FILE,
-              "&Add Source File to Project...");
-  AppendMenuA(hProj, MF_STRING, ID_PROJ_REMOVE_FILE,
-              "&Remove Active Source File");
+  AppendMenuA(hProj, MF_STRING, ID_PROJ_ADD_FILE, "&Add File...");
+  AppendMenuA(hProj, MF_STRING, ID_PROJ_REMOVE_FILE, "&Remove Active File");
   AppendMenuA(hProj, MF_SEPARATOR, 0, nullptr);
   AppendMenuA(hProj, MF_STRING, ID_BUILD_ASM, "&Build Active File\tF7");
-  AppendMenuA(hProj, MF_STRING, ID_BUILD_ALL, "Build &All Project Files");
+  AppendMenuA(hProj, MF_STRING, ID_BUILD_ALL, "Build &All Files");
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hProj), "&Project");
 
   HMENU hDbg = CreatePopupMenu();
@@ -2549,51 +2855,43 @@ static void createMenuBar(HWND hwnd) {
 
   HMENU hPer = CreatePopupMenu();
   AppendMenuA(hPer, MF_STRING, ID_PERIPH_CIRCUIT,
-              "Interactive &Circuit && MNA Simulator...\tCtrl+Shift+C");
+              "&Circuit Studio...\tCtrl+Shift+C");
   AppendMenuA(hPer, MF_STRING, ID_PERIPH_SENSORS,
-              "Virtual &Sensors && Host Hardware Bridge...\tCtrl+Shift+S");
+              "&Sensors && I/O...\tCtrl+Shift+S");
   AppendMenuA(hPer, MF_STRING, ID_PERIPH_DRIVERS,
-              "USB &Driver Hub && COM Ports...\tCtrl+Shift+D");
+              "&USB Drivers...\tCtrl+Shift+D");
   AppendMenuA(hPer, MF_SEPARATOR, 0, nullptr);
-  AppendMenuA(hPer, MF_STRING, ID_PERIPH_SRAM,
-              "Memory: On-Chip &SRAM (0x40000000)");
-  AppendMenuA(hPer, MF_STRING, ID_PERIPH_FLASH,
-              "Memory: &Flash Code (0x00000000)");
-  AppendMenuA(hPer, MF_STRING, ID_PERIPH_GPIO, "Memory: &GPIO0/1 (0xE0028000)");
+  AppendMenuA(hPer, MF_STRING, ID_PERIPH_SRAM, "Memory: &SRAM (0x40000000)");
+  AppendMenuA(hPer, MF_STRING, ID_PERIPH_FLASH, "Memory: &Flash (0x00000000)");
+  AppendMenuA(hPer, MF_STRING, ID_PERIPH_GPIO, "Memory: &GPIO (0xE0028000)");
   AppendMenuA(hPer, MF_STRING, ID_PERIPH_TIMER0,
               "Memory: &Timer 0 (0xE0004000)");
   AppendMenuA(hPer, MF_STRING, ID_PERIPH_BRIDGE_MMIO,
-              "Memory: &BopBridge Sensors (0xE0100000)");
+              "Memory: S&ensors (0xE0100000)");
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hPer),
               "&Peripherals");
 
   HMENU hTx = CreatePopupMenu();
-  AppendMenuA(hTx, MF_STRING, ID_TX_TARGET_ASM,
-              "Translate to Active MCU &Assembly");
+  AppendMenuA(hTx, MF_STRING, ID_TX_TARGET_ASM, "Active MCU &Assembly");
   AppendMenuA(hTx, MF_SEPARATOR, 0, nullptr);
-  AppendMenuA(hTx, MF_STRING, ID_TX_ARM_ASM, "Translate -> ARMv4T ASM (.s)");
-  AppendMenuA(hTx, MF_STRING, ID_TX_8051_ASM,
-              "Translate -> Intel 8051 ASM (.asm)");
-  AppendMenuA(hTx, MF_STRING, ID_TX_AVR_ASM, "Translate -> AVR8 ASM (.asm)");
-  AppendMenuA(hTx, MF_STRING, ID_TX_Z80_ASM,
-              "Translate -> Zilog Z80 ASM (.asm)");
-  AppendMenuA(hTx, MF_STRING, ID_TX_RISCV_ASM,
-              "Translate -> RISC-V RV32 ASM (.s)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_ARM_ASM, "ARMv4T ASM (.s)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_8051_ASM, "Intel 8051 ASM (.asm)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_AVR_ASM, "AVR8 ASM (.asm)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_Z80_ASM, "Zilog Z80 ASM (.asm)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_RISCV_ASM, "RISC-V RV32 ASM (.s)");
   AppendMenuA(hTx, MF_SEPARATOR, 0, nullptr);
-  AppendMenuA(hTx, MF_STRING, ID_TX_C, "Translate -> Embedded &C (.c)");
-  AppendMenuA(hTx, MF_STRING, ID_TX_INO, "Translate -> &Arduino (.ino)");
-  AppendMenuA(hTx, MF_STRING, ID_TX_PY, "Translate -> Micro&Python (.py)");
-  AppendMenuA(hTx, MF_STRING, ID_TX_RUST, "Translate -> Embedded &Rust (.rs)");
-  AppendMenuA(hTx, MF_STRING, ID_TX_SPIN,
-              "Translate -> Propeller &Spin2 (.spin2)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_C, "&C (.c)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_INO, "&Arduino (.ino)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_PY, "Micro&Python (.py)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_RUST, "&Rust (.rs)");
+  AppendMenuA(hTx, MF_STRING, ID_TX_SPIN, "Propeller &Spin2 (.spin2)");
   AppendMenuA(hTx, MF_SEPARATOR, 0, nullptr);
-  AppendMenuA(hTx, MF_STRING, ID_TX_TOOLCHAINS,
-              "Probe Installed &Toolchains...");
+  AppendMenuA(hTx, MF_STRING, ID_TX_TOOLCHAINS, "Check &Toolchains...");
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hTx), "&Translate");
 
   HMENU hLib = CreatePopupMenu();
   AppendMenuA(hLib, MF_STRING, ID_TOOLS_LIBRARY,
-              "&Browse MCU Library...\tCtrl+Shift+L");
+              "&Browse MCUs...\tCtrl+Shift+L");
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hLib), "&Library");
 
   HMENU hView = CreatePopupMenu();
@@ -2604,19 +2902,17 @@ static void createMenuBar(HWND hwnd) {
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hView), "&View");
 
   HMENU hHelp = CreatePopupMenu();
-  AppendMenuA(hHelp, MF_STRING, ID_HELP_USER_MANUAL, "&User Manual\tF1");
+  AppendMenuA(hHelp, MF_STRING, ID_HELP_USER_MANUAL, "&User Manual...\tF1");
+  AppendMenuA(hHelp, MF_STRING, ID_HELP_HOVER_MODE, "&What's this");
   AppendMenuA(hHelp, MF_STRING, ID_HELP_SHORTCUTS, "&Keyboard Shortcuts...");
   AppendMenuA(hHelp, MF_SEPARATOR, 0, nullptr);
-  AppendMenuA(hHelp, MF_STRING, ID_HELP_RELEASE_NOTES,
-              "What's &New (v5.3.1)...");
-  AppendMenuA(hHelp, MF_STRING, ID_TX_TOOLCHAINS,
-              "Probe Installed &Toolchains...");
+  AppendMenuA(hHelp, MF_STRING, ID_HELP_RELEASE_NOTES, "What's &New...");
+  AppendMenuA(hHelp, MF_STRING, ID_TX_TOOLCHAINS, "Check &Toolchains...");
   AppendMenuA(hHelp, MF_SEPARATOR, 0, nullptr);
-  AppendMenuA(hHelp, MF_STRING, ID_HELP_GITHUB, "BopCore on &GitHub");
-  AppendMenuA(hHelp, MF_STRING, ID_HELP_REPORT_ISSUE,
-              "&Report an Issue / Feedback");
+  AppendMenuA(hHelp, MF_STRING, ID_HELP_GITHUB, "&GitHub");
+  AppendMenuA(hHelp, MF_STRING, ID_HELP_REPORT_ISSUE, "&Report Issue");
   AppendMenuA(hHelp, MF_SEPARATOR, 0, nullptr);
-  AppendMenuA(hHelp, MF_STRING, ID_HELP_LICENSE, "View &License (MIT)...");
+  AppendMenuA(hHelp, MF_STRING, ID_HELP_LICENSE, "&License...");
   AppendMenuA(hHelp, MF_STRING, ID_HELP_ABOUT, "&About BopCore...");
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hHelp), "&Help");
 
@@ -2714,6 +3010,163 @@ static void createTopToolbar(HWND hwnd) {
   SendMessageA(g_hwndSpeedCombo, CB_ADDSTRING, 0,
                reinterpret_cast<LPARAM>("Custom..."));
   SendMessageA(g_hwndSpeedCombo, CB_SETCURSEL, 3, 0);
+
+  g_hwndHelpHoverBtn = CreateWindowA(
+      "BUTTON", "What's this",
+      WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX | BS_PUSHLIKE | BS_CENTER,
+      S(1178), S(4), S(78), S(26), hwnd,
+      reinterpret_cast<HMENU>(ID_HELP_HOVER_MODE), g_hInst, nullptr);
+  SendMessageA(g_hwndHelpHoverBtn, WM_SETFONT,
+               reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+}
+
+struct HoverTipEntry {
+  HWND ctrl;
+  const char *shortText; // Always shown on hover (empty = no tooltip when
+                         // What's this is OFF)
+  const char *fullText;  // Shown when What's this is ON
+};
+static std::vector<HoverTipEntry> g_hoverTips;
+
+static void registerHoverTip(HWND parent, HWND ctrl, const char *shortText,
+                             const char *fullText) {
+  if (!g_hwndTooltip || !ctrl)
+    return;
+  g_hoverTips.push_back({ctrl, shortText, fullText});
+  const char *initial = g_hoverHelpMode ? fullText : shortText;
+  if (!initial)
+    initial = "";
+  TOOLINFOA ti{};
+  ti.cbSize = sizeof(ti);
+  ti.uFlags = TTF_IDISHWND | TTF_SUBCLASS | TTF_TRANSPARENT;
+  ti.hwnd = parent;
+  ti.uId = reinterpret_cast<UINT_PTR>(ctrl);
+  ti.lpszText = const_cast<LPSTR>(initial);
+  SendMessageA(g_hwndTooltip, TTM_ADDTOOLA, 0, reinterpret_cast<LPARAM>(&ti));
+}
+
+static void refreshHoverTipTexts(HWND parent) {
+  if (!g_hwndTooltip)
+    return;
+  for (const auto &e : g_hoverTips) {
+    const char *txt = g_hoverHelpMode ? e.fullText : e.shortText;
+    if (!txt)
+      txt = "";
+    TOOLINFOA ti{};
+    ti.cbSize = sizeof(ti);
+    ti.uFlags = TTF_IDISHWND;
+    ti.hwnd = parent;
+    ti.uId = reinterpret_cast<UINT_PTR>(e.ctrl);
+    ti.lpszText = const_cast<LPSTR>(txt);
+    SendMessageA(g_hwndTooltip, TTM_UPDATETIPTEXTA, 0,
+                 reinterpret_cast<LPARAM>(&ti));
+  }
+}
+
+static void initHoverTooltips(HWND hwnd) {
+  g_hoverTips.clear();
+  g_hwndTooltip = CreateWindowExA(
+      WS_EX_TOPMOST | WS_EX_TRANSPARENT, TOOLTIPS_CLASSA, nullptr,
+      WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX, CW_USEDEFAULT, CW_USEDEFAULT,
+      CW_USEDEFAULT, CW_USEDEFAULT, hwnd, nullptr, g_hInst, nullptr);
+  if (g_hwndTooltip) {
+    SendMessageA(g_hwndTooltip, TTM_SETMAXTIPWIDTH, 0, S(340));
+    SendMessageA(g_hwndTooltip, TTM_SETDELAYTIME, TTDT_INITIAL, 250);
+    SendMessageA(g_hwndTooltip, TTM_SETDELAYTIME, TTDT_AUTOPOP, 20000);
+    SendMessageA(g_hwndTooltip, TTM_SETDELAYTIME, TTDT_RESHOW, 200);
+
+    // Toolbar buttons: always show shortcut; description only when What's this
+    // is ON
+    static const char *const kBtnShort[] = {
+        "New (Ctrl+N)",        "Open (Ctrl+O)",         "Save (Ctrl+S)",
+        "Build (F7)",          "Reset CPU (Ctrl+F5)",   "Run (F5)",
+        "Stop (Esc)",          "Step Into (F11)",       "Step Over (F10)",
+        "Step Out (Ctrl+F11)", "Toggle Breakpoint (F9)"};
+    static const char *const kBtnFull[] = {
+        "New (Ctrl+N)\nClear the editor and start a blank source file.",
+        "Open (Ctrl+O)\nLoad a source file into the editor.",
+        "Save (Ctrl+S)\nSave the active file to disk.",
+        "Build (F7)\nCompile or assemble the active file.",
+        "Reset CPU (Ctrl+F5)\nReset PC, registers, and peripherals.",
+        "Run (F5)\nStart continuous execution at the selected speed.",
+        "Stop (Esc)\nPause simulation immediately.",
+        "Step Into (F11)\nExecute one instruction, entering calls.",
+        "Step Over (F10)\nExecute one instruction, stepping over calls.",
+        "Step Out (Ctrl+F11)\nRun until the current subroutine returns.",
+        "Toggle Breakpoint (F9)\nToggle a breakpoint on the current line."};
+    for (size_t i = 0; i < sizeof(g_tbBtns) / sizeof(g_tbBtns[0]); ++i) {
+      registerHoverTip(hwnd, g_tbBtns[i].hwnd, kBtnShort[i], kBtnFull[i]);
+    }
+
+    registerHoverTip(hwnd, g_hwndFileCombo, "",
+                     "Active File: Switch between project source files.");
+    registerHoverTip(hwnd, g_hwndAddFileBtn, "",
+                     "Add File: Add a source file to the project.");
+    registerHoverTip(hwnd, g_hwndRemFileBtn, "",
+                     "Remove File: Remove the active file from the project.");
+    registerHoverTip(
+        hwnd, g_hwndRunModeCombo, "",
+        "Run Mode: Execute only the active file or all project files.");
+    registerHoverTip(hwnd, g_hwndLangCombo, "",
+                     "Language: Override editor syntax highlighting.");
+    registerHoverTip(hwnd, g_hwndSpeedCombo, "",
+                     "Speed: Set simulation rate from 0.5 Hz to Realtime.");
+
+    // Panes & memory controls
+    registerHoverTip(hwnd, g_hwndRegView, "",
+                     "Registers: Live CPU registers and status flags.");
+    registerHoverTip(hwnd, g_hwndEditor, "",
+                     "Editor: Firmware source editor. Click the line margin "
+                     "for breakpoints.");
+    registerHoverTip(hwnd, g_hwndDisasm, "",
+                     "Disassembly: Decoded instructions around the PC.");
+    registerHoverTip(hwnd, g_hwndOutput, "",
+                     "Output: Build logs, UART output, and status messages.");
+    registerHoverTip(hwnd, g_hwndMemView, "",
+                     "Memory: Live hex/ASCII memory view.");
+    registerHoverTip(hwnd, g_hwndMemAddr, "",
+                     "Address: Hex start address (e.g. 0x40000000 for SRAM).");
+    registerHoverTip(hwnd, g_hwndMemGo, "",
+                     "Go: Jump Memory view to the entered address.");
+    registerHoverTip(hwnd, g_hwndStatus, "",
+                     "Status: Active MCU, run state, cycle count, and PC.");
+
+    SendMessageA(g_hwndTooltip, TTM_ACTIVATE, TRUE, 0);
+  }
+
+  // Always-on tooltip for the 'What's this' toggle button itself
+  g_hwndHelpBtnTip = CreateWindowExA(
+      WS_EX_TOPMOST | WS_EX_TRANSPARENT, TOOLTIPS_CLASSA, nullptr,
+      WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX, CW_USEDEFAULT, CW_USEDEFAULT,
+      CW_USEDEFAULT, CW_USEDEFAULT, hwnd, nullptr, g_hInst, nullptr);
+  if (g_hwndHelpBtnTip && g_hwndHelpHoverBtn) {
+    SendMessageA(g_hwndHelpBtnTip, TTM_SETMAXTIPWIDTH, 0, S(300));
+    SendMessageA(g_hwndHelpBtnTip, TTM_SETDELAYTIME, TTDT_INITIAL, 250);
+    TOOLINFOA ti{};
+    ti.cbSize = sizeof(ti);
+    ti.uFlags = TTF_IDISHWND | TTF_SUBCLASS | TTF_TRANSPARENT;
+    ti.hwnd = hwnd;
+    ti.uId = reinterpret_cast<UINT_PTR>(g_hwndHelpHoverBtn);
+    ti.lpszText = const_cast<LPSTR>("What's this: Toggle hover descriptions.");
+    SendMessageA(g_hwndHelpBtnTip, TTM_ADDTOOLA, 0,
+                 reinterpret_cast<LPARAM>(&ti));
+    SendMessageA(g_hwndHelpBtnTip, TTM_ACTIVATE, TRUE, 0);
+  }
+}
+
+static void setHoverHelpMode(HWND hwnd, bool enabled) {
+  g_hoverHelpMode = enabled;
+  if (g_hwndHelpHoverBtn) {
+    SendMessageA(g_hwndHelpHoverBtn, BM_SETCHECK,
+                 enabled ? BST_CHECKED : BST_UNCHECKED, 0);
+  }
+  HMENU hMenu = GetMenu(hwnd);
+  if (hMenu) {
+    CheckMenuItem(hMenu, ID_HELP_HOVER_MODE,
+                  MF_BYCOMMAND | (enabled ? MF_CHECKED : MF_UNCHECKED));
+  }
+  refreshHoverTipTexts(hwnd);
+  appendOutput(enabled ? "[What's this] ON.\r\n" : "[What's this] OFF.\r\n");
 }
 
 // ============================================================================
@@ -2727,10 +3180,9 @@ static bool saveCurrentViewToStorage() {
     return false;
   }
   char buf[256];
-  std::snprintf(buf, sizeof(buf), "%d,%d,%.6f,%.6f,%d,%d,%d,%d,%d",
-                g_leftPaneW, g_bottomPaneH, g_centerSplit, g_bottomSplit,
-                g_paneOrder[0], g_paneOrder[1], g_paneOrder[2], g_paneOrder[3],
-                g_paneOrder[4]);
+  std::snprintf(buf, sizeof(buf), "%d,%d,%.6f,%.6f,%d,%d,%d,%d,%d", g_leftPaneW,
+                g_bottomPaneH, g_centerSplit, g_bottomSplit, g_paneOrder[0],
+                g_paneOrder[1], g_paneOrder[2], g_paneOrder[3], g_paneOrder[4]);
   LONG res = RegSetValueExA(hKey, "SavedView", 0, REG_SZ,
                             reinterpret_cast<const BYTE *>(buf),
                             static_cast<DWORD>(std::strlen(buf) + 1));
@@ -2777,31 +3229,151 @@ static bool loadSavedViewFromStorage(bool relayout = true) {
   return true;
 }
 
-static void openUserManual(HWND hwnd) {
-  char exePath[MAX_PATH] = {};
-  GetModuleFileNameA(nullptr, exePath, MAX_PATH);
-  std::string dir(exePath);
-  size_t slash = dir.find_last_of("\\/");
-  if (slash != std::string::npos)
-    dir = dir.substr(0, slash);
-
-  const std::string candidates[] = {
-      dir + "\\docs\\USER_MANUAL.html",
-      dir + "\\USER_MANUAL.html",
-      "docs\\USER_MANUAL.html",
-  };
-  for (const auto &p : candidates) {
-    if (GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES) {
-      ShellExecuteA(hwnd, "open", p.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-      return;
+static LRESULT CALLBACK ManualDlgProc(HWND hDlg, UINT msg, WPARAM wParam,
+                                      LPARAM lParam) {
+  switch (msg) {
+  case WM_COMMAND:
+    if (LOWORD(wParam) == IDOK || LOWORD(wParam) == IDCANCEL) {
+      DestroyWindow(hDlg);
+      return 0;
     }
+    break;
+  case WM_KEYDOWN:
+    if (wParam == VK_ESCAPE || wParam == VK_RETURN) {
+      DestroyWindow(hDlg);
+      return 0;
+    }
+    break;
+  case WM_CLOSE:
+    DestroyWindow(hDlg);
+    return 0;
   }
-  MessageBoxA(hwnd,
-              "User manual (docs\\USER_MANUAL.html) was not found next to "
-              "BopCore.exe.\n\n"
-              "You can view documentation online at:\n"
-              "https://github.com/bopcello/BopCore",
-              "User Manual Not Found", MB_OK | MB_ICONWARNING);
+  return DefWindowProcA(hDlg, msg, wParam, lParam);
+}
+
+static void showUserManualDialog(HWND hwnd) {
+  static const char *const kManualText =
+      "BopCore v5.3.1 - User Manual\r\n"
+      "============================================================\r\n"
+      "\r\n"
+      "1. QUICK START\r\n"
+      "  - BopCore starts with a ready-to-run LPC2148 demo.\r\n"
+      "  - Press Ctrl+Shift+L to pick any MCU (124 built-in families,\r\n"
+      "    2,282 STM32 variants, 1,928 SVD devices, 1,291 boards).\r\n"
+      "  - Press F7 to build/compile/assemble the active file.\r\n"
+      "  - Press F5 to run, Esc to stop, Ctrl+F5 to reset CPU.\r\n"
+      "  - Click the 'What's this' button on the top toolbar to toggle\r\n"
+      "    hover descriptions over any button, dropdown, or pane.\r\n"
+      "\r\n"
+      "2. WORKSPACE & VIEW MENU\r\n"
+      "  - Drag pane splitters to resize Registers, Editor,\r\n"
+      "    Disassembly, Output Console, and Memory Inspector.\r\n"
+      "  - Drag pane headers to reorder panes.\r\n"
+      "  - View -> Save Current View: saves your layout in storage\r\n"
+      "    (single slot, no file created) and auto-loads on launch.\r\n"
+      "  - View -> Restore Saved View: re-applies your saved layout.\r\n"
+      "  - View -> Restore Default View: resets to factory layout.\r\n"
+      "\r\n"
+      "3. PROJECTS (.bopproj) & IMPORTERS\r\n"
+      "  - Ctrl+Shift+P opens Project Manager, Datasheet & 4x4 Matrix.\r\n"
+      "  - .bopproj stores sources, MCU settings, circuit netlists,\r\n"
+      "    and a SHA-256-verified firmware cache for instant launch.\r\n"
+      "  - Supports Keil, STM32CubeMX, PlatformIO, Arduino (.ino),\r\n"
+      "    MPLAB X, Zephyr, Fritzing, Wokwi, Logisim, LTspice,\r\n"
+      "    SPICE, KiCad, Eagle, S-Record, and ELF32.\r\n"
+      "\r\n"
+      "4. EDITING, TRANSLATION & COMPILERS\r\n"
+      "  - Scintilla + Lexilla syntax highlighting auto-detects ASM,\r\n"
+      "    C/C++/.ino, MicroPython, Rust, Makefile, XML/SVD, JSON.\r\n"
+      "  - Use the Translate menu to convert between ARM, 8051, AVR8,\r\n"
+      "    Z80, RISC-V, C, Arduino, MicroPython, Rust, and Spin2.\r\n"
+      "  - Help -> Probe Installed Toolchains checks bundled tcc,\r\n"
+      "    sdcc, arduino-cli, ngspice, and system PATH compilers.\r\n"
+      "\r\n"
+      "5. CIRCUIT & NGSPICE STUDIO (Ctrl+Shift+C)\r\n"
+      "  - 29,104 unified components across 8 category tabs.\r\n"
+      "  - Dual physics: bundled ngspice.dll + XSPICE with MNA\r\n"
+      "    fallback, plus live thermal/SOA physics (Tj, RthJA, PdMax).\r\n"
+      "  - Multi-MCU co-simulation on independent voltage rails.\r\n"
+      "  - Unlimited-channel oscilloscope: probe V, I (Shift+Click),\r\n"
+      "    and P (Alt+Click). Run 1ps-1Ts offline transient sweeps\r\n"
+      "    and export CSV or vector SVG graphs.\r\n"
+      "\r\n"
+      "6. VIRTUAL SENSORS & HARDWARE BRIDGE (Ctrl+Shift+S)\r\n"
+      "  - Mapped at BopBridge MMIO 0xE0100000:\r\n"
+      "    0x00 Temp (deci-C)      0x04 Humidity (deci-%)\r\n"
+      "    0x08 IR Prox            0x0C NEC IR Code\r\n"
+      "    0x10 ToF (mm)           0x14-1C IMU X/Y/Z (mg)\r\n"
+      "    0x20 Light (Lux)        0x24 Pressure (hPa)\r\n"
+      "    0x28 Pot (mV)           0x2C Mic ADC (12-bit)\r\n"
+      "    0x30 Speaker DAC        0x34 Camera Luma (0-255)\r\n"
+      "    0x38 Keyboard Mask      0x3C/0x40 Wi-Fi / BLE\r\n"
+      "\r\n"
+      "7. USB DRIVER HUB (Ctrl+Shift+D)\r\n"
+      "  - Detects FTDI, CP210x, CH340, ST-Link, RP2040, ESP32,\r\n"
+      "    Arduino, J-Link, and Microchip adapters and launches the\r\n"
+      "    bundled WinUSB helper when needed.\r\n"
+      "\r\n"
+      "8. KEYBOARD SHORTCUTS\r\n"
+      "  F1: User Manual        F7: Build      F5/Esc: Run/Stop\r\n"
+      "  Ctrl+F5: Reset CPU     F11/F10: Step Into / Step Over\r\n"
+      "  Ctrl+F11: Step Out     Ctrl+F10: Run to Cursor\r\n"
+      "  F9: Toggle Breakpoint  Ctrl+N/O/S: New / Open / Save\r\n"
+      "  Ctrl+Shift+L: MCU Lib  Ctrl+Shift+P: Project Manager\r\n"
+      "  Ctrl+Shift+C: Circuit  Ctrl+Shift+S: Sensors\r\n"
+      "  Ctrl+Shift+D: USB Hub\r\n";
+
+  // Simple native Win32 popup window matching the About screen aesthetic
+  static bool s_regDone = false;
+  if (!s_regDone) {
+    WNDCLASSA wc{};
+    wc.lpfnWndProc = ManualDlgProc;
+    wc.hInstance = g_hInst;
+    wc.lpszClassName = "BopManualWnd";
+    wc.hCursor = LoadCursorA(nullptr, IDC_ARROW);
+    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_BTNFACE + 1);
+    wc.hIcon = LoadIconA(g_hInst, MAKEINTRESOURCEA(1));
+    RegisterClassA(&wc);
+    s_regDone = true;
+  }
+
+  const int dlgW = S(600);
+  const int dlgH = S(460);
+  RECT pr{};
+  GetWindowRect(hwnd, &pr);
+  int x = pr.left + (pr.right - pr.left - dlgW) / 2;
+  int y = pr.top + (pr.bottom - pr.top - dlgH) / 2;
+
+  HWND hDlg = CreateWindowExA(
+      WS_EX_DLGMODALFRAME, "BopManualWnd", "BopCore User Manual",
+      WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE, x, y, dlgW, dlgH, hwnd,
+      nullptr, g_hInst, nullptr);
+  if (!hDlg) {
+    MessageBoxA(hwnd, kManualText, "BopCore User Manual",
+                MB_OK | MB_ICONINFORMATION);
+    return;
+  }
+
+  RECT cr{};
+  GetClientRect(hDlg, &cr);
+  int pad = S(12);
+  int btnW = S(84);
+  int btnH = S(28);
+  int editH = cr.bottom - pad * 3 - btnH;
+
+  HWND hEdit = CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", kManualText,
+                               WS_CHILD | WS_VISIBLE | WS_VSCROLL |
+                                   ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL,
+                               pad, pad, cr.right - pad * 2, editH, hDlg,
+                               nullptr, g_hInst, nullptr);
+  SendMessageA(hEdit, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontMono), TRUE);
+
+  HWND hOk = CreateWindowA(
+      "BUTTON", "Close", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON | WS_TABSTOP,
+      cr.right - pad - btnW, cr.bottom - pad - btnH, btnW, btnH, hDlg,
+      reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDOK)), g_hInst, nullptr);
+  SendMessageA(hOk, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+  SetFocus(hOk);
 }
 
 static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
@@ -2895,6 +3467,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     g_engine->attachBridge(&g_bridge);
 
     loadSavedViewFromStorage(false);
+    initHoverTooltips(hwnd);
 
     if (!g_startupFilePath.empty()) {
       bopcore::IndustryImportResult ir =
@@ -3371,29 +3944,95 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       }
       break;
     }
-    case ID_PROJ_IMPORT: {
+    case ID_PROJ_IMPORT:
+    case ID_IMPORT_PROJECT:
+    case ID_IMPORT_CIRCUIT:
+    case ID_IMPORT_CODE:
+    case ID_IMPORT_FIRMWARE:
+    case ID_IMPORT_CONFIG:
+    case ID_IMPORT_DATASHEET:
+    case ID_IMPORT_ANY: {
+      DWORD filterIdx = 1;
+      const char *title = "Import";
+      switch (id) {
+      case ID_IMPORT_PROJECT:
+        filterIdx = 1;
+        title = "Import Project";
+        break;
+      case ID_IMPORT_CIRCUIT:
+        filterIdx = 2;
+        title = "Import Circuit";
+        break;
+      case ID_IMPORT_CODE:
+        filterIdx = 3;
+        title = "Import Code";
+        break;
+      case ID_IMPORT_FIRMWARE:
+        filterIdx = 4;
+        title = "Import Firmware";
+        break;
+      case ID_IMPORT_CONFIG:
+        filterIdx = 5;
+        title = "Import Config";
+        break;
+      case ID_IMPORT_DATASHEET:
+        filterIdx = 6;
+        title = "Import Datasheet";
+        break;
+      default:
+        filterIdx = 7;
+        title = "Import";
+        break;
+      }
       char path[MAX_PATH] = "";
       OPENFILENAMEA ofn{};
       ofn.lStructSize = sizeof(ofn);
       ofn.hwndOwner = hwnd;
-      ofn.lpstrFilter =
-          "All Electrical & MCU "
-          "Files\0*.bopproj;*.uvproj;*.uvprojx;*.ioc;*.ini;*.circ;*.asc;*.net;*"
-          ".cir;*.kicad_sch;*.sch;*.dig;*.sim1;*.fzz;*.json;*.hex;*.ihx;*.srec;"
-          "*.elf;*.ino;*.c;*.py;*.rs;*.s;*.asm\0All Files (*.*)\0*.*\0";
+      ofn.lpstrFilter = "Project "
+                        "(*.bopproj;*.uvproj;*.uvprojx;*.ioc;platformio.ini;"
+                        "configurations.xml)\0"
+                        "*.bopproj;*.uvproj;*.uvprojx;*.ioc;platformio.ini;"
+                        "configurations.xml\0"
+                        "Circuit "
+                        "(*.bopckt;*.circ;*.asc;*.net;*.cir;*.sp;*.spice;*."
+                        "kicad_sch;*.sch;*.dig;*.sim1;*.fzz;*.json;*.cjs)\0"
+                        "*.bopckt;*.circ;*.asc;*.net;*.cir;*.sp;*.spice;*."
+                        "kicad_sch;*.sch;*.dig;*.sim1;*.fzz;*.json;*.cjs\0"
+                        "Code (*.c;*.cpp;*.ino;*.py;*.rs;*.s;*.asm;*.h)\0"
+                        "*.c;*.cpp;*.ino;*.py;*.rs;*.s;*.asm;*.h\0"
+                        "Firmware (*.hex;*.ihx;*.srec;*.s19;*.elf;*.bin)\0"
+                        "*.hex;*.ihx;*.srec;*.s19;*.elf;*.bin\0"
+                        "Config (*.dts;*.overlay;*.ini;*.json;*.xml)\0"
+                        "*.dts;*.overlay;*.ini;*.json;*.xml\0"
+                        "Datasheet (*.svd;*.xml;*.atdf;*.json;*.csv)\0"
+                        "*.svd;*.xml;*.atdf;*.json;*.csv\0"
+                        "All Files (*.*)\0*.*\0";
+      ofn.nFilterIndex = filterIdx;
+      ofn.lpstrTitle = title;
       ofn.lpstrFile = path;
       ofn.nMaxFile = MAX_PATH;
       ofn.Flags = OFN_FILEMUSTEXIST;
       if (GetOpenFileNameA(&ofn)) {
-        bopcore::IndustryImportResult ir =
-            bopcore::IndustryImporter::importAnyFile(path);
-        if (ir.ok) {
-          g_project = std::move(ir.project);
-          applyLoadedProject(true);
-          appendOutput("[Import] " + ir.summary + "\r\n");
+        if (id == ID_IMPORT_DATASHEET) {
+          std::string msg;
+          if (bopcore::McuPinDatabase::importFromFile(g_activeMcuId, path,
+                                                      msg)) {
+            g_activeDatasheet =
+                bopcore::McuPinDatabase::getDatasheet(g_activeMcuId);
+            g_matrix.configure(g_project.hidMatrix, g_activeDatasheet);
+          }
+          appendOutput("[Import] " + msg + "\r\n");
         } else {
-          MessageBoxA(hwnd, ir.summary.c_str(), "Import Failed",
-                      MB_OK | MB_ICONWARNING);
+          bopcore::IndustryImportResult ir =
+              bopcore::IndustryImporter::importAnyFile(path);
+          if (ir.ok) {
+            g_project = std::move(ir.project);
+            applyLoadedProject(true);
+            appendOutput("[Import] " + ir.summary + "\r\n");
+          } else {
+            MessageBoxA(hwnd, ir.summary.c_str(), "Import Failed",
+                        MB_OK | MB_ICONWARNING);
+          }
         }
       }
       break;
@@ -3672,55 +4311,53 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       break;
 
     case ID_HELP_USER_MANUAL:
-      openUserManual(hwnd);
+      showUserManualDialog(hwnd);
+      break;
+
+    case ID_HELP_HOVER_MODE:
+      setHoverHelpMode(hwnd, !g_hoverHelpMode);
       break;
 
     case ID_HELP_SHORTCUTS:
-      MessageBoxA(
-          hwnd,
-          "BopCore Keyboard Shortcuts\n"
-          "====================================\n\n"
-          "File & Project:\n"
-          "  Ctrl+N          : New file\n"
-          "  Ctrl+O          : Open file / project\n"
-          "  Ctrl+S          : Save active file\n"
-          "  Ctrl+Shift+P    : Project Manager, Datasheet & Matrix\n\n"
-          "Build & Debug:\n"
-          "  F7              : Build / Compile / Assemble\n"
-          "  F5              : Run firmware\n"
-          "  Esc             : Stop execution\n"
-          "  Ctrl+F5         : Reset CPU\n"
-          "  F11             : Step Into\n"
-          "  F10             : Step Over\n"
-          "  Ctrl+F11        : Step Out\n"
-          "  Ctrl+F10        : Run to Cursor\n"
-          "  F9              : Toggle Breakpoint\n\n"
-          "Studios & Tools:\n"
-          "  Ctrl+Shift+L    : MCU Library Explorer\n"
-          "  Ctrl+Shift+C    : Interactive Circuit & ngspice Studio\n"
-          "  Ctrl+Shift+S    : Virtual Sensors & Hardware Bridge\n"
-          "  Ctrl+Shift+D    : USB Driver Hub & COM Ports\n"
-          "  F1              : Open User Manual",
-          "Keyboard Shortcuts", MB_OK | MB_ICONINFORMATION);
+      MessageBoxA(hwnd,
+                  "BopCore Keyboard Shortcuts\n"
+                  "====================================\n\n"
+                  "File & Project:\n"
+                  "  Ctrl+N          : New file\n"
+                  "  Ctrl+O          : Open file / project\n"
+                  "  Ctrl+S          : Save active file\n"
+                  "  Ctrl+Shift+P    : Project Manager, Datasheet & Matrix\n\n"
+                  "Build & Debug:\n"
+                  "  F7              : Build / Compile / Assemble\n"
+                  "  F5              : Run firmware\n"
+                  "  Esc             : Stop execution\n"
+                  "  Ctrl+F5         : Reset CPU\n"
+                  "  F11             : Step Into\n"
+                  "  F10             : Step Over\n"
+                  "  Ctrl+F11        : Step Out\n"
+                  "  Ctrl+F10        : Run to Cursor\n"
+                  "  F9              : Toggle Breakpoint\n\n"
+                  "Studios & Tools:\n"
+                  "  Ctrl+Shift+L    : MCU Library Explorer\n"
+                  "  Ctrl+Shift+C    : Interactive Circuit & ngspice Studio\n"
+                  "  Ctrl+Shift+S    : Virtual Sensors & Hardware Bridge\n"
+                  "  Ctrl+Shift+D    : USB Driver Hub & COM Ports\n"
+                  "  F1              : Open User Manual",
+                  "Keyboard Shortcuts", MB_OK | MB_ICONINFORMATION);
       break;
 
     case ID_HELP_RELEASE_NOTES:
-      MessageBoxA(
-          hwnd,
-          "What's New in BopCore v5.3.1\n"
-          "====================================\n\n"
-          "- New View dropdown menu with Save Current View (single-slot\n"
-          "  persistent storage), Restore Saved View, and Restore Default View.\n"
-          "- Expanded Help menu with offline HTML User Manual (F1),\n"
-          "  Keyboard Shortcuts, What's New, Toolchain Probe, GitHub,\n"
-          "  Issue Reporting, License, and refreshed About dialog.\n"
-          "- Updated About dialog with accurate database counts:\n"
-          "  29,104 unified components, 2,282 STM32 variants, 1,928 SVD\n"
-          "  devices, 1,291 PlatformIO boards, and 124 built-in MCU\n"
-          "  architecture families.\n"
-          "- Full v5.3 ngspice + XSPICE mixed-signal studio, multi-MCU\n"
-          "  co-simulation, and thermal/SOA physics.",
-          "What's New in BopCore v5.3.1", MB_OK | MB_ICONINFORMATION);
+      MessageBoxA(hwnd,
+                  "What's New in BopCore v5.3.1\n"
+                  "====================================\n\n"
+                  "- View menu: save, restore, or reset pane layout.\n"
+                  "- Help menu: User Manual (F1), Keyboard Shortcuts,\n"
+                  "  Toolchain check, License, and About.\n"
+                  "- Unified Import menu grouped by file type:\n"
+                  "  Project, Circuit, Code, Firmware, Config, Datasheet.\n"
+                  "- Toolbar tooltips always show shortcuts; descriptions\n"
+                  "  appear when 'What's this' is turned on.",
+                  "What's New", MB_OK | MB_ICONINFORMATION);
       break;
 
     case ID_HELP_GITHUB:
@@ -3729,9 +4366,8 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       break;
 
     case ID_HELP_REPORT_ISSUE:
-      ShellExecuteA(hwnd, "open",
-                    "https://github.com/bopcello/BopCore/issues", nullptr,
-                    nullptr, SW_SHOWNORMAL);
+      ShellExecuteA(hwnd, "open", "https://github.com/bopcello/BopCore/issues",
+                    nullptr, nullptr, SW_SHOWNORMAL);
       break;
 
     case ID_HELP_LICENSE:
@@ -3755,25 +4391,19 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     case ID_HELP_ABOUT:
       MessageBoxA(
           hwnd,
-          "BopCore v5.3.1 - Universal Microcontroller Emulator, Compiler & "
-          "Circuit Studio\n"
+          "BopCore v5.3.1\n"
           "by bopcello  |  MIT License\n\n"
-          "Unified Device & Component Database:\n"
-          "  - 124 built-in MCU architecture families (Tier 1 & 2 live exec)\n"
-          "  - 2,282 STM32 MCU variants & limits\n"
-          "  - 1,928 CMSIS-SVD devices (101,799 peripherals)\n"
+          "Microcontroller emulator, compiler, and circuit simulator.\n\n"
+          "Database:\n"
+          "  - 124 built-in MCU families\n"
+          "  - 2,282 STM32 variants\n"
+          "  - 1,928 CMSIS-SVD devices\n"
           "  - 1,291 PlatformIO boards\n"
-          "  - 29,104 unified components (20,724 KiCad symbols / 518,400 pins,\n"
-          "    4,243 SPICE models, 29,098 thermal specs, 410 magnetic cores,\n"
-          "    59 OpenPLC targets, 67 power grid types, 1,148 OpenDSS props)\n\n"
-          "Bundled Engine & Toolchain Stack:\n"
-          "  - TinyCC, SDCC, Arduino CLI, ngspice + XSPICE, MNA fallback\n"
-          "  - DX11 + Dear ImGui + imgui-node-editor Circuit Studio\n"
-          "  - .bopproj XML Project Wrapper & SHA-256 firmware cache\n"
-          "  - Any-to-Any Language Transpiler & Host Hardware Bridge\n\n"
-          "Press F1 for the User Manual or Help -> Keyboard Shortcuts.\n"
+          "  - 29,104 components\n\n"
+          "Bundled tools:\n"
+          "  - TinyCC, SDCC, Arduino CLI, ngspice + XSPICE\n\n"
           "https://github.com/bopcello/BopCore",
-          "About BopCore v5.3.1", MB_OK | MB_ICONINFORMATION);
+          "About BopCore", MB_OK | MB_ICONINFORMATION);
       break;
     }
     return 0;

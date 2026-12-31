@@ -135,9 +135,30 @@ struct CircuitComp {
   double pdMaxW = 0.5;
   double vMaxV = 30.0;
   double iMaxA = 1.0;
+  double iPeakMaxA = 2.0;
+  double vPeakMaxV = 33.0;
+  double vMinLimitV = -1e9;
+  double tThrottleWarnC = 85.0;
+  double tThrottleStartC = 95.0;
+  double tThermalShutdownC = 125.0;
   double thermalCap = 0.5;
   bool overTempFault = false;
   bool overPowerFault = false;
+  bool overCurrentFault = false;
+  bool overVoltageFault = false;
+  bool underVoltageFault = false;
+  bool thermalThrottleWarn = false;
+  bool thermalThrottleActive = false;
+  bool thermalShutdownFault = false;
+  std::string lastFaultMsg;
+};
+
+struct SimFault {
+  int compId = 0;
+  std::string label;
+  std::string severity; // "WARN", "ERROR", "CRITICAL"
+  std::string message;
+  double simTime = 0.0;
 };
 
 struct CircuitWire {
@@ -234,6 +255,8 @@ public:
   const std::vector<CircuitWire> &wires() const { return wires_; }
   const std::vector<ScopeSample> &scopeHistory() const { return scope_; }
   void clearScopeHistory() { scope_.clear(); }
+  const std::vector<SimFault> &faults() const { return faults_; }
+  void clearFaults() { faults_.clear(); }
   void resetSimTime(double t = 0.0) { time_ = t; }
   int maxNodeId() const { return static_cast<int>(nodeVoltages_.size()) - 1; }
   double nodeVoltage(int nodeId) const;
@@ -254,7 +277,10 @@ private:
   std::vector<McuNodeSpec> mcuNodes_;
   std::vector<double> nodeVoltages_;
   std::vector<ScopeSample> scope_;
+  std::vector<SimFault> faults_;
 
+  void recordFault(int compId, const std::string &label,
+                   const std::string &severity, const std::string &msg);
   int rebuildNets();
   void updateTelemetryAndScope(double dt, IBridgeBus *bridge);
   bool solveLinearSystem(std::vector<std::vector<double>> &A,

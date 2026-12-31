@@ -384,11 +384,25 @@ bool ArmCpu::step() {
   // 2. Software Interrupt (SWI)
   if ((instr & 0x0F000000u) == 0x0F000000u) {
     uint32_t imm = instr & 0x00FFFFFFu;
-    state.r[15] = nextPc;
-    state.halted = true;
-    char buf[64];
-    std::snprintf(buf, sizeof(buf), "Halted by SWI 0x%06X", imm);
-    state.haltReason = buf;
+    if (state.haltOnSwi) {
+      state.r[15] = nextPc;
+      state.halted = true;
+      char buf[64];
+      std::snprintf(buf, sizeof(buf), "Halted by SWI 0x%06X", imm);
+      state.haltReason = buf;
+    } else {
+      // Architectural ARM7TDMI-S SWI exception entry:
+      // Save CPSR -> SPSR_svc, nextPc -> LR_svc, enter SVC (0x13), I=1, T=0, PC=0x08
+      uint32_t savedCpsr = state.cpsr;
+      state.switchMode(CpuState::MODE_SVC);
+      state.spsr_svc = savedCpsr;
+      state.spsr = savedCpsr;
+      state.r[14] = nextPc;
+      state.r14_svc = nextPc;
+      state.setFlagI(true);
+      state.setFlagT(false);
+      state.r[15] = 0x00000008u;
+    }
     return true;
   }
 
@@ -570,7 +584,7 @@ bool ArmCpu::step() {
   if ((instr & 0x0FBF0FFFu) == 0x010F0000u) {
     bool useSpsr = (instr >> 22) & 1;
     uint32_t rd = (instr >> 12) & 0xFu;
-    state.r[rd] = useSpsr ? state.spsr : state.cpsr;
+    state.r[rd] = useSpsr ? state.getActiveSpsr() : state.cpsr;
     state.r[15] = nextPc;
     return true;
   }
@@ -594,8 +608,17 @@ bool ArmCpu::step() {
     } else {
       val = state.r[instr & 0xFu];
     }
-    uint32_t &dst = useSpsr ? state.spsr : state.cpsr;
-    dst = (dst & ~mask) | (val & mask);
+    if (useSpsr) {
+      uint32_t cur = state.getActiveSpsr();
+      state.setActiveSpsr((cur & ~mask) | (val & mask));
+    } else {
+      uint32_t nextCpsr = (state.cpsr & ~mask) | (val & mask);
+      uint32_t newMode = nextCpsr & 0x1Fu;
+      if (newMode != (state.cpsr & 0x1Fu)) {
+        state.switchMode(newMode);
+      }
+      state.cpsr = (state.cpsr & 0x1Fu) | (nextCpsr & ~0x1Fu);
+    }
     state.r[15] = nextPc;
     return true;
   }

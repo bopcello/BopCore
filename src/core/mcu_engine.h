@@ -40,6 +40,7 @@ struct RegValue {
     uint32_t prevValue = 0;
     int bitWidth = 32; // 8, 16, or 32
     std::string desc;
+    bool editable = true;
 };
 
 struct DisasmLine {
@@ -91,6 +92,13 @@ public:
     virtual uint32_t getPC() const = 0;
     virtual std::vector<RegValue> getRegisters() const = 0;
     virtual std::vector<RegValue> getStatusFlags() const = 0;
+    virtual bool setRegister(const std::string& name, uint32_t value) {
+        (void)name; (void)value; return false;
+    }
+    virtual bool setStatusFlag(const std::string& name, uint32_t value) {
+        (void)name; (void)value; return false;
+    }
+    virtual void clearHalt() {}
     virtual uint8_t readMem8(uint32_t addr) const = 0;
     virtual uint32_t readMem32(uint32_t addr) const = 0;
     virtual void writeMem32(uint32_t addr, uint32_t value) = 0;

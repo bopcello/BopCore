@@ -60,10 +60,6 @@ if (Test-Path "samples") {
     New-Item -ItemType Directory -Force -Path "$releaseDir\samples" | Out-Null
     Copy-Item "samples\*" -Destination "$releaseDir\samples" -Recurse -Force
 }
-if (Test-Path "docs\USER_MANUAL.html") {
-    New-Item -ItemType Directory -Force -Path "$releaseDir\docs" | Out-Null
-    Copy-Item "docs\USER_MANUAL.html" -Destination "$releaseDir\docs\USER_MANUAL.html" -Force
-}
 
 $outputMsiName = "BopCore_v${appVersion}_Setup.msi"
 $outputMsi = "build\dist\$outputMsiName"

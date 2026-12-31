@@ -673,5 +673,278 @@ DbFemmMaterial ComponentDatabase::getFemmMaterial(const std::string& materialNam
     return m;
 }
 
+static std::optional<double> colOptDbl(sqlite3_stmt* s, int col) {
+    if (sqlite3_column_type(s, col) == SQLITE_NULL) return std::nullopt;
+    return sqlite3_column_double(s, col);
+}
+
+DbFullRatings ComponentDatabase::getFullRatings(const std::string& partKeyOrName) {
+    DbFullRatings r;
+    if (!db_) open();
+    if (!db_) return r;
+
+    StmtGuard g;
+    const char* sql =
+        "SELECT part_key,source_table,library,part_name,ui_category,mna_class,package,is_generic,"
+        "p_avg_w,i_peak_a,i_rms_a,v_peak_v,v_rms_v,t_amb_min_c,t_amb_max_c,p_max_w,t_max_c,"
+        "rth_ja_c_per_w,rth_jc_c_per_w,thermal_derating_w_per_c,v_max_working_v,surge_pulse_power_w,"
+        "piv_or_vbr_v,v_forward_drop_v,"
+        "v_dss_v,v_gs_th_v,v_gs_max_v,r_ds_on_ohm,sw_turn_on_ns,sw_turn_off_ns,e_as_mj,soa_notes,"
+        "i_f_a,i_fsm_a,"
+        "trafo_va_rating,pri_current_limit_a,sec_current_limit_a,b_sat_tesla,volt_second_vs,insulation_class,dielectric_breakdown_v,"
+        "i_sat_a,i_rms_thermal_a,dcr_ohm,"
+        "cap_rated_dc_v,cap_rated_ac_v,cap_i_ripple_a,cap_esr_ohm,cap_self_heat_dt_c,"
+        "fuse_amp_rating_a,fuse_i2t_a2s,fuse_breaking_cap_a,"
+        "pot_max_wiper_i_a,pot_track_power_w,pot_taper_type,"
+        "varcap_breakdown_v,varcap_max_rf_i_a,"
+        "relay_contact_i_ac_a,relay_contact_i_dc_a,relay_max_sw_v,relay_coil_nom_v,relay_coil_power_w,relay_contact_r_ohm,relay_inrush_weld_i_a,"
+        "wire_ampacity_a,xtal_max_drive_uw,opto_i_f_a,opto_v_ceo_v,opto_isolation_vrms,"
+        "reg_v_do_v,bat_max_discharge_c_rate,bat_max_discharge_a,bat_internal_r_ohm,"
+        "tvs_v_clamp_v,tvs_i_pp_a,therm_diss_const_mw_per_c,data_source,notes "
+        "FROM component_full_ratings WHERE part_key = ?1 OR part_name = ?1 LIMIT 1";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(g.stmt, 1, partKeyOrName.c_str(), -1, SQLITE_TRANSIENT);
+        if (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            int c = 0;
+            r.found = true;
+            r.partKey = colStr(g.stmt, c++);
+            r.sourceTable = colStr(g.stmt, c++);
+            r.library = colStr(g.stmt, c++);
+            r.partName = colStr(g.stmt, c++);
+            r.uiCategory = colStr(g.stmt, c++);
+            r.mnaClass = colStr(g.stmt, c++);
+            r.package = colStr(g.stmt, c++);
+            r.isGeneric = sqlite3_column_int(g.stmt, c++) != 0;
+            r.pAvgW = colOptDbl(g.stmt, c++);
+            r.iPeakA = colOptDbl(g.stmt, c++);
+            r.iRmsA = colOptDbl(g.stmt, c++);
+            r.vPeakV = colOptDbl(g.stmt, c++);
+            r.vRmsV = colOptDbl(g.stmt, c++);
+            r.tAmbMinC = colOptDbl(g.stmt, c++);
+            r.tAmbMaxC = colOptDbl(g.stmt, c++);
+            r.pMaxW = colOptDbl(g.stmt, c++);
+            r.tMaxC = colOptDbl(g.stmt, c++);
+            r.rthJaCPerW = colOptDbl(g.stmt, c++);
+            r.rthJcCPerW = colOptDbl(g.stmt, c++);
+            r.thermalDeratingWPerC = colOptDbl(g.stmt, c++);
+            r.vMaxWorkingV = colOptDbl(g.stmt, c++);
+            r.surgePulsePowerW = colOptDbl(g.stmt, c++);
+            r.pivOrVbrV = colOptDbl(g.stmt, c++);
+            r.vForwardDropV = colOptDbl(g.stmt, c++);
+            r.vDssV = colOptDbl(g.stmt, c++);
+            r.vGsThV = colOptDbl(g.stmt, c++);
+            r.vGsMaxV = colOptDbl(g.stmt, c++);
+            r.rDsOnOhm = colOptDbl(g.stmt, c++);
+            r.swTurnOnNs = colOptDbl(g.stmt, c++);
+            r.swTurnOffNs = colOptDbl(g.stmt, c++);
+            r.eAsMj = colOptDbl(g.stmt, c++);
+            r.soaNotes = colStr(g.stmt, c++);
+            r.iFA = colOptDbl(g.stmt, c++);
+            r.iFsmA = colOptDbl(g.stmt, c++);
+            r.trafoVaRating = colOptDbl(g.stmt, c++);
+            r.priCurrentLimitA = colOptDbl(g.stmt, c++);
+            r.secCurrentLimitA = colOptDbl(g.stmt, c++);
+            r.bSatTesla = colOptDbl(g.stmt, c++);
+            r.voltSecondVs = colOptDbl(g.stmt, c++);
+            r.insulationClass = colStr(g.stmt, c++);
+            r.dielectricBreakdownV = colOptDbl(g.stmt, c++);
+            r.iSatA = colOptDbl(g.stmt, c++);
+            r.iRmsThermalA = colOptDbl(g.stmt, c++);
+            r.dcrOhm = colOptDbl(g.stmt, c++);
+            r.capRatedDcV = colOptDbl(g.stmt, c++);
+            r.capRatedAcV = colOptDbl(g.stmt, c++);
+            r.capIRippleA = colOptDbl(g.stmt, c++);
+            r.capEsrOhm = colOptDbl(g.stmt, c++);
+            r.capSelfHeatDtC = colOptDbl(g.stmt, c++);
+            r.fuseAmpRatingA = colOptDbl(g.stmt, c++);
+            r.fuseI2tA2s = colOptDbl(g.stmt, c++);
+            r.fuseBreakingCapA = colOptDbl(g.stmt, c++);
+            r.potMaxWiperIA = colOptDbl(g.stmt, c++);
+            r.potTrackPowerW = colOptDbl(g.stmt, c++);
+            r.potTaperType = colStr(g.stmt, c++);
+            r.varcapBreakdownV = colOptDbl(g.stmt, c++);
+            r.varcapMaxRfIA = colOptDbl(g.stmt, c++);
+            r.relayContactIAcA = colOptDbl(g.stmt, c++);
+            r.relayContactIDcA = colOptDbl(g.stmt, c++);
+            r.relayMaxSwV = colOptDbl(g.stmt, c++);
+            r.relayCoilNomV = colOptDbl(g.stmt, c++);
+            r.relayCoilPowerW = colOptDbl(g.stmt, c++);
+            r.relayContactROhm = colOptDbl(g.stmt, c++);
+            r.relayInrushWeldIA = colOptDbl(g.stmt, c++);
+            r.wireAmpacityA = colOptDbl(g.stmt, c++);
+            r.xtalMaxDriveUw = colOptDbl(g.stmt, c++);
+            r.optoIFA = colOptDbl(g.stmt, c++);
+            r.optoVCeoV = colOptDbl(g.stmt, c++);
+            r.optoIsolationVrms = colOptDbl(g.stmt, c++);
+            r.regVDoV = colOptDbl(g.stmt, c++);
+            r.batMaxDischargeCRate = colOptDbl(g.stmt, c++);
+            r.batMaxDischargeA = colOptDbl(g.stmt, c++);
+            r.batInternalROhm = colOptDbl(g.stmt, c++);
+            r.tvsVClampV = colOptDbl(g.stmt, c++);
+            r.tvsIPpA = colOptDbl(g.stmt, c++);
+            r.thermDissConstMwPerC = colOptDbl(g.stmt, c++);
+            r.dataSource = colStr(g.stmt, c++);
+            r.notes = colStr(g.stmt, c++);
+        }
+    }
+    return r;
+}
+
+std::vector<DbGenericTemplate> ComponentDatabase::getGenericTemplates() {
+    std::vector<DbGenericTemplate> out;
+    if (!db_) open();
+    if (!db_) return out;
+
+    StmtGuard g;
+    const char* sql = "SELECT template_id, display_name, category, mna_class, description, default_params_json FROM generic_component_templates ORDER BY template_id";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        while (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            out.push_back({colStr(g.stmt, 0), colStr(g.stmt, 1), colStr(g.stmt, 2),
+                           colStr(g.stmt, 3), colStr(g.stmt, 4), colStr(g.stmt, 5)});
+        }
+    }
+    return out;
+}
+
+DbMcuSpec ComponentDatabase::getMcuSpec(const std::string& mcuId) {
+    DbMcuSpec m;
+    if (!db_) open();
+    if (!db_) return m;
+
+    StmtGuard g;
+    const char* sql = "SELECT mcu_id,name,aliases,vendor,family,core,arch_group,bit_width,clock_mhz,clock_max_mhz,flash_kb,sram_kb,"
+                      "vdd_min_v,vdd_max_v,vdd_nom_v,t_amb_min_c,t_amb_max_c,t_j_max_c,t_throttle_warn_c,t_throttle_start_c,t_thermal_shutdown_c,"
+                      "rth_ja_c_per_w,rth_jc_c_per_w,pd_max_w,engine_name,emulation_tier,has_fpu,has_dsp,has_mpu,"
+                      "interrupt_controller,max_irq_count,operating_modes,spsr_count,has_iftm_bitfield,svd_url,peripherals,notes "
+                      "FROM mcu_specs WHERE mcu_id = ?1 LIMIT 1";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(g.stmt, 1, mcuId.c_str(), -1, SQLITE_TRANSIENT);
+        if (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            int c = 0;
+            m.found = true;
+            m.mcuId = colStr(g.stmt, c++);
+            m.name = colStr(g.stmt, c++);
+            m.aliases = colStr(g.stmt, c++);
+            m.vendor = colStr(g.stmt, c++);
+            m.family = colStr(g.stmt, c++);
+            m.core = colStr(g.stmt, c++);
+            m.archGroup = colStr(g.stmt, c++);
+            m.bitWidth = sqlite3_column_int(g.stmt, c++);
+            m.clockMhz = sqlite3_column_double(g.stmt, c++);
+            m.clockMaxMhz = sqlite3_column_double(g.stmt, c++);
+            m.flashKb = sqlite3_column_int(g.stmt, c++);
+            m.sramKb = sqlite3_column_int(g.stmt, c++);
+            m.vddMinV = sqlite3_column_double(g.stmt, c++);
+            m.vddMaxV = sqlite3_column_double(g.stmt, c++);
+            m.vddNomV = sqlite3_column_double(g.stmt, c++);
+            m.tAmbMinC = sqlite3_column_double(g.stmt, c++);
+            m.tAmbMaxC = sqlite3_column_double(g.stmt, c++);
+            m.tJMaxC = sqlite3_column_double(g.stmt, c++);
+            m.tThrottleWarnC = sqlite3_column_double(g.stmt, c++);
+            m.tThrottleStartC = sqlite3_column_double(g.stmt, c++);
+            m.tThermalShutdownC = sqlite3_column_double(g.stmt, c++);
+            m.rthJaCPerW = sqlite3_column_double(g.stmt, c++);
+            m.rthJcCPerW = sqlite3_column_double(g.stmt, c++);
+            m.pdMaxW = sqlite3_column_double(g.stmt, c++);
+            m.engineName = colStr(g.stmt, c++);
+            m.emulationTier = sqlite3_column_int(g.stmt, c++);
+            m.hasFpu = sqlite3_column_int(g.stmt, c++) != 0;
+            m.hasDsp = sqlite3_column_int(g.stmt, c++) != 0;
+            m.hasMpu = sqlite3_column_int(g.stmt, c++) != 0;
+            m.interruptController = colStr(g.stmt, c++);
+            m.maxIrqCount = sqlite3_column_int(g.stmt, c++);
+            m.operatingModes = colStr(g.stmt, c++);
+            m.spsrCount = sqlite3_column_int(g.stmt, c++);
+            m.hasIftmBitfield = sqlite3_column_int(g.stmt, c++) != 0;
+            m.svdUrl = colStr(g.stmt, c++);
+            m.peripherals = colStr(g.stmt, c++);
+            m.notes = colStr(g.stmt, c++);
+        }
+    }
+    return m;
+}
+
+std::vector<DbMcuRegister> ComponentDatabase::getMcuRegisters(const std::string& mcuId) {
+    std::vector<DbMcuRegister> out;
+    if (!db_) open();
+    if (!db_) return out;
+
+    StmtGuard g;
+    const char* sql = "SELECT mcu_id,arch_family,reg_name,full_name,category,address_or_access,bit_width,reset_value,access_perm,bitfields_json,banked_or_shared,modes_privilege,side_effects,status,doc_reference FROM mcu_registers WHERE mcu_id = ?1 ORDER BY id";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(g.stmt, 1, mcuId.c_str(), -1, SQLITE_TRANSIENT);
+        while (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            DbMcuRegister r;
+            int c = 0;
+            r.mcuId = colStr(g.stmt, c++);
+            r.archFamily = colStr(g.stmt, c++);
+            r.regName = colStr(g.stmt, c++);
+            r.fullName = colStr(g.stmt, c++);
+            r.category = colStr(g.stmt, c++);
+            r.addressOrAccess = colStr(g.stmt, c++);
+            r.bitWidth = sqlite3_column_int(g.stmt, c++);
+            r.resetValue = colStr(g.stmt, c++);
+            r.accessPerm = colStr(g.stmt, c++);
+            r.bitfieldsJson = colStr(g.stmt, c++);
+            r.bankedOrShared = colStr(g.stmt, c++);
+            r.modesPrivilege = colStr(g.stmt, c++);
+            r.sideEffects = colStr(g.stmt, c++);
+            r.status = colStr(g.stmt, c++);
+            r.docReference = colStr(g.stmt, c++);
+            out.push_back(std::move(r));
+        }
+    }
+    return out;
+}
+
+std::vector<DbMcuMemoryRegion> ComponentDatabase::getMcuMemoryMap(const std::string& mcuId) {
+    std::vector<DbMcuMemoryRegion> out;
+    if (!db_) open();
+    if (!db_) return out;
+
+    StmtGuard g;
+    const char* sql = "SELECT mcu_id,region_name,base_addr,size_bytes,access_perm,description FROM mcu_memory_map WHERE mcu_id = ?1 ORDER BY id";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(g.stmt, 1, mcuId.c_str(), -1, SQLITE_TRANSIENT);
+        while (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            DbMcuMemoryRegion r;
+            r.mcuId = colStr(g.stmt, 0);
+            r.regionName = colStr(g.stmt, 1);
+            r.baseAddr = colStr(g.stmt, 2);
+            r.sizeBytes = sqlite3_column_int64(g.stmt, 3);
+            r.accessPerm = colStr(g.stmt, 4);
+            r.description = colStr(g.stmt, 5);
+            out.push_back(std::move(r));
+        }
+    }
+    return out;
+}
+
+std::vector<DbMcuInterrupt> ComponentDatabase::getMcuInterrupts(const std::string& mcuId) {
+    std::vector<DbMcuInterrupt> out;
+    if (!db_) open();
+    if (!db_) return out;
+
+    StmtGuard g;
+    const char* sql = "SELECT mcu_id,controller,vector_name,vector_addr_or_num,enable_reg,pending_reg,priority_reg,clear_mechanism,notes FROM mcu_interrupts WHERE mcu_id = ?1 ORDER BY id";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(g.stmt, 1, mcuId.c_str(), -1, SQLITE_TRANSIENT);
+        while (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            DbMcuInterrupt it;
+            it.mcuId = colStr(g.stmt, 0);
+            it.controller = colStr(g.stmt, 1);
+            it.vectorName = colStr(g.stmt, 2);
+            it.vectorAddrOrNum = colStr(g.stmt, 3);
+            it.enableReg = colStr(g.stmt, 4);
+            it.pendingReg = colStr(g.stmt, 5);
+            it.priorityReg = colStr(g.stmt, 6);
+            it.clearMechanism = colStr(g.stmt, 7);
+            it.notes = colStr(g.stmt, 8);
+            out.push_back(std::move(it));
+        }
+    }
+    return out;
+}
+
 } // namespace bopcore
 

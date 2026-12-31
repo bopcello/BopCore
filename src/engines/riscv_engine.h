@@ -28,6 +28,9 @@ public:
     uint32_t getPC() const override { return pc_; }
     std::vector<RegValue> getRegisters() const override;
     std::vector<RegValue> getStatusFlags() const override;
+    bool setRegister(const std::string& name, uint32_t value) override;
+    bool setStatusFlag(const std::string& name, uint32_t value) override;
+    void clearHalt() override { halted_ = false; haltReason_.clear(); }
     uint8_t readMem8(uint32_t addr) const override;
     uint32_t readMem32(uint32_t addr) const override;
     void writeMem32(uint32_t addr, uint32_t value) override;
@@ -61,6 +64,8 @@ private:
     std::array<uint32_t, 32> x_{};
     std::array<uint32_t, 32> prevX_{};
     uint32_t pc_ = 0, prevPc_ = 0;
+    uint32_t mstatus_ = 0x1800, prevMstatus_ = 0x1800;
+    uint32_t mie_ = 0, mtvec_ = 0, mepc_ = 0, mcause_ = 0, mip_ = 0, mscratch_ = 0;
     std::vector<uint8_t> sram_;
     std::unordered_map<uint32_t, uint32_t> mmio_;
     std::vector<Insn> code_;

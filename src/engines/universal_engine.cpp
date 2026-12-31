@@ -391,6 +391,28 @@ std::vector<RegValue> UniversalEngine::getStatusFlags() const {
     };
 }
 
+bool UniversalEngine::setRegister(const std::string& name, uint32_t value) {
+    if (name == "PC") { prevPc_ = pc_; pc_ = maskBits(value); return true; }
+    if (name == "SR") { return setStatusFlag("SR", value); }
+    for (size_t i = 0; i < regNames_.size() && i < 14; ++i) {
+        if (name == regNames_[i]) {
+            prevRegs_[i] = regs_[i];
+            regs_[i] = maskBits(value);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool UniversalEngine::setStatusFlag(const std::string& name, uint32_t value) {
+    prevSr_ = sr_;
+    if (name == "SR") { sr_ = maskBits(value); return true; }
+    if (name == "N") { if (value) sr_ |= (1u << 2); else sr_ &= ~(1u << 2); return true; }
+    if (name == "Z") { if (value) sr_ |= (1u << 1); else sr_ &= ~(1u << 1); return true; }
+    if (name == "C") { if (value) sr_ |= 1u; else sr_ &= ~1u; return true; }
+    return false;
+}
+
 uint8_t UniversalEngine::readMem8(uint32_t addr) const {
     if (addr >= sramBase_ && addr < sramBase_ + sram_.size()) {
         return sram_[addr - sramBase_];

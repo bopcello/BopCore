@@ -27,6 +27,9 @@ public:
     uint32_t getPC() const override { return pc_; }
     std::vector<RegValue> getRegisters() const override;
     std::vector<RegValue> getStatusFlags() const override;
+    bool setRegister(const std::string& name, uint32_t value) override;
+    bool setStatusFlag(const std::string& name, uint32_t value) override;
+    void clearHalt() override { halted_ = false; haltReason_.clear(); }
     uint8_t readMem8(uint32_t addr) const override { return data_[addr & 0xFFFFu]; }
     uint32_t readMem32(uint32_t addr) const override;
     void writeMem32(uint32_t addr, uint32_t value) override;

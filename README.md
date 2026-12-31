@@ -24,15 +24,15 @@
 ## 🎬 Live Circuit & Multi-MCU Co-Simulation
 
 <div align="center">
-  <img src="docs/assets/circuit_flow.gif" alt="BopCore v5.3 Circuit Studio Current Flow" width="88%" />
+  <img src="docs/assets/circuit_flow.gif" alt="BopCore v5.4 Circuit Studio Current Flow" width="88%" />
   <p><em>Sample 9: AC Sine → Transformer → Bridge Rectifier → 3 DC Rails (5V, 3.3V, 1.8V) → 3 Live MCUs + MOSFET &amp; Zener Level Shifters with real-time current flow &amp; thermal telemetry.</em></p>
 </div>
 
 ---
 
-## ✨ What Makes BopCore v5.3 Unique
+## ✨ What Makes BopCore v5.4 Unique
 
-Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB X), standalone schematic/SPICE tools (KiCad, LTspice, PSpice), or logic-only sandboxes (Logisim). **BopCore v5.3.0** unites firmware, analog/power/digital circuits, thermal physics, and real PC hardware inside one native Win32 + DirectX 11 desktop workspace:
+Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB X), standalone schematic/SPICE tools (KiCad, LTspice, PSpice), or logic-only sandboxes (Logisim). **BopCore v5.4.0** unites firmware, analog/power/digital circuits, thermal physics, and real PC hardware inside one native Win32 + DirectX 11 desktop workspace:
 
 - **29,104+ Unified Component Database (`component_database/components.sqlite`)** — Every core primitive and 29k+ real-world **SPICE models, KiCad symbols (with 518k+ pins), STM32 MCUs, PlatformIO boards, pandapower grid elements, FEMM magnetic cores, OpenPLC targets, and Xilinx 7 FPGAs** are unified into a single SQLite `component_catalog` organized into **8 clean category tabs** (`All`, `Passives`, `Power & Sources`, `Semiconductors`, `Analog ICs`, `Digital Logic`, `Actuators & I/O`, `Power Grid`, `MCU Interface`). Update the database alone to ship new parts without recompiling!
 - **Multi-MCU Co-Simulation & Sample 9** — Run **multiple MCUs simultaneously** on different voltage rails (`5V`, `3.3V`, `1.8V`) in the same circuit! Sample 9 demonstrates an AC sine source, step-down transformer, diode bridge rectifier, 1000µF bulk filter, 3 regulated DC rails with decoupling capacitors, **3 live MCUs** (`STM32F407VG`, `ATmega328P`, `ESP32-C3`), a BSS138 MOSFET bidirectional level shifter, a 1.8V Zener clamp level shifter, and an NPN motor/buzzer stage.
@@ -144,7 +144,7 @@ All sensors and host hardware bridges are mapped into **BopBridge MMIO (`0xE0100
 
 ## 📦 Installation (Recommended)
 
-1. Download **`BopCore_v5.3.0_Setup.msi`** (or the latest installer) from the [Releases page](https://github.com/bopcello/BopCore/releases/latest).
+1. Download **`BopCore_v5.4.0_Setup.msi`** (or the latest installer) from the [Releases page](https://github.com/bopcello/BopCore/releases/latest).
 2. Run the MSI installer — select any folder using the DPI-aware Windows Explorer picker (updates the displayed path immediately).
 3. Choose **Start Menu** / **Desktop** shortcuts and click **Install**.
 4. Bundled portable toolchains (`Toolchains\`: TinyCC, SDCC, Arduino CLI, `ngspice` + XSPICE), USB sensor driver helpers (`Drivers\`: `bopcore_winusb.inf` + `install_usb_drivers.ps1`), and `.bopproj` file association are automatically configured alongside `BopCore.exe`.
