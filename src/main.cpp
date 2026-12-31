@@ -3,7 +3,10 @@
 #include <windows.h>
 #include <commctrl.h>
 #include <commdlg.h>
+#include <shellapi.h>
 #include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -113,6 +116,14 @@ enum {
   ID_HELP_ABOUT = 1501,
   ID_TOOLS_LIBRARY = 1502,
   ID_VIEW_RESET = 1503,
+  ID_VIEW_SAVE = 1504,
+  ID_VIEW_RESTORE_SAVED = 1505,
+  ID_HELP_USER_MANUAL = 1506,
+  ID_HELP_SHORTCUTS = 1507,
+  ID_HELP_RELEASE_NOTES = 1508,
+  ID_HELP_GITHUB = 1509,
+  ID_HELP_REPORT_ISSUE = 1510,
+  ID_HELP_LICENSE = 1511,
 
   ID_CTRL_EDITOR = 2001,
   ID_CTRL_OUTPUT,
@@ -121,6 +132,7 @@ enum {
   ID_CTRL_FILE_COMBO,
   ID_CTRL_RUNMODE_COMBO,
   ID_CTRL_LANG_COMBO,
+  ID_CTRL_SPEED_COMBO,
   ID_CTRL_STATUSBAR,
   ID_CTRL_TOOLBAR,
 
@@ -162,6 +174,109 @@ static HWND g_hwndAddFileBtn = nullptr;
 static HWND g_hwndRemFileBtn = nullptr;
 static HWND g_hwndRunModeCombo = nullptr;
 static HWND g_hwndLangCombo = nullptr;
+static HWND g_hwndSpeedCombo = nullptr;
+static int g_runSpeedMode =
+    3; // 0=0.5Hz,1=1Hz,2=2Hz,3=4Hz,4=8Hz,5=16Hz,6=32Hz,7=Realtime,8=Custom
+static int g_prevSpeedMode = 3;
+static double g_customSpeedHz = 4.0;
+static constexpr double kMinSpeedHz = 0.0001;
+static constexpr double kMaxSpeedHz = 1000000000.0; // 1 GHz
+static double g_stepAccumulator = 0.0;
+static double g_effectiveRunHz = 0.0;
+static std::chrono::steady_clock::time_point g_lastRunTick{};
+
+static std::string formatFreqHz(double hz) {
+  char buf[64];
+  if (hz >= 1e9)
+    std::snprintf(buf, sizeof(buf), "%.4g GHz", hz / 1e9);
+  else if (hz >= 1e6)
+    std::snprintf(buf, sizeof(buf), "%.4g MHz", hz / 1e6);
+  else if (hz >= 1e3)
+    std::snprintf(buf, sizeof(buf), "%.4g kHz", hz / 1e3);
+  else if (hz >= 1.0)
+    std::snprintf(buf, sizeof(buf), "%.4g Hz", hz);
+  else
+    std::snprintf(buf, sizeof(buf), "%.6g Hz", hz);
+  return buf;
+}
+
+static bool parseFreqHz(const std::string &raw, double &outHz) {
+  std::string s = raw;
+  s.erase(s.begin(), std::find_if(s.begin(), s.end(), [](unsigned char c) {
+            return !std::isspace(c);
+          }));
+  while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back())))
+    s.pop_back();
+  if (s.empty())
+    return false;
+  char *endp = nullptr;
+  double val = std::strtod(s.c_str(), &endp);
+  if (endp == s.c_str() || !std::isfinite(val) || val <= 0.0)
+    return false;
+  std::string unit(endp);
+  unit.erase(unit.begin(),
+             std::find_if(unit.begin(), unit.end(),
+                          [](unsigned char c) { return !std::isspace(c); }));
+  while (!unit.empty() && std::isspace(static_cast<unsigned char>(unit.back())))
+    unit.pop_back();
+  std::transform(unit.begin(), unit.end(), unit.begin(), [](unsigned char c) {
+    return static_cast<char>(std::tolower(c));
+  });
+  double mul = 1.0;
+  if (unit.empty() || unit == "hz")
+    mul = 1.0;
+  else if (unit == "k" || unit == "khz")
+    mul = 1e3;
+  else if (unit == "m" || unit == "mhz")
+    mul = 1e6;
+  else if (unit == "g" || unit == "ghz")
+    mul = 1e9;
+  else
+    return false;
+  double hz = val * mul;
+  if (!std::isfinite(hz) || hz < kMinSpeedHz || hz > kMaxSpeedHz)
+    return false;
+  outHz = hz;
+  return true;
+}
+
+static double getTargetSpeedHz(const bopcore::IMcuEngine *eng) {
+  switch (g_runSpeedMode) {
+  case 0:
+    return 0.5;
+  case 1:
+    return 1.0;
+  case 2:
+    return 2.0;
+  case 3:
+    return 4.0;
+  case 4:
+    return 8.0;
+  case 5:
+    return 16.0;
+  case 6:
+    return 32.0;
+  case 7:
+    return eng ? std::max(kMinSpeedHz, static_cast<double>(eng->clockHz()))
+               : 1000000.0;
+  case 8:
+    return std::clamp(g_customSpeedHz, kMinSpeedHz, kMaxSpeedHz);
+  default:
+    return 4.0;
+  }
+}
+
+static UINT getRunTimerMs(const bopcore::IMcuEngine *eng) {
+  double hz = getTargetSpeedHz(eng);
+  if (hz >= 32.0)
+    return 15;
+  double ms = 1000.0 / std::max(hz, kMinSpeedHz);
+  if (ms > 250.0)
+    return 250;
+  if (ms < 15.0)
+    return 15;
+  return static_cast<UINT>(ms);
+}
 
 static HMODULE g_hScintilla = nullptr;
 static HMODULE g_hLexilla = nullptr;
@@ -202,6 +317,138 @@ static int g_memScroll = 0;
 // DPI scaling state (96 = 100%, 144 = 150%, 192 = 200%)
 static int g_dpi = 96;
 static inline int S(int px) { return MulDiv(px, g_dpi, 96); }
+
+static bool promptCustomSpeedHz(HWND owner, double currentHz, double mcuHz,
+                                double &outHz) {
+  struct DlgState {
+    bool done = false;
+    bool accepted = false;
+    double value = 4.0;
+    double mcuHz = 1.0;
+    HWND edit = nullptr;
+    HWND err = nullptr;
+  } st;
+  st.value = currentHz;
+  st.mcuHz = mcuHz;
+
+  static bool reg = false;
+  if (!reg) {
+    WNDCLASSA wc{};
+    wc.lpfnWndProc = [](HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) -> LRESULT {
+      auto *s =
+          reinterpret_cast<DlgState *>(GetWindowLongPtrA(hwnd, GWLP_USERDATA));
+      switch (msg) {
+      case WM_CREATE: {
+        auto *cs = reinterpret_cast<CREATESTRUCTA *>(lp);
+        s = static_cast<DlgState *>(cs->lpCreateParams);
+        SetWindowLongPtrA(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(s));
+        break;
+      }
+      case WM_COMMAND:
+        if (s && LOWORD(wp) == IDOK) {
+          char buf[128] = "";
+          GetWindowTextA(s->edit, buf, sizeof(buf));
+          double parsed = 0.0;
+          if (!parseFreqHz(buf, parsed)) {
+            SetWindowTextA(
+                s->err,
+                "Enter 0.0001 Hz to 1 GHz (supports Hz, kHz, MHz, GHz).");
+            return 0;
+          }
+          s->value = parsed;
+          s->accepted = true;
+          s->done = true;
+          DestroyWindow(hwnd);
+          return 0;
+        }
+        if (s && LOWORD(wp) == IDCANCEL) {
+          s->done = true;
+          DestroyWindow(hwnd);
+          return 0;
+        }
+        break;
+      case WM_CLOSE:
+        if (s)
+          s->done = true;
+        DestroyWindow(hwnd);
+        return 0;
+      }
+      return DefWindowProcA(hwnd, msg, wp, lp);
+    };
+    wc.hInstance = g_hInst;
+    wc.hCursor = LoadCursorA(nullptr, IDC_ARROW);
+    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_BTNFACE + 1);
+    wc.lpszClassName = "BopCoreCustomSpeedDlg";
+    RegisterClassA(&wc);
+    reg = true;
+  }
+
+  int w = S(420), h = S(198);
+  RECT pr{};
+  GetWindowRect(owner, &pr);
+  int x = pr.left + (pr.right - pr.left - w) / 2;
+  int y = pr.top + (pr.bottom - pr.top - h) / 2;
+
+  HWND dlg = CreateWindowExA(WS_EX_DLGMODALFRAME, "BopCoreCustomSpeedDlg",
+                             "Custom Execution Speed",
+                             WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE, x,
+                             y, w, h, owner, nullptr, g_hInst, &st);
+
+  std::string info = "Target MCU nominal clock: " + formatFreqHz(mcuHz) +
+                     "\r\nRange: 0.0001 Hz to 1 GHz (overclocking runs up to "
+                     "host CPU limit).";
+  HWND hLbl =
+      CreateWindowA("STATIC", info.c_str(), WS_CHILD | WS_VISIBLE, S(16), S(14),
+                    S(380), S(36), dlg, nullptr, g_hInst, nullptr);
+  SendMessageA(hLbl, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+
+  std::string defText = formatFreqHz(currentHz);
+  st.edit =
+      CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", defText.c_str(),
+                      WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, S(16), S(56),
+                      S(376), S(26), dlg, nullptr, g_hInst, nullptr);
+  SendMessageA(st.edit, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontMono), TRUE);
+  SendMessageA(st.edit, EM_SETSEL, 0, -1);
+
+  st.err = CreateWindowA("STATIC", "", WS_CHILD | WS_VISIBLE, S(16), S(88),
+                         S(376), S(20), dlg, nullptr, g_hInst, nullptr);
+  SendMessageA(st.err, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+
+  HWND hOk = CreateWindowA(
+      "BUTTON", "OK", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON, S(214), S(118),
+      S(84), S(28), dlg, reinterpret_cast<HMENU>(IDOK), g_hInst, nullptr);
+  SendMessageA(hOk, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+
+  HWND hCancel = CreateWindowA(
+      "BUTTON", "Cancel", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, S(308), S(118),
+      S(84), S(28), dlg, reinterpret_cast<HMENU>(IDCANCEL), g_hInst, nullptr);
+  SendMessageA(hCancel, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+
+  EnableWindow(owner, FALSE);
+  SetFocus(st.edit);
+
+  MSG msg;
+  while (!st.done && GetMessageA(&msg, nullptr, 0, 0)) {
+    if (msg.message == WM_KEYDOWN && msg.wParam == VK_RETURN) {
+      SendMessageA(dlg, WM_COMMAND, IDOK, 0);
+      continue;
+    }
+    if (msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE) {
+      SendMessageA(dlg, WM_COMMAND, IDCANCEL, 0);
+      continue;
+    }
+    TranslateMessage(&msg);
+    DispatchMessageA(&msg);
+  }
+
+  EnableWindow(owner, TRUE);
+  SetForegroundWindow(owner);
+  if (st.accepted) {
+    outHz = st.value;
+    return true;
+  }
+  return false;
+}
 
 // Layout dimensions (logical 96-DPI base values)
 enum MainPaneId {
@@ -608,8 +855,19 @@ static void updateStatusBar() {
   if (!g_hwndStatus || !g_engine)
     return;
   std::string haltStr = g_engine->haltReason();
+  std::string runStr;
+  if (g_running) {
+    double tgt = getTargetSpeedHz(g_engine.get());
+    double nom = static_cast<double>(std::max(1, g_engine->clockHz()));
+    runStr = "Running (" + formatFreqHz(tgt);
+    if (tgt > nom)
+      runStr += ", OC";
+    if (g_effectiveRunHz > 0.0 && tgt > 64.0)
+      runStr += ", actual " + formatFreqHz(g_effectiveRunHz);
+    runStr += ")...";
+  }
   const char *stateStr =
-      g_running ? "Running..."
+      g_running ? runStr.c_str()
                 : (g_engine->isHalted() ? haltStr.c_str() : "Ready");
   SendMessageA(g_hwndStatus, SB_SETTEXTA, 0,
                reinterpret_cast<LPARAM>(stateStr));
@@ -670,8 +928,9 @@ static void refreshFileCombo();
 
 static int getMcuCoreCount(const std::string &mcuId) {
   std::string id = mcuId;
-  std::transform(id.begin(), id.end(), id.begin(),
-                 [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+  std::transform(id.begin(), id.end(), id.begin(), [](unsigned char c) {
+    return static_cast<char>(std::tolower(c));
+  });
   if (id == "p8x32a" || id.find("propeller") != std::string::npos)
     return 8;
   if (id == "esp32" || id == "esp32s3" || id == "rp2040" ||
@@ -770,8 +1029,9 @@ static void applyLoadedProject(bool preferCachedBinary = true) {
 
 static std::string langFromExtension(const std::string &name) {
   std::string lower = name;
-  std::transform(lower.begin(), lower.end(), lower.begin(),
-                 [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+  std::transform(
+      lower.begin(), lower.end(), lower.begin(),
+      [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
   auto ends = [&](const char *ext) {
     size_t el = std::strlen(ext);
     return lower.size() >= el && lower.compare(lower.size() - el, el, ext) == 0;
@@ -834,19 +1094,19 @@ enum {
 };
 
 LRESULT CALLBACK AddFileDlgProc(HWND hwnd, UINT msg, WPARAM wParam,
-                                  LPARAM lParam) {
-  auto *st =
-      reinterpret_cast<AddFileDlgState *>(GetWindowLongPtrA(hwnd, GWLP_USERDATA));
+                                LPARAM lParam) {
+  auto *st = reinterpret_cast<AddFileDlgState *>(
+      GetWindowLongPtrA(hwnd, GWLP_USERDATA));
   switch (msg) {
   case WM_CREATE: {
     auto *cs = reinterpret_cast<CREATESTRUCTA *>(lParam);
     st = reinterpret_cast<AddFileDlgState *>(cs->lpCreateParams);
     st->hwnd = hwnd;
     SetWindowLongPtrA(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
-    st->hFont = CreateFontA(-13, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-                            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                            CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                            DEFAULT_PITCH, "Segoe UI");
+    st->hFont =
+        CreateFontA(-13, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                    DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                    CLEARTYPE_QUALITY, DEFAULT_PITCH, "Segoe UI");
 
     HWND lbl = CreateWindowA(
         "STATIC",
@@ -869,10 +1129,9 @@ LRESULT CALLBACK AddFileDlgProc(HWND hwnd, UINT msg, WPARAM wParam,
     SendMessageA(bBrowse, WM_SETFONT, reinterpret_cast<WPARAM>(st->hFont),
                  TRUE);
 
-    HWND bOk = CreateWindowA("BUTTON", "Add File",
-                             WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON, 224, 74,
-                             86, 28, hwnd, reinterpret_cast<HMENU>(IDC_AF_OK),
-                             nullptr, nullptr);
+    HWND bOk = CreateWindowA(
+        "BUTTON", "Add File", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON, 224, 74,
+        86, 28, hwnd, reinterpret_cast<HMENU>(IDC_AF_OK), nullptr, nullptr);
     SendMessageA(bOk, WM_SETFONT, reinterpret_cast<WPARAM>(st->hFont), TRUE);
 
     HWND bCan = CreateWindowA(
@@ -973,10 +1232,10 @@ static void promptAddProjectFile(HWND parent) {
   int y = pr.top + ((pr.bottom - pr.top) - h) / 2;
 
   EnableWindow(parent, FALSE);
-  HWND dlg = CreateWindowExA(
-      WS_EX_DLGMODALFRAME, "BopCoreAddFileDlg", "Add Source File to Project",
-      WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE, x, y, w, h, parent,
-      nullptr, g_hInst, &st);
+  HWND dlg = CreateWindowExA(WS_EX_DLGMODALFRAME, "BopCoreAddFileDlg",
+                             "Add Source File to Project",
+                             WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE, x,
+                             y, w, h, parent, nullptr, g_hInst, &st);
   ShowWindow(dlg, SW_SHOW);
   UpdateWindow(dlg);
 
@@ -996,11 +1255,11 @@ static void promptAddProjectFile(HWND parent) {
   // Ensure unique name in project
   for (const auto &existing : g_project.sources) {
     if (existing.name == st.fileName) {
-      MessageBoxA(parent,
-                  ("A file named '" + st.fileName +
-                   "' already exists in this project.")
-                      .c_str(),
-                  "Duplicate File Name", MB_OK | MB_ICONWARNING);
+      MessageBoxA(
+          parent,
+          ("A file named '" + st.fileName + "' already exists in this project.")
+              .c_str(),
+          "Duplicate File Name", MB_OK | MB_ICONWARNING);
       return;
     }
   }
@@ -1084,8 +1343,7 @@ static void doNewProject(HWND parent) {
   // Step 1 (Keil uVision style): Ask for the target MCU BEFORE saving.
   bopcore::LibrarySelection sel = bopcore::showLibraryExplorerDialog(
       parent, g_hInst, g_activeMcuId,
-      "New Project - Select Target MCU (Step 1 of 2)",
-      "Select MCU & Save...");
+      "New Project - Select Target MCU (Step 1 of 2)", "Select MCU & Save...");
   if (!sel.accepted || sel.mcuId.empty())
     return;
 
@@ -1157,8 +1415,8 @@ static void doAssemble(bool forceAllFiles) {
     sf->sha256 = bopcore::PackManager::sha256Hex(src);
   }
 
-  const bool buildAll = (forceAllFiles || g_runAllFiles) &&
-                        (g_project.sources.size() > 1);
+  const bool buildAll =
+      (forceAllFiles || g_runAllFiles) && (g_project.sources.size() > 1);
   const int mcuCores = getMcuCoreCount(g_activeMcuId);
 
   g_extraEngines.clear();
@@ -1191,9 +1449,8 @@ static void doAssemble(bool forceAllFiles) {
       if (psf.name == g_project.activeSourceName)
         continue;
       if (coreIdx >= mcuCores) {
-        out += "  [Warning] '" + psf.name +
-               "' skipped (all " + std::to_string(mcuCores) +
-               " MCU cores assigned).\r\n";
+        out += "  [Warning] '" + psf.name + "' skipped (all " +
+               std::to_string(mcuCores) + " MCU cores assigned).\r\n";
         continue;
       }
       auto ee = bopcore::createEngineForMcu(g_activeMcuId);
@@ -1250,8 +1507,8 @@ static void doAssemble(bool forceAllFiles) {
       if (sl == bopcore::SourceLang::C ||
           sl == bopcore::SourceLang::ArduinoIno) {
         bopcore::CompileOutput co =
-            bopcore::CompilerRunner::compileWithBundledToolchain(
-                src, sl, g_activeMcuId);
+            bopcore::CompilerRunner::compileWithBundledToolchain(src, sl,
+                                                                 g_activeMcuId);
         if (co.usedExternalCompiler) {
           if (co.ok) {
             compilerUsed = co.compilerUsed;
@@ -1264,8 +1521,9 @@ static void doAssemble(bool forceAllFiles) {
                 co.hexRecords.size());
             out += cbuf;
           } else {
-            out += "[Compiler] " + co.compilerUsed +
-                   " diagnostics (falling back to BopCore Built-In Engine):\r\n";
+            out +=
+                "[Compiler] " + co.compilerUsed +
+                " diagnostics (falling back to BopCore Built-In Engine):\r\n";
             if (!co.stdoutLog.empty()) {
               out += co.stdoutLog;
               if (out.back() != '\n')
@@ -1479,8 +1737,12 @@ static void doRun() {
     doReset();
   }
   g_running = true;
+  g_stepAccumulator = 0.0;
+  g_effectiveRunHz = 0.0;
+  g_lastRunTick = std::chrono::steady_clock::now();
   updateStatusBar();
-  SetTimer(g_hwndMain, TIMER_RUN, 15, nullptr);
+  refreshAllDebugViews(true);
+  SetTimer(g_hwndMain, TIMER_RUN, getRunTimerMs(g_engine.get()), nullptr);
 }
 
 static void doStop() {
@@ -1705,8 +1967,9 @@ static LRESULT CALLBACK RegViewProc(HWND hwnd, UINT msg, WPARAM wParam,
     int splitX = S(112);
     int contentTop = hdrH + colH;
 
-    auto regs = (g_coreExpanded && g_engine) ? g_engine->getRegisters()
-                                             : decltype(g_engine->getRegisters()){};
+    auto regs = (g_coreExpanded && g_engine)
+                    ? g_engine->getRegisters()
+                    : decltype(g_engine->getRegisters()){};
     auto flags = (g_coreExpanded && g_engine)
                      ? g_engine->getStatusFlags()
                      : decltype(g_engine->getStatusFlags()){};
@@ -1721,7 +1984,8 @@ static LRESULT CALLBACK RegViewProc(HWND hwnd, UINT msg, WPARAM wParam,
       }
     }
 
-    int visRows = std::max(1, static_cast<int>((rc.bottom - contentTop) / rowH));
+    int visRows =
+        std::max(1, static_cast<int>((rc.bottom - contentTop) / rowH));
     int maxScroll = std::max(0, totalRows - visRows);
     g_regScroll = std::max(0, std::min(g_regScroll, maxScroll));
 
@@ -1901,7 +2165,7 @@ static LRESULT CALLBACK DisasmViewProc(HWND hwnd, UINT msg, WPARAM wParam,
       uint32_t word = g_engine->readMem32(addr);
       int y = hdrH + i * rowH;
 
-      bool isPc = (addr == g_engine->getPC() && !g_engine->isHalted());
+      bool isPc = (addr == g_engine->getPC());
       bool isBp = (g_breakpoints.count(addr) > 0);
 
       if (isPc) {
@@ -2100,6 +2364,11 @@ static void layoutToolbar() {
     SendMessageA(g_hwndLangCombo, WM_SETFONT,
                  reinterpret_cast<WPARAM>(g_fontUi), TRUE);
   }
+  if (g_hwndSpeedCombo) {
+    MoveWindow(g_hwndSpeedCombo, S(1110), S(5), S(112), S(180), TRUE);
+    SendMessageA(g_hwndSpeedCombo, WM_SETFONT,
+                 reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+  }
 }
 
 // ============================================================================
@@ -2154,13 +2423,16 @@ static MainLayoutRects computeMainLayout(const RECT &rc) {
   int memW = std::max(S(80), static_cast<int>(rc.right) - memX);
 
   lay.slot[0] = {0, lay.tbH, leftW, lay.tbH + lay.topH};
-  lay.slot[1] = {lay.centerX, lay.tbH, lay.centerX + edPaneW, lay.tbH + lay.topH};
+  lay.slot[1] = {lay.centerX, lay.tbH, lay.centerX + edPaneW,
+                 lay.tbH + lay.topH};
   lay.slot[2] = {disX, lay.tbH, disX + disW, lay.tbH + lay.topH};
   lay.slot[3] = {0, lay.botY, botLeftW, lay.botY + botH};
   lay.slot[4] = {memX, lay.botY, memX + memW, lay.botY + botH};
 
-  lay.splitLeft = {leftW - S(2), lay.tbH, lay.centerX + S(2), lay.tbH + lay.topH};
-  lay.splitCenter = {lay.centerX + edPaneW - S(2), lay.tbH, disX + S(2), lay.tbH + lay.topH};
+  lay.splitLeft = {leftW - S(2), lay.tbH, lay.centerX + S(2),
+                   lay.tbH + lay.topH};
+  lay.splitCenter = {lay.centerX + edPaneW - S(2), lay.tbH, disX + S(2),
+                     lay.tbH + lay.topH};
   lay.splitHoriz = {0, lay.tbH + lay.topH - S(2), rc.right, lay.botY + S(2)};
   lay.splitBot = {botLeftW - S(2), lay.botY, memX + S(2), lay.botY + botH};
   return lay;
@@ -2186,18 +2458,22 @@ static void layoutChildren() {
       MoveWindow(g_hwndRegView, r.left, r.top, w, h, TRUE);
       break;
     case PANE_EDITOR:
-      MoveWindow(g_hwndEditor, r.left, r.top + hdrH, w, std::max(S(20), h - hdrH), TRUE);
+      MoveWindow(g_hwndEditor, r.left, r.top + hdrH, w,
+                 std::max(S(20), h - hdrH), TRUE);
       break;
     case PANE_DISASM:
       MoveWindow(g_hwndDisasm, r.left, r.top, w, h, TRUE);
       break;
     case PANE_OUTPUT:
-      MoveWindow(g_hwndOutput, r.left, r.top + hdrH, w, std::max(S(20), h - hdrH), TRUE);
+      MoveWindow(g_hwndOutput, r.left, r.top + hdrH, w,
+                 std::max(S(20), h - hdrH), TRUE);
       break;
     case PANE_MEMORY:
       MoveWindow(g_hwndMemView, r.left, r.top, w, h, TRUE);
-      MoveWindow(g_hwndMemAddr, r.left + S(66), r.top + hdrH + S(3), S(112), S(20), TRUE);
-      MoveWindow(g_hwndMemGo, r.left + S(182), r.top + hdrH + S(2), S(40), S(22), TRUE);
+      MoveWindow(g_hwndMemAddr, r.left + S(66), r.top + hdrH + S(3), S(112),
+                 S(20), TRUE);
+      MoveWindow(g_hwndMemGo, r.left + S(182), r.top + hdrH + S(2), S(40),
+                 S(22), TRUE);
       break;
     }
   }
@@ -2248,8 +2524,10 @@ static void createMenuBar(HWND hwnd) {
   AppendMenuA(hProj, MF_STRING, ID_PROJ_MANAGER,
               "&Project Manager, Datasheet && Matrix...\tCtrl+Shift+P");
   AppendMenuA(hProj, MF_SEPARATOR, 0, nullptr);
-  AppendMenuA(hProj, MF_STRING, ID_PROJ_ADD_FILE, "&Add Source File to Project...");
-  AppendMenuA(hProj, MF_STRING, ID_PROJ_REMOVE_FILE, "&Remove Active Source File");
+  AppendMenuA(hProj, MF_STRING, ID_PROJ_ADD_FILE,
+              "&Add Source File to Project...");
+  AppendMenuA(hProj, MF_STRING, ID_PROJ_REMOVE_FILE,
+              "&Remove Active Source File");
   AppendMenuA(hProj, MF_SEPARATOR, 0, nullptr);
   AppendMenuA(hProj, MF_STRING, ID_BUILD_ASM, "&Build Active File\tF7");
   AppendMenuA(hProj, MF_STRING, ID_BUILD_ALL, "Build &All Project Files");
@@ -2317,9 +2595,28 @@ static void createMenuBar(HWND hwnd) {
   AppendMenuA(hLib, MF_STRING, ID_TOOLS_LIBRARY,
               "&Browse MCU Library...\tCtrl+Shift+L");
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hLib), "&Library");
-  AppendMenuA(hMenu, MF_STRING, ID_VIEW_RESET, "&Reset View");
+
+  HMENU hView = CreatePopupMenu();
+  AppendMenuA(hView, MF_STRING, ID_VIEW_SAVE, "&Save Current View");
+  AppendMenuA(hView, MF_STRING, ID_VIEW_RESTORE_SAVED, "&Restore Saved View");
+  AppendMenuA(hView, MF_SEPARATOR, 0, nullptr);
+  AppendMenuA(hView, MF_STRING, ID_VIEW_RESET, "Restore &Default View");
+  AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hView), "&View");
 
   HMENU hHelp = CreatePopupMenu();
+  AppendMenuA(hHelp, MF_STRING, ID_HELP_USER_MANUAL, "&User Manual\tF1");
+  AppendMenuA(hHelp, MF_STRING, ID_HELP_SHORTCUTS, "&Keyboard Shortcuts...");
+  AppendMenuA(hHelp, MF_SEPARATOR, 0, nullptr);
+  AppendMenuA(hHelp, MF_STRING, ID_HELP_RELEASE_NOTES,
+              "What's &New (v5.3.1)...");
+  AppendMenuA(hHelp, MF_STRING, ID_TX_TOOLCHAINS,
+              "Probe Installed &Toolchains...");
+  AppendMenuA(hHelp, MF_SEPARATOR, 0, nullptr);
+  AppendMenuA(hHelp, MF_STRING, ID_HELP_GITHUB, "BopCore on &GitHub");
+  AppendMenuA(hHelp, MF_STRING, ID_HELP_REPORT_ISSUE,
+              "&Report an Issue / Feedback");
+  AppendMenuA(hHelp, MF_SEPARATOR, 0, nullptr);
+  AppendMenuA(hHelp, MF_STRING, ID_HELP_LICENSE, "View &License (MIT)...");
   AppendMenuA(hHelp, MF_STRING, ID_HELP_ABOUT, "&About BopCore...");
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hHelp), "&Help");
 
@@ -2339,22 +2636,22 @@ static void createTopToolbar(HWND hwnd) {
       "COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
       S(608), S(5), S(150), S(180), hwnd,
       reinterpret_cast<HMENU>(ID_CTRL_FILE_COMBO), g_hInst, nullptr);
-  SendMessageA(g_hwndFileCombo, WM_SETFONT,
-               reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+  SendMessageA(g_hwndFileCombo, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi),
+               TRUE);
 
   g_hwndAddFileBtn = CreateWindowA(
-      "BUTTON", "+File", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-      S(762), S(4), S(46), S(26), hwnd,
-      reinterpret_cast<HMENU>(ID_PROJ_ADD_FILE), g_hInst, nullptr);
-  SendMessageA(g_hwndAddFileBtn, WM_SETFONT,
-               reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+      "BUTTON", "+File", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, S(762), S(4),
+      S(46), S(26), hwnd, reinterpret_cast<HMENU>(ID_PROJ_ADD_FILE), g_hInst,
+      nullptr);
+  SendMessageA(g_hwndAddFileBtn, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi),
+               TRUE);
 
   g_hwndRemFileBtn = CreateWindowA(
-      "BUTTON", "-File", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-      S(810), S(4), S(44), S(26), hwnd,
-      reinterpret_cast<HMENU>(ID_PROJ_REMOVE_FILE), g_hInst, nullptr);
-  SendMessageA(g_hwndRemFileBtn, WM_SETFONT,
-               reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+      "BUTTON", "-File", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, S(810), S(4),
+      S(44), S(26), hwnd, reinterpret_cast<HMENU>(ID_PROJ_REMOVE_FILE), g_hInst,
+      nullptr);
+  SendMessageA(g_hwndRemFileBtn, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi),
+               TRUE);
 
   g_hwndRunModeCombo = CreateWindowA(
       "COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
@@ -2391,11 +2688,122 @@ static void createTopToolbar(HWND hwnd) {
   SendMessageA(g_hwndLangCombo, CB_ADDSTRING, 0,
                reinterpret_cast<LPARAM>("Plain Text"));
   SendMessageA(g_hwndLangCombo, CB_SETCURSEL, 0, 0);
+
+  g_hwndSpeedCombo = CreateWindowA(
+      "COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
+      S(1110), S(5), S(112), S(240), hwnd,
+      reinterpret_cast<HMENU>(ID_CTRL_SPEED_COMBO), g_hInst, nullptr);
+  SendMessageA(g_hwndSpeedCombo, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi),
+               TRUE);
+  SendMessageA(g_hwndSpeedCombo, CB_ADDSTRING, 0,
+               reinterpret_cast<LPARAM>("0.5 Hz"));
+  SendMessageA(g_hwndSpeedCombo, CB_ADDSTRING, 0,
+               reinterpret_cast<LPARAM>("1 Hz"));
+  SendMessageA(g_hwndSpeedCombo, CB_ADDSTRING, 0,
+               reinterpret_cast<LPARAM>("2 Hz"));
+  SendMessageA(g_hwndSpeedCombo, CB_ADDSTRING, 0,
+               reinterpret_cast<LPARAM>("4 Hz"));
+  SendMessageA(g_hwndSpeedCombo, CB_ADDSTRING, 0,
+               reinterpret_cast<LPARAM>("8 Hz"));
+  SendMessageA(g_hwndSpeedCombo, CB_ADDSTRING, 0,
+               reinterpret_cast<LPARAM>("16 Hz"));
+  SendMessageA(g_hwndSpeedCombo, CB_ADDSTRING, 0,
+               reinterpret_cast<LPARAM>("32 Hz"));
+  SendMessageA(g_hwndSpeedCombo, CB_ADDSTRING, 0,
+               reinterpret_cast<LPARAM>("Realtime"));
+  SendMessageA(g_hwndSpeedCombo, CB_ADDSTRING, 0,
+               reinterpret_cast<LPARAM>("Custom..."));
+  SendMessageA(g_hwndSpeedCombo, CB_SETCURSEL, 3, 0);
 }
 
 // ============================================================================
 // Main WindowProc
 // ============================================================================
+static bool saveCurrentViewToStorage() {
+  HKEY hKey = nullptr;
+  if (RegCreateKeyExA(HKEY_CURRENT_USER, "Software\\bopcello\\BopCore", 0,
+                      nullptr, 0, KEY_WRITE, nullptr, &hKey,
+                      nullptr) != ERROR_SUCCESS) {
+    return false;
+  }
+  char buf[256];
+  std::snprintf(buf, sizeof(buf), "%d,%d,%.6f,%.6f,%d,%d,%d,%d,%d",
+                g_leftPaneW, g_bottomPaneH, g_centerSplit, g_bottomSplit,
+                g_paneOrder[0], g_paneOrder[1], g_paneOrder[2], g_paneOrder[3],
+                g_paneOrder[4]);
+  LONG res = RegSetValueExA(hKey, "SavedView", 0, REG_SZ,
+                            reinterpret_cast<const BYTE *>(buf),
+                            static_cast<DWORD>(std::strlen(buf) + 1));
+  RegCloseKey(hKey);
+  return res == ERROR_SUCCESS;
+}
+
+static bool loadSavedViewFromStorage(bool relayout = true) {
+  HKEY hKey = nullptr;
+  if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\bopcello\\BopCore", 0,
+                    KEY_READ, &hKey) != ERROR_SUCCESS) {
+    return false;
+  }
+  char buf[256] = {};
+  DWORD type = 0;
+  DWORD size = sizeof(buf) - 1;
+  LONG res = RegQueryValueExA(hKey, "SavedView", nullptr, &type,
+                              reinterpret_cast<BYTE *>(buf), &size);
+  RegCloseKey(hKey);
+  if (res != ERROR_SUCCESS || type != REG_SZ)
+    return false;
+
+  int lw = 248, bh = 200;
+  double cs = 0.50, bs = 0.45;
+  int ord[5] = {0, 1, 2, 3, 4};
+  if (std::sscanf(buf, "%d,%d,%lf,%lf,%d,%d,%d,%d,%d", &lw, &bh, &cs, &bs,
+                  &ord[0], &ord[1], &ord[2], &ord[3], &ord[4]) != 9) {
+    return false;
+  }
+  bool seen[5] = {};
+  for (int i = 0; i < 5; ++i) {
+    if (ord[i] < 0 || ord[i] > 4 || seen[ord[i]])
+      return false;
+    seen[ord[i]] = true;
+  }
+  g_leftPaneW = std::clamp(lw, 100, 1200);
+  g_bottomPaneH = std::clamp(bh, 80, 900);
+  g_centerSplit = std::clamp(cs, 0.15, 0.85);
+  g_bottomSplit = std::clamp(bs, 0.15, 0.85);
+  for (int i = 0; i < 5; ++i)
+    g_paneOrder[i] = ord[i];
+  if (relayout)
+    layoutChildren();
+  return true;
+}
+
+static void openUserManual(HWND hwnd) {
+  char exePath[MAX_PATH] = {};
+  GetModuleFileNameA(nullptr, exePath, MAX_PATH);
+  std::string dir(exePath);
+  size_t slash = dir.find_last_of("\\/");
+  if (slash != std::string::npos)
+    dir = dir.substr(0, slash);
+
+  const std::string candidates[] = {
+      dir + "\\docs\\USER_MANUAL.html",
+      dir + "\\USER_MANUAL.html",
+      "docs\\USER_MANUAL.html",
+  };
+  for (const auto &p : candidates) {
+    if (GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES) {
+      ShellExecuteA(hwnd, "open", p.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+      return;
+    }
+  }
+  MessageBoxA(hwnd,
+              "User manual (docs\\USER_MANUAL.html) was not found next to "
+              "BopCore.exe.\n\n"
+              "You can view documentation online at:\n"
+              "https://github.com/bopcello/BopCore",
+              "User Manual Not Found", MB_OK | MB_ICONWARNING);
+}
+
 static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
                                     LPARAM lParam) {
   switch (msg) {
@@ -2414,8 +2822,8 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
                  TRUE);
 
     g_hwndRegView = CreateWindowExA(WS_EX_CLIENTEDGE, "KeilRegView", "",
-                                    WS_CHILD | WS_VISIBLE | WS_VSCROLL, 0, 0, 0, 0, hwnd,
-                                    nullptr, g_hInst, nullptr);
+                                    WS_CHILD | WS_VISIBLE | WS_VSCROLL, 0, 0, 0,
+                                    0, hwnd, nullptr, g_hInst, nullptr);
 
     g_hwndEditor = CreateWindowExA(
         WS_EX_CLIENTEDGE, "Scintilla", "",
@@ -2485,6 +2893,8 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     g_matrix.configure(g_project.hidMatrix, g_activeDatasheet);
     g_engine = bopcore::createEngineForMcu(g_activeMcuId);
     g_engine->attachBridge(&g_bridge);
+
+    loadSavedViewFromStorage(false);
 
     if (!g_startupFilePath.empty()) {
       bopcore::IndustryImportResult ir =
@@ -2651,8 +3061,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       layoutChildren();
     } else if (g_dragMode == DRAG_SPLIT_BOT) {
       int avail = std::max(1, static_cast<int>(rc.right) - lay.gap);
-      g_bottomSplit =
-          std::clamp(static_cast<double>(pt.x) / avail, 0.15, 0.85);
+      g_bottomSplit = std::clamp(static_cast<double>(pt.x) / avail, 0.15, 0.85);
       layoutChildren();
     } else if (g_dragMode == DRAG_PANE_SWAP) {
       SetCursor(LoadCursorA(nullptr, IDC_SIZEALL));
@@ -2694,10 +3103,30 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
 
   case WM_TIMER:
     if (wParam == TIMER_RUN && g_running && g_engine) {
-      g_bridge.tick(0.015);
+      auto now = std::chrono::steady_clock::now();
+      double dtSec = std::chrono::duration<double>(now - g_lastRunTick).count();
+      g_lastRunTick = now;
+      double targetHz = getTargetSpeedHz(g_engine.get());
+      if (targetHz >= 64.0) {
+        if (dtSec > 0.1)
+          dtSec = 0.1;
+      } else {
+        if (dtSec > 3600.0)
+          dtSec = 3600.0;
+      }
+      if (dtSec < 0.0)
+        dtSec = 0.0;
+
+      g_bridge.tick(dtSec);
       g_matrix.pollHostKeyboard();
       g_matrix.applyMatrixSignalsToMcu(g_engine.get());
-      for (int i = 0; i < 15000; ++i) {
+
+      g_stepAccumulator += targetHz * dtSec;
+      const bool highSpeed = (targetHz > 64.0);
+      auto tickBudgetEnd = now + std::chrono::milliseconds(12);
+      uint64_t stepsDone = 0;
+
+      while (g_stepAccumulator >= 1.0) {
         if (!g_engine->step() || g_engine->isHalted()) {
           KillTimer(hwnd, TIMER_RUN);
           g_running = false;
@@ -2708,6 +3137,8 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
           if (ee && !ee->isHalted())
             ee->step();
         }
+        g_stepAccumulator -= 1.0;
+        stepsDone++;
         if (g_breakpoints.count(g_engine->getPC())) {
           KillTimer(hwnd, TIMER_RUN);
           g_running = false;
@@ -2717,8 +3148,21 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
           appendOutput(bpBuf);
           break;
         }
+        if (highSpeed && (stepsDone & 0xFFu) == 0 &&
+            std::chrono::steady_clock::now() >= tickBudgetEnd) {
+          // Host CPU limit reached for this frame; drop excess backlog so UI
+          // stays responsive while overclocking at max device speed.
+          g_stepAccumulator = 0.0;
+          break;
+        }
       }
-      {
+      if (stepsDone > 0 && dtSec > 0.0) {
+        double instHz = static_cast<double>(stepsDone) / dtSec;
+        g_effectiveRunHz = (g_effectiveRunHz <= 0.0)
+                               ? instHz
+                               : (g_effectiveRunHz * 0.7 + instHz * 0.3);
+      }
+      if (stepsDone > 0 || !g_running) {
         std::vector<bopcore::IMcuEngine *> allEng = {g_engine.get()};
         std::vector<bopcore::McuDatasheet> allDs = {g_activeDatasheet};
         for (size_t ei = 0; ei < g_extraEngines.size(); ++ei) {
@@ -2727,22 +3171,25 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
                                                         : g_activeDatasheet);
         }
         bopcore::PinRouter::syncStepMulti(allEng, allDs, g_circuitSim,
-                                          &g_ngspice, &g_bridge, 0.015,
+                                          &g_ngspice, &g_bridge, dtSec,
                                           g_project.circuit.bindings);
-      }
-      std::string u = g_engine->takeUartOutput();
-      if (!u.empty()) {
-        appendOutput("UART: " + u + "\r\n");
-      }
-      for (size_t ei = 0; ei < g_extraEngines.size(); ++ei) {
-        if (g_extraEngines[ei]) {
-          std::string eu = g_extraEngines[ei]->takeUartOutput();
-          if (!eu.empty()) {
-            appendOutput("UART[Core" + std::to_string(ei + 1) + "]: " + eu + "\r\n");
+        std::string u = g_engine->takeUartOutput();
+        if (!u.empty()) {
+          appendOutput("UART: " + u + "\r\n");
+        }
+        for (size_t ei = 0; ei < g_extraEngines.size(); ++ei) {
+          if (g_extraEngines[ei]) {
+            std::string eu = g_extraEngines[ei]->takeUartOutput();
+            if (!eu.empty()) {
+              appendOutput("UART[Core" + std::to_string(ei + 1) + "]: " + eu +
+                           "\r\n");
+            }
           }
         }
+        refreshAllDebugViews(true);
+      } else {
+        updateStatusBar();
       }
-      refreshAllDebugViews(true);
     }
     return 0;
 
@@ -2790,6 +3237,39 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
           SendMessageA(g_hwndRunModeCombo, CB_GETCURSEL, 0, 0));
       g_runAllFiles = (sel == 1);
       doAssemble();
+      return 0;
+    }
+    if (id == ID_CTRL_SPEED_COMBO && notif == CBN_SELCHANGE) {
+      int sel =
+          static_cast<int>(SendMessageA(g_hwndSpeedCombo, CB_GETCURSEL, 0, 0));
+      if (sel == 8) {
+        double mcuHz =
+            g_engine ? static_cast<double>(g_engine->clockHz()) : 1000000.0;
+        double chosen = g_customSpeedHz;
+        if (promptCustomSpeedHz(hwnd, g_customSpeedHz, mcuHz, chosen)) {
+          g_customSpeedHz = chosen;
+          g_runSpeedMode = 8;
+          g_prevSpeedMode = 8;
+          std::string note = "Run speed: Custom (" + formatFreqHz(chosen) + ")";
+          if (chosen > mcuHz)
+            note += " [OVERCLOCK]";
+          appendOutput(note + "\r\n");
+        } else {
+          SendMessageA(g_hwndSpeedCombo, CB_SETCURSEL,
+                       static_cast<WPARAM>(g_prevSpeedMode), 0);
+        }
+      } else if (sel >= 0 && sel <= 7) {
+        g_runSpeedMode = sel;
+        g_prevSpeedMode = sel;
+      }
+      g_stepAccumulator = 0.0;
+      g_effectiveRunHz = 0.0;
+      g_lastRunTick = std::chrono::steady_clock::now();
+      if (g_running) {
+        KillTimer(hwnd, TIMER_RUN);
+        SetTimer(hwnd, TIMER_RUN, getRunTimerMs(g_engine.get()), nullptr);
+      }
+      updateStatusBar();
       return 0;
     }
     if (id == ID_CTRL_MEM_GO) {
@@ -3154,6 +3634,32 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       break;
     }
 
+    case ID_VIEW_SAVE:
+      if (saveCurrentViewToStorage()) {
+        appendOutput("[View] Current pane layout saved to storage.\r\n");
+        MessageBoxA(hwnd,
+                    "Current pane layout has been saved.\n\n"
+                    "It will be restored automatically on launch and whenever "
+                    "you select View -> Restore Saved View.",
+                    "View Saved", MB_OK | MB_ICONINFORMATION);
+      } else {
+        MessageBoxA(hwnd, "Failed to save the current view layout to storage.",
+                    "Save View Failed", MB_OK | MB_ICONERROR);
+      }
+      break;
+
+    case ID_VIEW_RESTORE_SAVED:
+      if (loadSavedViewFromStorage(true)) {
+        appendOutput("[View] Saved pane layout restored.\r\n");
+      } else {
+        MessageBoxA(hwnd,
+                    "No saved view was found in storage.\n\n"
+                    "Arrange the panes as you like, then click\n"
+                    "View -> Save Current View.",
+                    "No Saved View", MB_OK | MB_ICONINFORMATION);
+      }
+      break;
+
     case ID_VIEW_RESET:
       g_leftPaneW = 248;
       g_bottomPaneH = 200;
@@ -3162,31 +3668,112 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       for (int i = 0; i < 5; ++i)
         g_paneOrder[i] = i;
       layoutChildren();
+      appendOutput("[View] Restored default pane layout.\r\n");
+      break;
+
+    case ID_HELP_USER_MANUAL:
+      openUserManual(hwnd);
+      break;
+
+    case ID_HELP_SHORTCUTS:
+      MessageBoxA(
+          hwnd,
+          "BopCore Keyboard Shortcuts\n"
+          "====================================\n\n"
+          "File & Project:\n"
+          "  Ctrl+N          : New file\n"
+          "  Ctrl+O          : Open file / project\n"
+          "  Ctrl+S          : Save active file\n"
+          "  Ctrl+Shift+P    : Project Manager, Datasheet & Matrix\n\n"
+          "Build & Debug:\n"
+          "  F7              : Build / Compile / Assemble\n"
+          "  F5              : Run firmware\n"
+          "  Esc             : Stop execution\n"
+          "  Ctrl+F5         : Reset CPU\n"
+          "  F11             : Step Into\n"
+          "  F10             : Step Over\n"
+          "  Ctrl+F11        : Step Out\n"
+          "  Ctrl+F10        : Run to Cursor\n"
+          "  F9              : Toggle Breakpoint\n\n"
+          "Studios & Tools:\n"
+          "  Ctrl+Shift+L    : MCU Library Explorer\n"
+          "  Ctrl+Shift+C    : Interactive Circuit & ngspice Studio\n"
+          "  Ctrl+Shift+S    : Virtual Sensors & Hardware Bridge\n"
+          "  Ctrl+Shift+D    : USB Driver Hub & COM Ports\n"
+          "  F1              : Open User Manual",
+          "Keyboard Shortcuts", MB_OK | MB_ICONINFORMATION);
+      break;
+
+    case ID_HELP_RELEASE_NOTES:
+      MessageBoxA(
+          hwnd,
+          "What's New in BopCore v5.3.1\n"
+          "====================================\n\n"
+          "- New View dropdown menu with Save Current View (single-slot\n"
+          "  persistent storage), Restore Saved View, and Restore Default View.\n"
+          "- Expanded Help menu with offline HTML User Manual (F1),\n"
+          "  Keyboard Shortcuts, What's New, Toolchain Probe, GitHub,\n"
+          "  Issue Reporting, License, and refreshed About dialog.\n"
+          "- Updated About dialog with accurate database counts:\n"
+          "  29,104 unified components, 2,282 STM32 variants, 1,928 SVD\n"
+          "  devices, 1,291 PlatformIO boards, and 124 built-in MCU\n"
+          "  architecture families.\n"
+          "- Full v5.3 ngspice + XSPICE mixed-signal studio, multi-MCU\n"
+          "  co-simulation, and thermal/SOA physics.",
+          "What's New in BopCore v5.3.1", MB_OK | MB_ICONINFORMATION);
+      break;
+
+    case ID_HELP_GITHUB:
+      ShellExecuteA(hwnd, "open", "https://github.com/bopcello/BopCore",
+                    nullptr, nullptr, SW_SHOWNORMAL);
+      break;
+
+    case ID_HELP_REPORT_ISSUE:
+      ShellExecuteA(hwnd, "open",
+                    "https://github.com/bopcello/BopCore/issues", nullptr,
+                    nullptr, SW_SHOWNORMAL);
+      break;
+
+    case ID_HELP_LICENSE:
+      MessageBoxA(
+          hwnd,
+          "MIT License\n"
+          "Copyright (c) bopcello\n\n"
+          "Permission is hereby granted, free of charge, to any person\n"
+          "obtaining a copy of this software and associated documentation\n"
+          "files, to deal in the Software without restriction, including\n"
+          "without limitation the rights to use, copy, modify, merge,\n"
+          "publish, distribute, sublicense, and/or sell copies of the\n"
+          "Software, subject to the copyright and permission notices.\n\n"
+          "Third-party components (Scintilla, Lexilla, Dear ImGui,\n"
+          "imgui-node-editor, pugixml, miniz, SQLite, TinyCC, SDCC,\n"
+          "Arduino CLI, and ngspice) are governed by their respective\n"
+          "open-source licenses.",
+          "BopCore License", MB_OK | MB_ICONINFORMATION);
       break;
 
     case ID_HELP_ABOUT:
       MessageBoxA(
           hwnd,
-          "BopCore v5.2.1 - Universal Microcontroller Emulator, Compiler & "
-          "Circuit IDE\n"
-          "by bopcello\n\n"
-          "124+ MCUs across 8-bit, 16-bit, 32-bit ARM, Xtensa, RISC-V, "
-          "and Automotive/Industrial families, with bundled TinyCC, SDCC, "
-          "Arduino CLI, ngspice + XSPICE, .bopproj Project Manager, "
-          "Any-to-Any Language Handler, Virtual Sensors, Hardware Bridge, "
-          "and Tinkercad-style Circuit Studio.\n\n"
-          "Shortcuts:\n"
-          "  Ctrl+Shift+P : Project Manager, Datasheet & Matrix\n"
-          "  Ctrl+Shift+L : MCU Library Explorer & Downloader\n"
-          "  Ctrl+Shift+C : Interactive Circuit & MNA Simulator\n"
-          "  Ctrl+Shift+S : Virtual Sensors & Hardware Bridge\n"
-          "  Ctrl+Shift+D : USB Driver Hub & COM Ports\n"
-          "  F7           : Build / Compile / Assemble\n"
-          "  F5 / Esc     : Run / Stop\n"
-          "  Ctrl+F5      : Reset CPU\n"
-          "  F11 / F10    : Step Into / Step Over\n"
-          "  F9           : Toggle Breakpoint",
-          "About BopCore", MB_OK | MB_ICONINFORMATION);
+          "BopCore v5.3.1 - Universal Microcontroller Emulator, Compiler & "
+          "Circuit Studio\n"
+          "by bopcello  |  MIT License\n\n"
+          "Unified Device & Component Database:\n"
+          "  - 124 built-in MCU architecture families (Tier 1 & 2 live exec)\n"
+          "  - 2,282 STM32 MCU variants & limits\n"
+          "  - 1,928 CMSIS-SVD devices (101,799 peripherals)\n"
+          "  - 1,291 PlatformIO boards\n"
+          "  - 29,104 unified components (20,724 KiCad symbols / 518,400 pins,\n"
+          "    4,243 SPICE models, 29,098 thermal specs, 410 magnetic cores,\n"
+          "    59 OpenPLC targets, 67 power grid types, 1,148 OpenDSS props)\n\n"
+          "Bundled Engine & Toolchain Stack:\n"
+          "  - TinyCC, SDCC, Arduino CLI, ngspice + XSPICE, MNA fallback\n"
+          "  - DX11 + Dear ImGui + imgui-node-editor Circuit Studio\n"
+          "  - .bopproj XML Project Wrapper & SHA-256 firmware cache\n"
+          "  - Any-to-Any Language Transpiler & Host Hardware Bridge\n\n"
+          "Press F1 for the User Manual or Help -> Keyboard Shortcuts.\n"
+          "https://github.com/bopcello/BopCore",
+          "About BopCore v5.3.1", MB_OK | MB_ICONINFORMATION);
       break;
     }
     return 0;
@@ -3299,6 +3886,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR lpCmdLine, int nCmdShow) {
       {FVIRTKEY | FCONTROL | FSHIFT, 'C', ID_PERIPH_CIRCUIT},
       {FVIRTKEY | FCONTROL | FSHIFT, 'S', ID_PERIPH_SENSORS},
       {FVIRTKEY | FCONTROL | FSHIFT, 'D', ID_PERIPH_DRIVERS},
+      {FVIRTKEY, VK_F1, ID_HELP_USER_MANUAL},
   };
   HACCEL hAccel =
       CreateAcceleratorTableA(accels, sizeof(accels) / sizeof(accels[0]));

@@ -27,3 +27,6 @@ Desktop.ini
 # Installers / archives
 *.msi
 *.zip
+
+# Local AI agent docs
+AI_AGENT_MANUAL.md

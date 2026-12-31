@@ -2,7 +2,7 @@
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Product Id="*" Name="BopCore" Language="1033" Version="$(var.Version)" Manufacturer="bopcello" UpgradeCode="6a79504e-1016-495e-ad9f-efac5a35f04c">
     <Package InstallerVersion="500" Compressed="yes" Platform="x64" InstallScope="perMachine" InstallPrivileges="elevated" />
-    <Property Id="MSIFASTINSTALL" Value="7" />
+    <Property Id="MSIFASTINSTALL" Value="6" />
 
     <MajorUpgrade Schedule="afterInstallValidate" AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="mszip" />
