@@ -93,7 +93,9 @@ struct CktStudioState {
   ID3D11DeviceContext *pd3dContext = nullptr;
   IDXGISwapChain *pSwapChain = nullptr;
   ID3D11RenderTargetView *pMainRtv = nullptr;
+  ImGuiContext *imCtx = nullptr;
   ed::EditorContext *edCtx = nullptr;
+  bool isEmbeddedChild = false;
 
   bool done = false;
   bool simRunning = true;
@@ -366,13 +368,37 @@ const char *pinLabelFor(CompType t, int pin) {
   return pin == 0 ? "1" : "2";
 }
 
+void loadCrispStudioFont() {
+  ImGuiIO &io = ImGui::GetIO();
+  ImFontConfig fc;
+  fc.OversampleH = 2;
+  fc.OversampleV = 2;
+  fc.PixelSnapH = false;
+  const char *candidates[] = {
+      "C:\\Windows\\Fonts\\segoeui.ttf",
+      "C:\\Windows\\Fonts\\arial.ttf",
+      "C:\\Windows\\Fonts\\tahoma.ttf",
+  };
+  for (const char *path : candidates) {
+    if (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES) {
+      if (io.Fonts->AddFontFromFileTTF(path, 32.0f, &fc)) {
+        io.FontGlobalScale = 14.0f / 32.0f;
+        return;
+      }
+    }
+  }
+  io.Fonts->AddFontDefault();
+}
+
 LRESULT CALLBACK CktStudioWndProc(HWND hwnd, UINT msg, WPARAM wParam,
                                   LPARAM lParam) {
+  auto *st = reinterpret_cast<CktStudioState *>(
+      GetWindowLongPtrA(hwnd, GWLP_USERDATA));
+  if (st && st->imCtx)
+    ImGui::SetCurrentContext(st->imCtx);
   if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wParam, lParam))
     return true;
 
-  auto *st = reinterpret_cast<CktStudioState *>(
-      GetWindowLongPtrA(hwnd, GWLP_USERDATA));
   switch (msg) {
   case WM_SIZE:
     if (st && st->pd3dDevice && wParam != SIZE_MINIMIZED) {
@@ -383,7 +409,7 @@ LRESULT CALLBACK CktStudioWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     }
     return 0;
   case WM_CLOSE:
-    if (st)
+    if (st && !st->isEmbeddedChild)
       st->done = true;
     return 0;
   }
@@ -1836,7 +1862,8 @@ void showCircuitStudioDialog(HWND parent, HINSTANCE hInst,
   }
 
   IMGUI_CHECKVERSION();
-  ImGui::CreateContext();
+  st.imCtx = ImGui::CreateContext();
+  ImGui::SetCurrentContext(st.imCtx);
   ImGui::StyleColorsLight();
   ImGuiStyle &style = ImGui::GetStyle();
   style.WindowRounding = 4.0f;
@@ -1845,11 +1872,15 @@ void showCircuitStudioDialog(HWND parent, HINSTANCE hInst,
   style.Colors[ImGuiCol_WindowBg] = ImVec4(0.97f, 0.98f, 0.99f, 1.00f);
   style.Colors[ImGuiCol_ChildBg] = ImVec4(1.00f, 1.00f, 1.00f, 1.00f);
   style.Colors[ImGuiCol_Border] = ImVec4(0.82f, 0.85f, 0.90f, 1.00f);
+  loadCrispStudioFont();
   ImGui_ImplWin32_Init(st.hwnd);
   ImGui_ImplDX11_Init(st.pd3dDevice, st.pd3dContext);
 
   ed::Config cfg;
   cfg.SettingsFile = nullptr;
+  cfg.NavigateButtonIndex = 0; // Left-drag on empty canvas pans
+  cfg.SelectButtonIndex = 2;   // Middle-drag draws marquee selection
+  cfg.DragButtonIndex = 0;     // Left-drag on node moves node
   st.edCtx = ed::CreateEditor(&cfg);
 
   if (st.ngspice && st.ngspice->init() && st.sim) {
@@ -1913,6 +1944,191 @@ void showCircuitStudioDialog(HWND parent, HINSTANCE hInst,
   DestroyWindow(st.hwnd);
   EnableWindow(parent, TRUE);
   SetForegroundWindow(parent);
+}
+
+static bool ensureCircuitClassRegistered(HINSTANCE hInst) {
+  static bool reg = false;
+  if (!reg) {
+    WNDCLASSEXA wc{sizeof(wc),
+                   CS_CLASSDC,
+                   CktStudioWndProc,
+                   0,
+                   0,
+                   hInst,
+                   LoadIconA(hInst, MAKEINTRESOURCEA(1)),
+                   LoadCursorA(nullptr, IDC_ARROW),
+                   nullptr,
+                   nullptr,
+                   "BopCoreImGuiCircuitWnd",
+                   LoadIconA(hInst, MAKEINTRESOURCEA(1))};
+    RegisterClassExA(&wc);
+    reg = true;
+  }
+  return true;
+}
+
+HWND createCircuitStudioChild(HWND parent, HINSTANCE hInst,
+                              CircuitSimulator *sim, IMcuEngine *engine,
+                              BridgeManager *bridge, BopProject *project,
+                              NgspiceBackend *ngspice, KeyboardMatrix *matrix,
+                              const std::vector<IMcuEngine *> &extraEngines) {
+  ensureCircuitClassRegistered(hInst);
+  auto *st = new CktStudioState();
+  st->isEmbeddedChild = true;
+  st->sim = sim;
+  st->engine = engine;
+  st->extraEngines = extraEngines;
+  st->bridge = bridge;
+  st->project = project;
+  st->ngspice = ngspice;
+  st->matrix = matrix;
+  std::string mcuId =
+      project ? project->mcuId : (engine ? engine->deviceId() : "");
+  if (!mcuId.empty())
+    st->ds = McuPinDatabase::getDatasheet(mcuId);
+  for (IMcuEngine *ee : extraEngines) {
+    if (ee)
+      st->extraDatasheets.push_back(
+          McuPinDatabase::getDatasheet(ee->deviceId()));
+  }
+
+  st->hwnd = CreateWindowExA(
+      WS_EX_CLIENTEDGE, "BopCoreImGuiCircuitWnd", "",
+      WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, 0, 0, 400, 400,
+      parent, nullptr, hInst, nullptr);
+  if (!st->hwnd) {
+    delete st;
+    return nullptr;
+  }
+  SetWindowLongPtrA(st->hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
+
+  if (!createDeviceD3D(st)) {
+    cleanupDeviceD3D(st);
+    DestroyWindow(st->hwnd);
+    delete st;
+    return nullptr;
+  }
+
+  IMGUI_CHECKVERSION();
+  st->imCtx = ImGui::CreateContext();
+  ImGui::SetCurrentContext(st->imCtx);
+  ImGui::StyleColorsLight();
+  ImGuiStyle &style = ImGui::GetStyle();
+  style.WindowRounding = 4.0f;
+  style.FrameRounding = 3.0f;
+  style.FrameBorderSize = 1.0f;
+  style.Colors[ImGuiCol_WindowBg] = ImVec4(0.97f, 0.98f, 0.99f, 1.00f);
+  style.Colors[ImGuiCol_ChildBg] = ImVec4(1.00f, 1.00f, 1.00f, 1.00f);
+  style.Colors[ImGuiCol_Border] = ImVec4(0.82f, 0.85f, 0.90f, 1.00f);
+  loadCrispStudioFont();
+  ImGui_ImplWin32_Init(st->hwnd);
+  ImGui_ImplDX11_Init(st->pd3dDevice, st->pd3dContext);
+
+  ed::Config cfg;
+  cfg.SettingsFile = nullptr;
+  cfg.NavigateButtonIndex = 0; // Left-drag on empty canvas pans
+  cfg.SelectButtonIndex = 2;   // Middle-drag draws marquee selection
+  cfg.DragButtonIndex = 0;     // Left-drag on node moves node
+  st->edCtx = ed::CreateEditor(&cfg);
+
+  if (st->ngspice && st->ngspice->init() && st->sim) {
+    st->ngspice->loadNetlist(CircuitImporter::exportSpiceNetlist(*st->sim));
+  }
+  if (st->sim && st->probes.empty()) {
+    autoSeedProbes(st);
+  }
+  return st->hwnd;
+}
+
+void tickCircuitStudioChild(HWND hwnd, double dtSeconds) {
+  if (!hwnd || !IsWindow(hwnd) || !IsWindowVisible(hwnd))
+    return;
+  auto *st = reinterpret_cast<CktStudioState *>(
+      GetWindowLongPtrA(hwnd, GWLP_USERDATA));
+  if (!st || !st->imCtx || !st->pd3dDevice)
+    return;
+
+  ImGui::SetCurrentContext(st->imCtx);
+  if (st->simRunning && dtSeconds > 0.0) {
+    double dt = std::min(0.05, dtSeconds);
+    if (st->matrix && st->project && st->project->hidMatrix.enabled &&
+        st->engine) {
+      st->matrix->pollHostKeyboard();
+      st->matrix->applyMatrixSignalsToMcu(st->engine);
+    }
+    if (st->sim) {
+      std::vector<PinBinding> emptyB;
+      std::vector<IMcuEngine *> allEngines;
+      std::vector<McuDatasheet> allDs;
+      if (st->engine) {
+        allEngines.push_back(st->engine);
+        allDs.push_back(st->ds);
+      }
+      for (size_t ei = 0; ei < st->extraEngines.size(); ++ei) {
+        if (!st->extraEngines[ei])
+          continue;
+        allEngines.push_back(st->extraEngines[ei]);
+        allDs.push_back(
+            ei < st->extraDatasheets.size() ? st->extraDatasheets[ei] : st->ds);
+      }
+      if (!allEngines.empty()) {
+        PinRouter::syncStepMulti(
+            allEngines, allDs, *st->sim, st->useNgspice ? st->ngspice : nullptr,
+            st->bridge, dt, st->project ? st->project->circuit.bindings : emptyB);
+      }
+    }
+  }
+  renderStudioFrame(st);
+}
+
+void syncCircuitStudioEngines(HWND hwnd, IMcuEngine *engine,
+                              const std::vector<IMcuEngine *> &extraEngines) {
+  if (!hwnd || !IsWindow(hwnd))
+    return;
+  auto *st = reinterpret_cast<CktStudioState *>(
+      GetWindowLongPtrA(hwnd, GWLP_USERDATA));
+  if (!st)
+    return;
+  st->engine = engine;
+  st->extraEngines = extraEngines;
+  st->ds = engine ? McuPinDatabase::getDatasheet(engine->deviceId())
+                  : McuDatasheet{};
+  st->extraDatasheets.clear();
+  for (IMcuEngine *ee : extraEngines) {
+    if (ee)
+      st->extraDatasheets.push_back(
+          McuPinDatabase::getDatasheet(ee->deviceId()));
+  }
+}
+
+void destroyCircuitStudioChild(HWND hwnd) {
+  if (!hwnd || !IsWindow(hwnd))
+    return;
+  auto *st = reinterpret_cast<CktStudioState *>(
+      GetWindowLongPtrA(hwnd, GWLP_USERDATA));
+  if (!st)
+    return;
+  if (st->project && st->sim) {
+    st->project->circuit.bopcktJson = st->sim->toJson();
+    st->project->circuit.spiceNetlist = CircuitImporter::exportSpiceNetlist(
+        *st->sim, st->project->circuit.bindings);
+  }
+  if (st->imCtx)
+    ImGui::SetCurrentContext(st->imCtx);
+  if (st->edCtx) {
+    ed::DestroyEditor(st->edCtx);
+    st->edCtx = nullptr;
+  }
+  ImGui_ImplDX11_Shutdown();
+  ImGui_ImplWin32_Shutdown();
+  if (st->imCtx) {
+    ImGui::DestroyContext(st->imCtx);
+    st->imCtx = nullptr;
+  }
+  cleanupDeviceD3D(st);
+  SetWindowLongPtrA(hwnd, GWLP_USERDATA, 0);
+  DestroyWindow(hwnd);
+  delete st;
 }
 
 } // namespace bopcore

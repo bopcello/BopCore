@@ -135,6 +135,16 @@ enum {
   ID_VIEW_RESET = 1503,
   ID_VIEW_SAVE = 1504,
   ID_VIEW_RESTORE_SAVED = 1505,
+  ID_VIEW_TOGGLE_LEFT = 1520,
+  ID_VIEW_TOGGLE_EDITOR = 1521,
+  ID_VIEW_TOGGLE_MEMORY = 1522,
+  ID_VIEW_TOGGLE_OUTPUT = 1523,
+  ID_VIEW_TOGGLE_DISASM = 1524,
+  ID_VIEW_TOGGLE_CIRCUIT = 1525,
+  ID_VIEW_TOGGLE_SENSORS = 1526,
+  ID_VIEW_FONT_INC = 1530,
+  ID_VIEW_FONT_DEC = 1531,
+  ID_VIEW_FONT_RESET = 1532,
   ID_HELP_USER_MANUAL = 1506,
   ID_HELP_SHORTCUTS = 1507,
   ID_HELP_RELEASE_NOTES = 1508,
@@ -156,7 +166,6 @@ enum {
   ID_CTRL_STATUSBAR,
   ID_CTRL_TOOLBAR,
   ID_CTRL_LEFT_TABS,
-  ID_CTRL_REG_SUBTABS,
   ID_CTRL_EDITOR_TABS,
   ID_CTRL_WELCOME_CLOSE,
   ID_CTRL_TRACE_FILTER,
@@ -199,9 +208,20 @@ static HWND g_hwndWelcomeClose = nullptr;
 static bool g_showWelcome = true;
 static HWND g_hwndRegView = nullptr;
 static HWND g_hwndLeftTabs = nullptr;
-static HWND g_hwndRegSubTabs = nullptr;
-static int g_leftActiveTab = 0; // 0=Registers, 1=Explorer
-static int g_regSubTab = 0;     // 0=Inspect, 1=Trace (under Registers)
+static int g_leftActiveTab = 1; // 0=Explorer, 1=Registers, 2=History
+static HWND g_hwndCircuitPane = nullptr;
+static HWND g_hwndSensorsPane = nullptr;
+static HMENU g_hViewMenu = nullptr;
+static bool g_showLeftPane = true;
+static bool g_showEditorPane = true;
+static bool g_showMemoryPane = true;
+static bool g_showOutputPane = true;
+static bool g_showDisasmPane = false;   // Hidden by default
+static bool g_showCircuitPane = true;   // Docked right by default
+static bool g_showSensorsPane = false;  // Docked right when toggled on
+static int g_uiFontPt = 9;
+static int g_monoFontPt = 10;
+static constexpr UINT_PTR TIMER_DOCKED = 2;
 static HWND g_hwndTracePane = nullptr;
 static HWND g_hwndTraceFilter = nullptr;
 static HWND g_hwndTraceClearBtn = nullptr;
@@ -845,12 +865,13 @@ enum MainPaneId {
 };
 enum { WM_START_PANE_DRAG = WM_USER + 50 };
 
-static int g_paneOrder[5] = {PANE_REGS, PANE_EDITOR, PANE_DISASM, PANE_OUTPUT,
-                             PANE_MEMORY};
-static int g_leftPaneW = 248;
+static int g_paneOrder[5] = {PANE_REGS, PANE_EDITOR, PANE_DISASM, PANE_MEMORY,
+                             PANE_OUTPUT};
+static int g_leftPaneW = 280;
+static int g_rightPaneW = 430;
 static int g_bottomPaneH = 200;
-static double g_centerSplit = 0.50; // editor vs disassembly
-static double g_bottomSplit = 0.45; // output vs memory
+static double g_centerSplit = 0.55; // editor vs disassembly (when shown)
+static double g_bottomSplit = 0.42; // memory vs build output
 
 enum DragMode {
   DRAG_NONE = 0,
@@ -858,7 +879,8 @@ enum DragMode {
   DRAG_SPLIT_CENTER = 2,
   DRAG_SPLIT_HORIZ = 3,
   DRAG_SPLIT_BOT = 4,
-  DRAG_PANE_SWAP = 5
+  DRAG_PANE_SWAP = 5,
+  DRAG_SPLIT_RIGHT = 6
 };
 static int g_dragMode = DRAG_NONE;
 static int g_dragSourceSlot = -1;
@@ -907,15 +929,15 @@ static void createScaledFonts() {
   if (g_fontMono)
     DeleteObject(g_fontMono);
 
-  g_fontUi = CreateFontA(-MulDiv(9, g_dpi, 72), 0, 0, 0, FW_NORMAL, FALSE,
+  g_fontUi = CreateFontA(-MulDiv(g_uiFontPt, g_dpi, 72), 0, 0, 0, FW_NORMAL, FALSE,
                          FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
                          CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                          DEFAULT_PITCH | FF_SWISS, "Segoe UI");
   g_fontUiBold =
-      CreateFontA(-MulDiv(9, g_dpi, 72), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
+      CreateFontA(-MulDiv(g_uiFontPt, g_dpi, 72), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
                   DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                   CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, "Segoe UI");
-  g_fontMono = CreateFontA(-MulDiv(10, g_dpi, 72), 0, 0, 0, FW_NORMAL, FALSE,
+  g_fontMono = CreateFontA(-MulDiv(g_monoFontPt, g_dpi, 72), 0, 0, 0, FW_NORMAL, FALSE,
                            FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
                            CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                            FIXED_PITCH | FF_MODERN, "Consolas");
@@ -1328,9 +1350,9 @@ static void refreshAllDebugViews(bool ensurePcVisible = true) {
   refreshRegView();
   InvalidateRect(g_hwndDisasm, nullptr, FALSE);
   InvalidateRect(g_hwndMemView, nullptr, FALSE);
-  if (g_leftActiveTab == 0 && g_regSubTab == 1)
+  if (g_leftActiveTab == 2)
     refreshTraceTab(false);
-  else if (g_leftActiveTab == 1 && ensurePcVisible)
+  else if (g_leftActiveTab == 0 && ensurePcVisible)
     refreshExplorerTree();
   syncEditorMarkers();
   updateStatusBar();
@@ -1444,6 +1466,16 @@ static void applyLoadedProject(bool preferCachedBinary = true) {
       g_project.name + " [" + (m ? m->name : g_activeMcuId) + "] - BopCore";
   SetWindowTextA(g_hwndMain, title.c_str());
 
+  if (g_hwndCircuitPane) {
+    std::vector<bopcore::IMcuEngine *> extraPtrs;
+    for (auto &ee : g_extraEngines)
+      extraPtrs.push_back(ee.get());
+    bopcore::syncCircuitStudioEngines(g_hwndCircuitPane, g_engine.get(),
+                                      extraPtrs);
+  }
+  if (g_hwndSensorsPane) {
+    bopcore::refreshSensorPanelFromCircuit(g_hwndSensorsPane);
+  }
   if (preferCachedBinary &&
       bopcore::ProjectManager::isFirmwareCacheValid(g_project)) {
     std::string cacheMsg;
@@ -3078,6 +3110,9 @@ struct MainLayoutRects {
   RECT splitCenter{};
   RECT splitHoriz{};
   RECT splitBot{};
+  RECT splitRight{};
+  RECT rightCircuit{};
+  RECT rightSensors{};
   int tbH = 0;
   int hdrH = 0;
   int gap = 0;
@@ -3086,6 +3121,7 @@ struct MainLayoutRects {
   int botY = 0;
   int centerX = 0;
   int centerW = 0;
+  int mainW = 0;
 };
 
 static MainLayoutRects computeMainLayout(const RECT &rc) {
@@ -3100,39 +3136,116 @@ static MainLayoutRects computeMainLayout(const RECT &rc) {
   int stH = stRc.bottom - stRc.top;
 
   lay.availH = std::max(S(200), static_cast<int>(rc.bottom) - lay.tbH - stH);
-  int maxBotH = std::max(S(80), lay.availH - S(120) - lay.gap);
-  int botH = std::clamp(S(g_bottomPaneH), S(80), maxBotH);
-  lay.topH = lay.availH - botH - lay.gap;
-  lay.botY = lay.tbH + lay.topH + lay.gap;
 
-  int maxLeftW = std::max(S(100), static_cast<int>(rc.right) - S(260));
-  int leftW = std::clamp(S(g_leftPaneW), S(100), maxLeftW);
+  // Reserve docked right column (Circuit Studio and/or I/O Sensors)
+  bool anyRight = (g_showCircuitPane || g_showSensorsPane);
+  int rightW = 0;
+  if (anyRight) {
+    int maxRightW = std::max(S(200), static_cast<int>(rc.right) - S(320));
+    rightW = std::clamp(S(g_rightPaneW), S(200), maxRightW);
+    lay.mainW = std::max(S(200), static_cast<int>(rc.right) - rightW - lay.gap);
+    int rx = lay.mainW + lay.gap;
+    lay.splitRight = {lay.mainW - S(2), lay.tbH, rx + S(2),
+                      lay.tbH + lay.availH};
+    if (g_showCircuitPane && g_showSensorsPane) {
+      int topR = (lay.availH - lay.gap) / 2 + (lay.availH - lay.gap) / 8;
+      lay.rightCircuit = {rx, lay.tbH, rc.right, lay.tbH + topR};
+      lay.rightSensors = {rx, lay.tbH + topR + lay.gap, rc.right,
+                          lay.tbH + lay.availH};
+    } else if (g_showCircuitPane) {
+      lay.rightCircuit = {rx, lay.tbH, rc.right, lay.tbH + lay.availH};
+    } else {
+      lay.rightSensors = {rx, lay.tbH, rc.right, lay.tbH + lay.availH};
+    }
+  } else {
+    lay.mainW = static_cast<int>(rc.right);
+  }
 
-  lay.centerX = leftW + lay.gap;
-  lay.centerW = std::max(S(200), static_cast<int>(rc.right) - lay.centerX);
-  double cs = std::clamp(g_centerSplit, 0.15, 0.85);
-  int edPaneW = static_cast<int>((lay.centerW - lay.gap) * cs);
-  int disX = lay.centerX + edPaneW + lay.gap;
-  int disW = std::max(S(80), static_cast<int>(rc.right) - disX);
+  bool anyBot = (g_showMemoryPane || g_showOutputPane);
+  bool anyTop = (g_showLeftPane || g_showEditorPane || g_showDisasmPane);
+  int botH = 0;
+  if (anyBot && anyTop) {
+    int maxBotH = std::max(S(80), lay.availH - S(120) - lay.gap);
+    botH = std::clamp(S(g_bottomPaneH), S(80), maxBotH);
+    lay.topH = lay.availH - botH - lay.gap;
+    lay.botY = lay.tbH + lay.topH + lay.gap;
+    lay.splitHoriz = {0, lay.tbH + lay.topH - S(2), lay.mainW, lay.botY + S(2)};
+  } else if (anyBot) {
+    botH = lay.availH;
+    lay.topH = 0;
+    lay.botY = lay.tbH;
+  } else {
+    lay.topH = lay.availH;
+    lay.botY = lay.tbH + lay.availH;
+  }
 
-  double bs = std::clamp(g_bottomSplit, 0.15, 0.85);
-  int botLeftW = static_cast<int>((rc.right - lay.gap) * bs);
-  int memX = botLeftW + lay.gap;
-  int memW = std::max(S(80), static_cast<int>(rc.right) - memX);
+  // Top row: left (Explorer|Registers|History), editor, optional disassembly
+  int leftW = 0;
+  if (g_showLeftPane) {
+    bool anyCenter = (g_showEditorPane || g_showDisasmPane);
+    if (anyCenter) {
+      int maxLeftW = std::max(S(100), lay.mainW - S(200));
+      leftW = std::clamp(S(g_leftPaneW), S(100), maxLeftW);
+      lay.centerX = leftW + lay.gap;
+      lay.centerW = std::max(S(120), lay.mainW - lay.centerX);
+      lay.splitLeft = {leftW - S(2), lay.tbH, lay.centerX + S(2),
+                       lay.tbH + lay.topH};
+    } else {
+      leftW = lay.mainW;
+      lay.centerX = lay.mainW;
+      lay.centerW = 0;
+    }
+  } else {
+    lay.centerX = 0;
+    lay.centerW = lay.mainW;
+  }
 
-  lay.slot[0] = {0, lay.tbH, leftW, lay.tbH + lay.topH};
-  lay.slot[1] = {lay.centerX, lay.tbH, lay.centerX + edPaneW,
-                 lay.tbH + lay.topH};
-  lay.slot[2] = {disX, lay.tbH, disX + disW, lay.tbH + lay.topH};
-  lay.slot[3] = {0, lay.botY, botLeftW, lay.botY + botH};
-  lay.slot[4] = {memX, lay.botY, memX + memW, lay.botY + botH};
+  int edPaneW = lay.centerW;
+  int disX = lay.mainW;
+  int disW = 0;
+  if (g_showEditorPane && g_showDisasmPane) {
+    double cs = std::clamp(g_centerSplit, 0.15, 0.85);
+    edPaneW = static_cast<int>((lay.centerW - lay.gap) * cs);
+    disX = lay.centerX + edPaneW + lay.gap;
+    disW = std::max(S(80), lay.mainW - disX);
+    lay.splitCenter = {lay.centerX + edPaneW - S(2), lay.tbH, disX + S(2),
+                       lay.tbH + lay.topH};
+  } else if (g_showDisasmPane) {
+    edPaneW = 0;
+    disX = lay.centerX;
+    disW = lay.centerW;
+  }
 
-  lay.splitLeft = {leftW - S(2), lay.tbH, lay.centerX + S(2),
-                   lay.tbH + lay.topH};
-  lay.splitCenter = {lay.centerX + edPaneW - S(2), lay.tbH, disX + S(2),
-                     lay.tbH + lay.topH};
-  lay.splitHoriz = {0, lay.tbH + lay.topH - S(2), rc.right, lay.botY + S(2)};
-  lay.splitBot = {botLeftW - S(2), lay.botY, memX + S(2), lay.botY + botH};
+  lay.slot[0] = g_showLeftPane
+                    ? RECT{0, lay.tbH, leftW, lay.tbH + lay.topH}
+                    : RECT{0, 0, 0, 0};
+  lay.slot[1] = g_showEditorPane
+                    ? RECT{lay.centerX, lay.tbH, lay.centerX + edPaneW,
+                           lay.tbH + lay.topH}
+                    : RECT{0, 0, 0, 0};
+  lay.slot[2] = g_showDisasmPane
+                    ? RECT{disX, lay.tbH, disX + disW, lay.tbH + lay.topH}
+                    : RECT{0, 0, 0, 0};
+
+  // Bottom row: slot[3] = Memory (bottom-left), slot[4] = Build Output (bottom-center)
+  if (g_showMemoryPane && g_showOutputPane) {
+    double bs = std::clamp(g_bottomSplit, 0.15, 0.85);
+    int botLeftW = static_cast<int>((lay.mainW - lay.gap) * bs);
+    int outX = botLeftW + lay.gap;
+    int outW = std::max(S(80), lay.mainW - outX);
+    lay.slot[3] = {0, lay.botY, botLeftW, lay.botY + botH};
+    lay.slot[4] = {outX, lay.botY, outX + outW, lay.botY + botH};
+    lay.splitBot = {botLeftW - S(2), lay.botY, outX + S(2), lay.botY + botH};
+  } else if (g_showMemoryPane) {
+    lay.slot[3] = {0, lay.botY, lay.mainW, lay.botY + botH};
+    lay.slot[4] = {0, 0, 0, 0};
+  } else if (g_showOutputPane) {
+    lay.slot[3] = {0, 0, 0, 0};
+    lay.slot[4] = {0, lay.botY, lay.mainW, lay.botY + botH};
+  } else {
+    lay.slot[3] = {0, 0, 0, 0};
+    lay.slot[4] = {0, 0, 0, 0};
+  }
   return lay;
 }
 
@@ -3540,37 +3653,80 @@ static LRESULT CALLBACK TracePaneProc(HWND hwnd, UINT msg, WPARAM wParam,
   return DefWindowProcA(hwnd, msg, wParam, lParam);
 }
 
-static void switchRegSubTab(int idx) {
-  g_regSubTab = std::clamp(idx, 0, 1);
-  if (g_hwndRegSubTabs)
-    TabCtrl_SetCurSel(g_hwndRegSubTabs, g_regSubTab);
-  const bool showRegs = (g_leftActiveTab == 0);
-  ShowWindow(g_hwndRegView, (showRegs && g_regSubTab == 0) ? SW_SHOW : SW_HIDE);
-  ShowWindow(g_hwndTracePane, (showRegs && g_regSubTab == 1) ? SW_SHOW : SW_HIDE);
-  if (showRegs && g_regSubTab == 0)
-    refreshRegView();
-  else if (showRegs && g_regSubTab == 1)
-    refreshTraceTab(true);
-}
-
 static void switchLeftTab(int idx) {
-  g_leftActiveTab = std::clamp(idx, 0, 1);
+  g_leftActiveTab = std::clamp(idx, 0, 2);
   if (g_hwndLeftTabs)
     TabCtrl_SetCurSel(g_hwndLeftTabs, g_leftActiveTab);
-  const bool showRegs = (g_leftActiveTab == 0);
-  if (g_hwndRegSubTabs)
-    ShowWindow(g_hwndRegSubTabs, showRegs ? SW_SHOW : SW_HIDE);
-  ShowWindow(g_hwndRegView, (showRegs && g_regSubTab == 0) ? SW_SHOW : SW_HIDE);
-  ShowWindow(g_hwndTracePane, (showRegs && g_regSubTab == 1) ? SW_SHOW : SW_HIDE);
-  ShowWindow(g_hwndExplorerTree, g_leftActiveTab == 1 ? SW_SHOW : SW_HIDE);
-  if (showRegs && g_regSubTab == 0)
+  const bool showExp = g_showLeftPane && (g_leftActiveTab == 0);
+  const bool showReg = g_showLeftPane && (g_leftActiveTab == 1);
+  const bool showHis = g_showLeftPane && (g_leftActiveTab == 2);
+  if (g_hwndExplorerTree)
+    ShowWindow(g_hwndExplorerTree, showExp ? SW_SHOW : SW_HIDE);
+  if (g_hwndRegView)
+    ShowWindow(g_hwndRegView, showReg ? SW_SHOW : SW_HIDE);
+  if (g_hwndTracePane)
+    ShowWindow(g_hwndTracePane, showHis ? SW_SHOW : SW_HIDE);
+  if (showReg)
     refreshRegView();
-  else if (showRegs && g_regSubTab == 1)
+  else if (showHis)
     refreshTraceTab(true);
-  else if (g_leftActiveTab == 1)
+  else if (showExp)
     refreshExplorerTree();
   if (g_hwndMain)
     InvalidateRect(g_hwndMain, nullptr, FALSE);
+}
+
+static void syncViewMenuChecks() {
+  if (!g_hViewMenu)
+    return;
+  auto chk = [&](UINT id, bool on) {
+    CheckMenuItem(g_hViewMenu, id,
+                  MF_BYCOMMAND | (on ? MF_CHECKED : MF_UNCHECKED));
+  };
+  chk(ID_VIEW_TOGGLE_LEFT, g_showLeftPane);
+  chk(ID_VIEW_TOGGLE_EDITOR, g_showEditorPane);
+  chk(ID_VIEW_TOGGLE_MEMORY, g_showMemoryPane);
+  chk(ID_VIEW_TOGGLE_OUTPUT, g_showOutputPane);
+  chk(ID_VIEW_TOGGLE_DISASM, g_showDisasmPane);
+  chk(ID_VIEW_TOGGLE_CIRCUIT, g_showCircuitPane);
+  chk(ID_VIEW_TOGGLE_SENSORS, g_showSensorsPane);
+}
+
+static void layoutChildren();
+static void applyFontSize(int uiPt, int monoPt) {
+  g_uiFontPt = std::clamp(uiPt, 7, 20);
+  g_monoFontPt = std::clamp(monoPt, 7, 24);
+  createScaledFonts();
+  auto setUi = [](HWND h) {
+    if (h)
+      SendMessageA(h, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+  };
+  auto setMono = [](HWND h) {
+    if (h)
+      SendMessageA(h, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontMono), TRUE);
+  };
+  setUi(g_hwndLeftTabs);
+  setUi(g_hwndExplorerTree);
+  setUi(g_hwndEditorTabs);
+  setUi(g_hwndWelcomeText);
+  setUi(g_hwndWelcomeClose);
+  setUi(g_hwndStatus);
+  setUi(g_hwndTraceFilter);
+  setUi(g_hwndTraceClearBtn);
+  setUi(g_hwndTraceCopyBtn);
+  setUi(g_hwndTraceInfo);
+  setUi(g_hwndMemAddr);
+  setUi(g_hwndMemGo);
+  setMono(g_hwndRegView);
+  setMono(g_hwndTraceList);
+  setMono(g_hwndOutput);
+  if (g_hwndSensorsPane)
+    bopcore::setSensorPanelFont(g_hwndSensorsPane, g_fontUi, g_fontMono);
+  if (g_hwndEditor) {
+    sci(SCI_STYLESETSIZE, STYLE_DEFAULT, g_monoFontPt);
+    sci(SCI_STYLESETSIZE, STYLE_LINENUMBER, std::max(7, g_monoFontPt - 1));
+  }
+  layoutChildren();
 }
 
 // VS Code-style multi-file editor tab bar
@@ -3720,12 +3876,11 @@ static void layoutChildren() {
   MainLayoutRects lay = computeMainLayout(rc);
   const int hdrH = lay.hdrH;
   const int tabBarH = S(24);
-  const int subTabH = S(22);
   const int edTabH = S(24);
   const int welcomeH = g_showWelcome ? S(24) : 0;
   const UINT swpFlags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS;
 
-  HDWP hdwp = BeginDeferWindowPos(16);
+  HDWP hdwp = BeginDeferWindowPos(20);
   auto moveWin = [&](HWND h, int x, int y, int w, int ht) {
     if (!h)
       return;
@@ -3735,21 +3890,41 @@ static void layoutChildren() {
       SetWindowPos(h, nullptr, x, y, w, ht, swpFlags);
   };
 
+  auto showPane = [&](HWND h, bool vis) {
+    if (h)
+      ShowWindow(h, vis ? SW_SHOW : SW_HIDE);
+  };
+
+  showPane(g_hwndLeftTabs, g_showLeftPane);
+  showPane(g_hwndExplorerTree, g_showLeftPane && g_leftActiveTab == 0);
+  showPane(g_hwndRegView, g_showLeftPane && g_leftActiveTab == 1);
+  showPane(g_hwndTracePane, g_showLeftPane && g_leftActiveTab == 2);
+  showPane(g_hwndEditorTabs, g_showEditorPane);
+  showPane(g_hwndWelcomeText, g_showEditorPane && g_showWelcome);
+  showPane(g_hwndWelcomeClose, g_showEditorPane && g_showWelcome);
+  showPane(g_hwndEditor, g_showEditorPane);
+  showPane(g_hwndDisasm, g_showDisasmPane);
+  showPane(g_hwndOutput, g_showOutputPane);
+  showPane(g_hwndMemView, g_showMemoryPane);
+  showPane(g_hwndMemAddr, g_showMemoryPane);
+  showPane(g_hwndMemGo, g_showMemoryPane);
+  showPane(g_hwndCircuitPane, g_showCircuitPane);
+  showPane(g_hwndSensorsPane, g_showSensorsPane);
+
   for (int s = 0; s < 5; ++s) {
     RECT r = lay.slot[s];
+    if (r.right <= r.left || r.bottom <= r.top)
+      continue;
     int w = std::max(S(40), static_cast<int>(r.right - r.left));
     int h = std::max(S(40), static_cast<int>(r.bottom - r.top));
     switch (g_paneOrder[s]) {
     case PANE_REGS: {
-      int topY = r.top + hdrH;
-      int bodyH = std::max(S(20), h - hdrH - tabBarH);
+      int topY = r.top;
+      int bodyH = std::max(S(20), h - tabBarH);
       moveWin(g_hwndLeftTabs, r.left, topY, w, tabBarH);
-      moveWin(g_hwndRegSubTabs, r.left, topY + tabBarH, w, subTabH);
-      int regBodyY = topY + tabBarH + subTabH;
-      int regBodyH = std::max(S(20), bodyH - subTabH);
-      moveWin(g_hwndRegView, r.left, regBodyY, w, regBodyH);
-      moveWin(g_hwndTracePane, r.left, regBodyY, w, regBodyH);
       moveWin(g_hwndExplorerTree, r.left, topY + tabBarH, w, bodyH);
+      moveWin(g_hwndRegView, r.left, topY + tabBarH, w, bodyH);
+      moveWin(g_hwndTracePane, r.left, topY + tabBarH, w, bodyH);
       break;
     }
     case PANE_EDITOR: {
@@ -3782,6 +3957,18 @@ static void layoutChildren() {
       moveWin(g_hwndMemGo, r.left + S(182), r.top + hdrH + S(2), S(40), S(22));
       break;
     }
+  }
+  if (g_showCircuitPane && g_hwndCircuitPane) {
+    RECT r = lay.rightCircuit;
+    moveWin(g_hwndCircuitPane, r.left, r.top + hdrH,
+            std::max(S(80), static_cast<int>(r.right - r.left)),
+            std::max(S(80), static_cast<int>(r.bottom - r.top) - hdrH));
+  }
+  if (g_showSensorsPane && g_hwndSensorsPane) {
+    RECT r = lay.rightSensors;
+    moveWin(g_hwndSensorsPane, r.left, r.top + hdrH,
+            std::max(S(80), static_cast<int>(r.right - r.left)),
+            std::max(S(80), static_cast<int>(r.bottom - r.top) - hdrH));
   }
   if (hdwp)
     EndDeferWindowPos(hdwp);
@@ -3918,11 +4105,28 @@ static void createMenuBar(HWND hwnd) {
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hLib), "&Library");
 
   HMENU hView = CreatePopupMenu();
+  g_hViewMenu = hView;
+  AppendMenuA(hView, MF_STRING, ID_VIEW_TOGGLE_LEFT,
+              "&Explorer / Registers / History");
+  AppendMenuA(hView, MF_STRING, ID_VIEW_TOGGLE_EDITOR, "Edi&tor");
+  AppendMenuA(hView, MF_STRING, ID_VIEW_TOGGLE_MEMORY, "&Memory");
+  AppendMenuA(hView, MF_STRING, ID_VIEW_TOGGLE_OUTPUT, "&Build Output");
+  AppendMenuA(hView, MF_STRING, ID_VIEW_TOGGLE_DISASM, "&Disassembly");
+  AppendMenuA(hView, MF_STRING, ID_VIEW_TOGGLE_CIRCUIT, "&Circuit Studio");
+  AppendMenuA(hView, MF_STRING, ID_VIEW_TOGGLE_SENSORS, "I/O &Sensors");
+  AppendMenuA(hView, MF_SEPARATOR, 0, nullptr);
+  HMENU hFont = CreatePopupMenu();
+  AppendMenuA(hFont, MF_STRING, ID_VIEW_FONT_INC, "&Increase Font Size\tCtrl+=");
+  AppendMenuA(hFont, MF_STRING, ID_VIEW_FONT_DEC, "&Decrease Font Size\tCtrl+-");
+  AppendMenuA(hFont, MF_STRING, ID_VIEW_FONT_RESET, "&Reset Font Size\tCtrl+0");
+  AppendMenuA(hView, MF_POPUP, reinterpret_cast<UINT_PTR>(hFont), "&Font Size");
+  AppendMenuA(hView, MF_SEPARATOR, 0, nullptr);
   AppendMenuA(hView, MF_STRING, ID_VIEW_SAVE, "&Save Current View");
   AppendMenuA(hView, MF_STRING, ID_VIEW_RESTORE_SAVED, "&Restore Saved View");
   AppendMenuA(hView, MF_SEPARATOR, 0, nullptr);
   AppendMenuA(hView, MF_STRING, ID_VIEW_RESET, "Restore &Default View");
   AppendMenuA(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hView), "&View");
+  syncViewMenuChecks();
 
   HMENU hHelp = CreatePopupMenu();
   AppendMenuA(hHelp, MF_STRING, ID_HELP_USER_MANUAL, "&User Manual...\tF1");
@@ -4203,9 +4407,15 @@ static bool saveCurrentViewToStorage() {
     return false;
   }
   char buf[256];
-  std::snprintf(buf, sizeof(buf), "%d,%d,%.6f,%.6f,%d,%d,%d,%d,%d", g_leftPaneW,
-                g_bottomPaneH, g_centerSplit, g_bottomSplit, g_paneOrder[0],
-                g_paneOrder[1], g_paneOrder[2], g_paneOrder[3], g_paneOrder[4]);
+  std::snprintf(buf, sizeof(buf),
+                "%d,%d,%.6f,%.6f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+                g_leftPaneW, g_bottomPaneH, g_centerSplit, g_bottomSplit,
+                g_paneOrder[0], g_paneOrder[1], g_paneOrder[2], g_paneOrder[3],
+                g_paneOrder[4], g_rightPaneW, g_showLeftPane ? 1 : 0,
+                g_showEditorPane ? 1 : 0, g_showMemoryPane ? 1 : 0,
+                g_showOutputPane ? 1 : 0, g_showDisasmPane ? 1 : 0,
+                g_showCircuitPane ? 1 : 0, g_showSensorsPane ? 1 : 0,
+                g_uiFontPt, g_monoFontPt);
   LONG res = RegSetValueExA(hKey, "SavedView", 0, REG_SZ,
                             reinterpret_cast<const BYTE *>(buf),
                             static_cast<DWORD>(std::strlen(buf) + 1));
@@ -4228,11 +4438,16 @@ static bool loadSavedViewFromStorage(bool relayout = true) {
   if (res != ERROR_SUCCESS || type != REG_SZ)
     return false;
 
-  int lw = 248, bh = 200;
-  double cs = 0.50, bs = 0.45;
-  int ord[5] = {0, 1, 2, 3, 4};
-  if (std::sscanf(buf, "%d,%d,%lf,%lf,%d,%d,%d,%d,%d", &lw, &bh, &cs, &bs,
-                  &ord[0], &ord[1], &ord[2], &ord[3], &ord[4]) != 9) {
+  int lw = 280, bh = 200, rw = 430;
+  double cs = 0.55, bs = 0.42;
+  int ord[5] = {0, 1, 2, 4, 3};
+  int sl = 1, se = 1, sm = 1, so = 1, sd = 0, sc = 1, ss = 0;
+  int uPt = 9, mPt = 10;
+  int got = std::sscanf(
+      buf, "%d,%d,%lf,%lf,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", &lw,
+      &bh, &cs, &bs, &ord[0], &ord[1], &ord[2], &ord[3], &ord[4], &rw, &sl, &se,
+      &sm, &so, &sd, &sc, &ss, &uPt, &mPt);
+  if (got < 9) {
     return false;
   }
   bool seen[5] = {};
@@ -4247,6 +4462,21 @@ static bool loadSavedViewFromStorage(bool relayout = true) {
   g_bottomSplit = std::clamp(bs, 0.15, 0.85);
   for (int i = 0; i < 5; ++i)
     g_paneOrder[i] = ord[i];
+  if (got >= 17) {
+    g_rightPaneW = std::clamp(rw, 200, 1200);
+    g_showLeftPane = (sl != 0);
+    g_showEditorPane = (se != 0);
+    g_showMemoryPane = (sm != 0);
+    g_showOutputPane = (so != 0);
+    g_showDisasmPane = (sd != 0);
+    g_showCircuitPane = (sc != 0);
+    g_showSensorsPane = (ss != 0);
+  }
+  if (got >= 19) {
+    g_uiFontPt = std::clamp(uPt, 7, 20);
+    g_monoFontPt = std::clamp(mPt, 7, 24);
+  }
+  syncViewMenuChecks();
   if (relayout)
     layoutChildren();
   return true;
@@ -4426,26 +4656,13 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     {
       TCITEMA ti{};
       ti.mask = TCIF_TEXT;
-      ti.pszText = const_cast<char *>("Registers");
-      TabCtrl_InsertItem(g_hwndLeftTabs, 0, &ti);
       ti.pszText = const_cast<char *>("Explorer");
+      TabCtrl_InsertItem(g_hwndLeftTabs, 0, &ti);
+      ti.pszText = const_cast<char *>("Registers");
       TabCtrl_InsertItem(g_hwndLeftTabs, 1, &ti);
-    }
-
-    g_hwndRegSubTabs = CreateWindowExA(
-        0, WC_TABCONTROLA, "",
-        WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_TABS | TCS_FOCUSNEVER,
-        0, 0, 0, 0, hwnd, reinterpret_cast<HMENU>(ID_CTRL_REG_SUBTABS), g_hInst,
-        nullptr);
-    SendMessageA(g_hwndRegSubTabs, WM_SETFONT,
-                 reinterpret_cast<WPARAM>(g_fontUi), TRUE);
-    {
-      TCITEMA ti{};
-      ti.mask = TCIF_TEXT;
-      ti.pszText = const_cast<char *>("Inspect");
-      TabCtrl_InsertItem(g_hwndRegSubTabs, 0, &ti);
-      ti.pszText = const_cast<char *>("Trace");
-      TabCtrl_InsertItem(g_hwndRegSubTabs, 1, &ti);
+      ti.pszText = const_cast<char *>("History");
+      TabCtrl_InsertItem(g_hwndLeftTabs, 2, &ti);
+      TabCtrl_SetCurSel(g_hwndLeftTabs, g_leftActiveTab);
     }
 
     g_hwndEditorTabs = CreateWindowExA(
@@ -4628,7 +4845,19 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     g_project = bopcore::BopProject{};
     g_engine.reset();
 
+    // Create docked Circuit Studio right-hand panel (no floating panels in default view)
+    if (g_showCircuitPane && !g_hwndCircuitPane) {
+      std::vector<bopcore::IMcuEngine *> extraPtrs;
+      for (auto &ee : g_extraEngines)
+        extraPtrs.push_back(ee.get());
+      g_hwndCircuitPane = bopcore::createCircuitStudioChild(
+          hwnd, g_hInst, &g_circuitSim, g_engine.get(), &g_bridge, &g_project,
+          &g_ngspice, &g_matrix, extraPtrs);
+    }
+    SetTimer(hwnd, TIMER_DOCKED, 50, nullptr);
+
     loadSavedViewFromStorage(false);
+    syncViewMenuChecks();
     initHoverTooltips(hwnd);
 
     if (!g_startupFilePath.empty()) {
@@ -4688,19 +4917,25 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
 
     for (int s = 0; s < 5; ++s) {
       RECT r = lay.slot[s];
+      if (r.right <= r.left || r.bottom <= r.top)
+        continue;
       RECT hdr = {r.left, r.top, r.right, r.top + lay.hdrH};
-      if (g_paneOrder[s] == PANE_REGS) {
-        drawKeilPaneHeader(hdc, hdr,
-                           g_leftActiveTab == 0
-                               ? (g_running ? "Registers"
-                                            : "Registers (click to edit)")
-                               : "Explorer");
-      } else if (g_paneOrder[s] == PANE_EDITOR) {
+      if (g_paneOrder[s] == PANE_EDITOR) {
         drawKeilPaneHeader(
             hdc, hdr, g_currentFile.empty() ? "Editor" : g_currentFile.c_str());
       } else if (g_paneOrder[s] == PANE_OUTPUT) {
         drawKeilPaneHeader(hdc, hdr, "Build Output");
       }
+    }
+    if (g_showCircuitPane && lay.rightCircuit.right > lay.rightCircuit.left) {
+      RECT hdr = {lay.rightCircuit.left, lay.rightCircuit.top,
+                  lay.rightCircuit.right, lay.rightCircuit.top + lay.hdrH};
+      drawKeilPaneHeader(hdc, hdr, "Circuit Simulator");
+    }
+    if (g_showSensorsPane && lay.rightSensors.right > lay.rightSensors.left) {
+      RECT hdr = {lay.rightSensors.left, lay.rightSensors.top,
+                  lay.rightSensors.right, lay.rightSensors.top + lay.hdrH};
+      drawKeilPaneHeader(hdc, hdr, "I/O Sensors");
     }
 
     EndPaint(hwnd, &ps);
@@ -4730,7 +4965,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       GetClientRect(hwnd, &rc);
       MainLayoutRects lay = computeMainLayout(rc);
       if (PtInRect(&lay.splitLeft, pt) || PtInRect(&lay.splitCenter, pt) ||
-          PtInRect(&lay.splitBot, pt)) {
+          PtInRect(&lay.splitBot, pt) || PtInRect(&lay.splitRight, pt)) {
         SetCursor(LoadCursorA(nullptr, IDC_SIZEWE));
         return TRUE;
       }
@@ -4765,6 +5000,11 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     }
     if (PtInRect(&lay.splitBot, pt)) {
       g_dragMode = DRAG_SPLIT_BOT;
+      SetCapture(hwnd);
+      return 0;
+    }
+    if (PtInRect(&lay.splitRight, pt)) {
+      g_dragMode = DRAG_SPLIT_RIGHT;
       SetCapture(hwnd);
       return 0;
     }
@@ -4803,8 +5043,12 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       g_bottomPaneH = std::max(80, (newBotH * 96) / g_dpi);
       layoutChildren();
     } else if (g_dragMode == DRAG_SPLIT_BOT) {
-      int avail = std::max(1, static_cast<int>(rc.right) - lay.gap);
+      int avail = std::max(1, lay.mainW - lay.gap);
       g_bottomSplit = std::clamp(static_cast<double>(pt.x) / avail, 0.15, 0.85);
+      layoutChildren();
+    } else if (g_dragMode == DRAG_SPLIT_RIGHT) {
+      int newRightW = static_cast<int>(rc.right) - static_cast<int>(pt.x);
+      g_rightPaneW = std::max(200, (newRightW * 96) / g_dpi);
       layoutChildren();
     } else if (g_dragMode == DRAG_PANE_SWAP) {
       SetCursor(LoadCursorA(nullptr, IDC_SIZEALL));
@@ -4845,6 +5089,13 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     return 0;
 
   case WM_TIMER:
+    if (wParam == TIMER_DOCKED) {
+      if (g_showCircuitPane && g_hwndCircuitPane)
+        bopcore::tickCircuitStudioChild(g_hwndCircuitPane, 0.05);
+      if (g_showSensorsPane && g_hwndSensorsPane)
+        bopcore::tickSensorPanelChild(g_hwndSensorsPane, 0.05);
+      return 0;
+    }
     if (wParam == TIMER_RUN && g_running && g_engine) {
       auto now = std::chrono::steady_clock::now();
       double dtSec = std::chrono::duration<double>(now - g_lastRunTick).count();
@@ -4971,11 +5222,6 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     if (nm && nm->hwndFrom == g_hwndLeftTabs && nm->code == TCN_SELCHANGE) {
       int sel = TabCtrl_GetCurSel(g_hwndLeftTabs);
       switchLeftTab(sel);
-      return 0;
-    }
-    if (nm && nm->hwndFrom == g_hwndRegSubTabs && nm->code == TCN_SELCHANGE) {
-      int sel = TabCtrl_GetCurSel(g_hwndRegSubTabs);
-      switchRegSubTab(sel);
       return 0;
     }
     if (nm && nm->hwndFrom == g_hwndRegView) {
@@ -5613,19 +5859,30 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       SetWindowTextA(g_hwndMemAddr, "0xE0100000");
       InvalidateRect(g_hwndMemView, nullptr, FALSE);
       break;
-    case ID_PERIPH_CIRCUIT: {
-      std::vector<bopcore::IMcuEngine *> extraPtrs;
-      for (auto &ee : g_extraEngines)
-        extraPtrs.push_back(ee.get());
-      bopcore::showCircuitStudioDialog(hwnd, g_hInst, &g_circuitSim,
-                                       g_engine.get(), &g_bridge, &g_project,
-                                       &g_ngspice, &g_matrix, extraPtrs);
-      refreshAllDebugViews(false);
+    case ID_PERIPH_CIRCUIT:
+      g_showCircuitPane = true;
+      if (!g_hwndCircuitPane) {
+        std::vector<bopcore::IMcuEngine *> extraPtrs;
+        for (auto &ee : g_extraEngines)
+          extraPtrs.push_back(ee.get());
+        g_hwndCircuitPane = bopcore::createCircuitStudioChild(
+            hwnd, g_hInst, &g_circuitSim, g_engine.get(), &g_bridge, &g_project,
+            &g_ngspice, &g_matrix, extraPtrs);
+      }
+      syncViewMenuChecks();
+      layoutChildren();
       break;
-    }
     case ID_PERIPH_SENSORS:
-      bopcore::showSensorBridgeDialog(hwnd, g_hInst, &g_bridge);
-      refreshAllDebugViews(false);
+      g_showSensorsPane = true;
+      if (!g_hwndSensorsPane) {
+        g_hwndSensorsPane = bopcore::createSensorPanelChild(
+            hwnd, g_hInst, &g_bridge, &g_circuitSim);
+        bopcore::setSensorPanelFont(g_hwndSensorsPane, g_fontUi, g_fontMono);
+      } else {
+        bopcore::refreshSensorPanelFromCircuit(g_hwndSensorsPane);
+      }
+      syncViewMenuChecks();
+      layoutChildren();
       break;
     case ID_PERIPH_DRIVERS:
       bopcore::showDriverHubDialog(hwnd, g_hInst);
@@ -5788,13 +6045,84 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       }
       break;
 
+    case ID_VIEW_TOGGLE_LEFT:
+      g_showLeftPane = !g_showLeftPane;
+      syncViewMenuChecks();
+      layoutChildren();
+      break;
+    case ID_VIEW_TOGGLE_EDITOR:
+      g_showEditorPane = !g_showEditorPane;
+      syncViewMenuChecks();
+      layoutChildren();
+      break;
+    case ID_VIEW_TOGGLE_MEMORY:
+      g_showMemoryPane = !g_showMemoryPane;
+      syncViewMenuChecks();
+      layoutChildren();
+      break;
+    case ID_VIEW_TOGGLE_OUTPUT:
+      g_showOutputPane = !g_showOutputPane;
+      syncViewMenuChecks();
+      layoutChildren();
+      break;
+    case ID_VIEW_TOGGLE_DISASM:
+      g_showDisasmPane = !g_showDisasmPane;
+      syncViewMenuChecks();
+      layoutChildren();
+      break;
+    case ID_VIEW_TOGGLE_CIRCUIT:
+      g_showCircuitPane = !g_showCircuitPane;
+      if (g_showCircuitPane && !g_hwndCircuitPane) {
+        std::vector<bopcore::IMcuEngine *> extraPtrs;
+        for (auto &ee : g_extraEngines)
+          extraPtrs.push_back(ee.get());
+        g_hwndCircuitPane = bopcore::createCircuitStudioChild(
+            hwnd, g_hInst, &g_circuitSim, g_engine.get(), &g_bridge, &g_project,
+            &g_ngspice, &g_matrix, extraPtrs);
+      }
+      syncViewMenuChecks();
+      layoutChildren();
+      break;
+    case ID_VIEW_TOGGLE_SENSORS:
+      g_showSensorsPane = !g_showSensorsPane;
+      if (g_showSensorsPane && !g_hwndSensorsPane) {
+        g_hwndSensorsPane = bopcore::createSensorPanelChild(
+            hwnd, g_hInst, &g_bridge, &g_circuitSim);
+        bopcore::setSensorPanelFont(g_hwndSensorsPane, g_fontUi, g_fontMono);
+      } else if (g_showSensorsPane) {
+        bopcore::refreshSensorPanelFromCircuit(g_hwndSensorsPane);
+      }
+      syncViewMenuChecks();
+      layoutChildren();
+      break;
+    case ID_VIEW_FONT_INC:
+      applyFontSize(g_uiFontPt + 1, g_monoFontPt + 1);
+      break;
+    case ID_VIEW_FONT_DEC:
+      applyFontSize(g_uiFontPt - 1, g_monoFontPt - 1);
+      break;
+    case ID_VIEW_FONT_RESET:
+      applyFontSize(9, 10);
+      break;
     case ID_VIEW_RESET:
-      g_leftPaneW = 248;
+      g_leftPaneW = 280;
+      g_rightPaneW = 430;
       g_bottomPaneH = 200;
-      g_centerSplit = 0.50;
-      g_bottomSplit = 0.45;
-      for (int i = 0; i < 5; ++i)
-        g_paneOrder[i] = i;
+      g_centerSplit = 0.55;
+      g_bottomSplit = 0.42;
+      g_paneOrder[0] = PANE_REGS;
+      g_paneOrder[1] = PANE_EDITOR;
+      g_paneOrder[2] = PANE_DISASM;
+      g_paneOrder[3] = PANE_MEMORY;
+      g_paneOrder[4] = PANE_OUTPUT;
+      g_showLeftPane = true;
+      g_showEditorPane = true;
+      g_showMemoryPane = true;
+      g_showOutputPane = true;
+      g_showDisasmPane = false;
+      g_showCircuitPane = true;
+      g_showSensorsPane = false;
+      syncViewMenuChecks();
       layoutChildren();
       appendOutput("[View] Restored default pane layout.\r\n");
       break;
@@ -5899,6 +6227,15 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
   }
 
   case WM_DESTROY:
+    KillTimer(hwnd, TIMER_DOCKED);
+    if (g_hwndCircuitPane) {
+      bopcore::destroyCircuitStudioChild(g_hwndCircuitPane);
+      g_hwndCircuitPane = nullptr;
+    }
+    if (g_hwndSensorsPane) {
+      bopcore::destroySensorPanelChild(g_hwndSensorsPane);
+      g_hwndSensorsPane = nullptr;
+    }
     PostQuitMessage(0);
     return 0;
   }

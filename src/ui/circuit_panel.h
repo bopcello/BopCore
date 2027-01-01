@@ -19,4 +19,16 @@ void showCircuitStudioDialog(HWND parent, HINSTANCE hInst,
                              KeyboardMatrix *matrix = nullptr,
                              const std::vector<IMcuEngine *> &extraEngines = {});
 
+HWND createCircuitStudioChild(HWND parent, HINSTANCE hInst,
+                              CircuitSimulator *sim, IMcuEngine *engine,
+                              BridgeManager *bridge,
+                              BopProject *project = nullptr,
+                              NgspiceBackend *ngspice = nullptr,
+                              KeyboardMatrix *matrix = nullptr,
+                              const std::vector<IMcuEngine *> &extraEngines = {});
+void tickCircuitStudioChild(HWND hwnd, double dtSeconds);
+void syncCircuitStudioEngines(HWND hwnd, IMcuEngine *engine,
+                              const std::vector<IMcuEngine *> &extraEngines = {});
+void destroyCircuitStudioChild(HWND hwnd);
+
 } // namespace bopcore

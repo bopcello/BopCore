@@ -3633,9 +3633,12 @@ ed::EditorAction::AcceptResult ed::NavigateAction::Accept(const Control& control
     if (m_IsActive)
         return False;
 
-    // A drag that enters the editor from another window was pressed on nothing of the editor's.
-    const auto isPressedOnEditor = control.BackgroundActive || control.ActiveObject != nullptr;
-    if (Editor->CanAcceptUserInput() && isPressedOnEditor && ImGui::IsMouseDragging(Editor->GetConfig().NavigateButtonIndex, 0.0f))
+    // When NavigateButtonIndex shares the left button with DragButtonIndex, only pan from empty background.
+    const auto navBtn = Editor->GetConfig().NavigateButtonIndex;
+    const auto isPressedOnEditor = (navBtn == Editor->GetConfig().DragButtonIndex)
+                                       ? (control.BackgroundActive && control.ActiveObject == nullptr)
+                                       : (control.BackgroundActive || control.ActiveObject != nullptr);
+    if (Editor->CanAcceptUserInput() && isPressedOnEditor && ImGui::IsMouseDragging(navBtn, 0.0f))
     {
         m_Animation.Stop();
 
