@@ -156,6 +156,9 @@ enum {
   ID_CTRL_STATUSBAR,
   ID_CTRL_TOOLBAR,
   ID_CTRL_LEFT_TABS,
+  ID_CTRL_REG_SUBTABS,
+  ID_CTRL_EDITOR_TABS,
+  ID_CTRL_WELCOME_CLOSE,
   ID_CTRL_TRACE_FILTER,
   ID_CTRL_TRACE_CLEAR,
   ID_CTRL_TRACE_COPY,
@@ -177,7 +180,7 @@ enum EditorLang {
   LANG_TEXT = 7
 };
 
-static std::string g_activeMcuId = "lpc2148";
+static std::string g_activeMcuId;
 
 static constexpr int MARK_BREAKPOINT = 0;
 static constexpr int MARK_PC_ARROW = 1;
@@ -190,9 +193,15 @@ static HINSTANCE g_hInst = nullptr;
 static HWND g_hwndMain = nullptr;
 static HWND g_hwndStatus = nullptr;
 static HWND g_hwndEditor = nullptr;
+static HWND g_hwndEditorTabs = nullptr;
+static HWND g_hwndWelcomeText = nullptr;
+static HWND g_hwndWelcomeClose = nullptr;
+static bool g_showWelcome = true;
 static HWND g_hwndRegView = nullptr;
 static HWND g_hwndLeftTabs = nullptr;
-static int g_leftActiveTab = 0; // 0=Registers, 1=Trace, 2=Explorer
+static HWND g_hwndRegSubTabs = nullptr;
+static int g_leftActiveTab = 0; // 0=Registers, 1=Explorer
+static int g_regSubTab = 0;     // 0=Inspect, 1=Trace (under Registers)
 static HWND g_hwndTracePane = nullptr;
 static HWND g_hwndTraceFilter = nullptr;
 static HWND g_hwndTraceClearBtn = nullptr;
@@ -206,6 +215,7 @@ static HTREEITEM g_explorerStartupItem = nullptr;
 static HWND g_hwndRegEdit = nullptr;
 static HWND g_hwndRegWriteBtn = nullptr;
 static WNDPROC g_origRegEditProc = nullptr;
+static WNDPROC g_origRegListProc = nullptr;
 static bool g_regEditActive = false;
 static bool g_regEditIsFlag = false;
 static bool g_regEditEditable = true;
@@ -373,7 +383,6 @@ static void syncDebugHookAttachment() {
 static bool g_cpsrExpanded = true;
 static bool g_coreExpanded = true;
 static uint32_t g_memViewBase = 0x40000000;
-static int g_regScroll = 0;
 static int g_disasmScroll = 0;
 static int g_memScroll = 0;
 
@@ -1228,8 +1237,30 @@ static int getEditorCurrentLine() {
 }
 
 static void updateStatusBar() {
-  if (!g_hwndStatus || !g_engine)
+  if (!g_hwndStatus)
     return;
+  if (!g_engine) {
+    SendMessageA(g_hwndStatus, SB_SETTEXTA, 0,
+                 reinterpret_cast<LPARAM>("Ready"));
+    SendMessageA(g_hwndStatus, SB_SETTEXTA, 1,
+                 reinterpret_cast<LPARAM>("No MCU selected"));
+    SendMessageA(g_hwndStatus, SB_SETTEXTA, 2,
+                 reinterpret_cast<LPARAM>("PC: -"));
+    SendMessageA(g_hwndStatus, SB_SETTEXTA, 3,
+                 reinterpret_cast<LPARAM>("States: 0"));
+    SendMessageA(g_hwndStatus, SB_SETTEXTA, 4,
+                 reinterpret_cast<LPARAM>("t1: 0.000000 sec"));
+    Sci_Position pos = static_cast<Sci_Position>(sci(SCI_GETCURRENTPOS, 0, 0));
+    int ln = static_cast<int>(
+                 sci(SCI_LINEFROMPOSITION, static_cast<WPARAM>(pos), 0)) +
+             1;
+    int col =
+        static_cast<int>(sci(SCI_GETCOLUMN, static_cast<WPARAM>(pos), 0)) + 1;
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "Ln %d, Col %d", ln, col);
+    SendMessageA(g_hwndStatus, SB_SETTEXTA, 5, reinterpret_cast<LPARAM>(buf));
+    return;
+  }
   std::string haltStr = g_engine->haltReason();
   std::string runStr;
   if (g_running) {
@@ -1274,6 +1305,7 @@ static void updateStatusBar() {
   SendMessageA(g_hwndStatus, SB_SETTEXTA, 5, reinterpret_cast<LPARAM>(buf));
 }
 
+static void refreshRegView();
 static void refreshTraceTab(bool force = false);
 static void refreshExplorerTree();
 static void showStartupCodeViewer(HWND owner);
@@ -1293,12 +1325,12 @@ static void refreshAllDebugViews(bool ensurePcVisible = true) {
       }
     }
   }
-  InvalidateRect(g_hwndRegView, nullptr, FALSE);
+  refreshRegView();
   InvalidateRect(g_hwndDisasm, nullptr, FALSE);
   InvalidateRect(g_hwndMemView, nullptr, FALSE);
-  if (g_leftActiveTab == 1)
+  if (g_leftActiveTab == 0 && g_regSubTab == 1)
     refreshTraceTab(false);
-  else if (g_leftActiveTab == 2 && ensurePcVisible)
+  else if (g_leftActiveTab == 1 && ensurePcVisible)
     refreshExplorerTree();
   syncEditorMarkers();
   updateStatusBar();
@@ -1339,12 +1371,27 @@ static void refreshFileCombo() {
   if (!g_project.sources.empty()) {
     SendMessageA(g_hwndFileCombo, CB_SETCURSEL, activeIdx, 0);
   }
+  if (g_hwndEditorTabs)
+    InvalidateRect(g_hwndEditorTabs, nullptr, FALSE);
   if (g_hwndExplorerTree)
     refreshExplorerTree();
 }
 
 static void applyLoadedProject(bool preferCachedBinary = true) {
   g_activeMcuId = g_project.mcuId;
+  if (g_activeMcuId.empty()) {
+    g_engine.reset();
+    g_extraEngines.clear();
+    g_extraDatasheets.clear();
+    g_breakpoints.clear();
+    g_debugCtrl.clearBreakpoints();
+    g_currentFile.clear();
+    setEditorText("");
+    SetWindowTextA(g_hwndMain, "BopCore");
+    refreshFileCombo();
+    refreshAllDebugViews(false);
+    return;
+  }
   g_activeDatasheet = bopcore::McuPinDatabase::getDatasheet(g_activeMcuId);
   g_engine = bopcore::createEngineForMcu(g_activeMcuId);
   g_engine->attachBridge(&g_bridge);
@@ -1677,13 +1724,15 @@ static void promptAddProjectFile(HWND parent) {
     }
   } else {
     if (nf.lang == "c" || nf.lang == "ino") {
-      nf.content = "// " + nf.name + " (" + g_activeMcuId + ")\r\n";
+      nf.content = "// YOUR CODE HERE\r\n";
     } else if (nf.lang == "py") {
-      nf.content = "# " + nf.name + " (" + g_activeMcuId + ")\r\n";
+      nf.content = "# YOUR CODE HERE\r\n";
     } else if (nf.lang == "rs") {
-      nf.content = "// " + nf.name + " (" + g_activeMcuId + ")\r\n";
+      nf.content = "// YOUR CODE HERE\r\n";
+    } else if (nf.lang == "spin") {
+      nf.content = "' YOUR CODE HERE\r\n";
     } else {
-      nf.content = "; " + nf.name + " (" + g_activeMcuId + ")\r\n";
+      nf.content = "; YOUR CODE HERE\r\n";
     }
   }
   nf.sha256 = bopcore::PackManager::sha256Hex(nf.content);
@@ -2503,289 +2552,214 @@ static void beginRegEdit(HWND hwnd, const std::string &name, uint32_t value,
   SetFocus(g_hwndRegEdit);
 }
 
-static LRESULT CALLBACK RegViewProc(HWND hwnd, UINT msg, WPARAM wParam,
-                                    LPARAM lParam) {
+enum RegRowKind {
+  REG_ROW_CORE = 0,
+  REG_ROW_REG = 1,
+  REG_ROW_FLAG_HEADER = 2,
+  REG_ROW_FLAG = 3,
+};
+
+struct RegViewRow {
+  RegRowKind kind = REG_ROW_CORE;
+  std::string name;
+  std::string col0;
+  std::string col1;
+  std::string col2;
+  uint32_t value = 0;
+  int bitWidth = 32;
+  bool isFlag = false;
+  bool editable = true;
+  bool changed = false;
+};
+
+static std::vector<RegViewRow> g_regRows;
+
+static void refreshRegView() {
+  if (!g_hwndRegView)
+    return;
+
+  std::vector<RegViewRow> rows;
+  RegViewRow coreRow;
+  coreRow.kind = REG_ROW_CORE;
+  coreRow.col0 = g_coreExpanded ? "[-] Core" : "[+] Core";
+  rows.push_back(std::move(coreRow));
+
+  if (g_coreExpanded && g_engine) {
+    auto regs = g_engine->getRegisters();
+    auto flags = g_engine->getStatusFlags();
+    rows.reserve(1 + regs.size() + flags.size());
+
+    for (const auto &rv : regs) {
+      char hbuf[32], dbuf[32];
+      if (rv.bitWidth <= 8) {
+        std::snprintf(hbuf, sizeof(hbuf), "0x%02X", rv.value & 0xFFu);
+        std::snprintf(dbuf, sizeof(dbuf), "%u", rv.value & 0xFFu);
+      } else if (rv.bitWidth <= 16) {
+        std::snprintf(hbuf, sizeof(hbuf), "0x%04X", rv.value & 0xFFFFu);
+        std::snprintf(dbuf, sizeof(dbuf), "%u", rv.value & 0xFFFFu);
+      } else {
+        std::snprintf(hbuf, sizeof(hbuf), "0x%08X", rv.value);
+        std::snprintf(dbuf, sizeof(dbuf), "%u", rv.value);
+      }
+      RegViewRow r;
+      r.kind = REG_ROW_REG;
+      r.name = rv.name;
+      r.col0 = "  " + rv.name;
+      r.col1 = hbuf;
+      r.col2 = dbuf;
+      r.value = rv.value;
+      r.bitWidth = rv.bitWidth;
+      r.isFlag = false;
+      r.editable = rv.editable;
+      r.changed = (rv.value != rv.prevValue);
+      rows.push_back(std::move(r));
+    }
+
+    if (!flags.empty()) {
+      char cbuf[32], dbuf[32];
+      std::snprintf(cbuf, sizeof(cbuf), "0x%08X", flags[0].value);
+      std::snprintf(dbuf, sizeof(dbuf), "%u", flags[0].value);
+      RegViewRow hdr;
+      hdr.kind = REG_ROW_FLAG_HEADER;
+      hdr.name = flags[0].name;
+      hdr.col0 = std::string(g_cpsrExpanded ? "  [-] " : "  [+] ") + flags[0].name;
+      hdr.col1 = cbuf;
+      hdr.col2 = dbuf;
+      hdr.value = flags[0].value;
+      hdr.bitWidth = flags[0].bitWidth;
+      hdr.isFlag = true;
+      hdr.editable = flags[0].editable;
+      hdr.changed = (flags[0].value != flags[0].prevValue);
+      rows.push_back(std::move(hdr));
+
+      if (g_cpsrExpanded) {
+        for (size_t fi = 1; fi < flags.size(); ++fi) {
+          char fb[16];
+          std::snprintf(fb, sizeof(fb), "%u", flags[fi].value);
+          RegViewRow fr;
+          fr.kind = REG_ROW_FLAG;
+          fr.name = flags[fi].name;
+          fr.col0 = "    " + flags[fi].name;
+          fr.col1 = fb;
+          fr.col2 = fb;
+          fr.value = flags[fi].value;
+          fr.bitWidth = flags[fi].bitWidth;
+          fr.isFlag = true;
+          fr.editable = flags[fi].editable;
+          fr.changed = (flags[fi].value != flags[fi].prevValue);
+          rows.push_back(std::move(fr));
+        }
+      }
+    }
+  }
+
+  int oldCount = ListView_GetItemCount(g_hwndRegView);
+  int newCount = static_cast<int>(rows.size());
+  bool changedAny = (oldCount != newCount);
+
+  SendMessageA(g_hwndRegView, WM_SETREDRAW, FALSE, 0);
+  if (oldCount > newCount) {
+    for (int i = oldCount - 1; i >= newCount; --i)
+      ListView_DeleteItem(g_hwndRegView, i);
+  }
+  for (int i = 0; i < newCount; ++i) {
+    const auto &r = rows[static_cast<size_t>(i)];
+    const bool hasOld = (i < static_cast<int>(g_regRows.size()));
+    const RegViewRow *oldR = hasOld ? &g_regRows[static_cast<size_t>(i)] : nullptr;
+
+    if (i >= oldCount) {
+      LVITEMA it{};
+      it.mask = LVIF_TEXT;
+      it.iItem = i;
+      it.pszText = const_cast<char *>(r.col0.c_str());
+      ListView_InsertItem(g_hwndRegView, &it);
+      ListView_SetItemText(g_hwndRegView, i, 1, const_cast<char *>(r.col1.c_str()));
+      ListView_SetItemText(g_hwndRegView, i, 2, const_cast<char *>(r.col2.c_str()));
+      changedAny = true;
+    } else {
+      if (!oldR || oldR->col0 != r.col0) {
+        ListView_SetItemText(g_hwndRegView, i, 0, const_cast<char *>(r.col0.c_str()));
+        changedAny = true;
+      }
+      if (!oldR || oldR->col1 != r.col1) {
+        ListView_SetItemText(g_hwndRegView, i, 1, const_cast<char *>(r.col1.c_str()));
+        changedAny = true;
+      }
+      if (!oldR || oldR->col2 != r.col2) {
+        ListView_SetItemText(g_hwndRegView, i, 2, const_cast<char *>(r.col2.c_str()));
+        changedAny = true;
+      }
+      if (!oldR || oldR->changed != r.changed || oldR->editable != r.editable) {
+        changedAny = true;
+      }
+    }
+  }
+  g_regRows = std::move(rows);
+  SendMessageA(g_hwndRegView, WM_SETREDRAW, TRUE, 0);
+  if (changedAny)
+    InvalidateRect(g_hwndRegView, nullptr, FALSE);
+}
+
+static LRESULT CALLBACK RegListSubProc(HWND hwnd, UINT msg, WPARAM wParam,
+                                       LPARAM lParam) {
   switch (msg) {
-  case WM_ERASEBKGND:
-    return 1;
-  case WM_SIZE:
-    InvalidateRect(hwnd, nullptr, FALSE);
-    return 0;
-  case WM_COMMAND: {
+  case WM_COMMAND:
     if (LOWORD(wParam) == ID_CTRL_REG_WRITE) {
       commitRegEdit();
       return 0;
     }
     break;
-  }
-  case WM_MOUSEWHEEL: {
+  case WM_VSCROLL:
+  case WM_HSCROLL:
+  case WM_MOUSEWHEEL:
     cancelRegEdit();
-    int delta = GET_WHEEL_DELTA_WPARAM(wParam);
-    g_regScroll = std::max(0, g_regScroll - (delta / 120) * 3);
-    InvalidateRect(hwnd, nullptr, FALSE);
-    return 0;
+    break;
+  case WM_NOTIFY: {
+    NMHDR *nm = reinterpret_cast<NMHDR *>(lParam);
+    if (nm && (nm->code == HDN_BEGINTRACKA || nm->code == HDN_BEGINTRACKW ||
+               nm->code == HDN_ITEMCHANGINGA || nm->code == HDN_ITEMCHANGINGW)) {
+      cancelRegEdit();
+    }
+    break;
   }
-  case WM_VSCROLL: {
+  }
+  return CallWindowProcA(g_origRegListProc, hwnd, msg, wParam, lParam);
+}
+
+static void handleRegListClick(int rowIdx, int subItem) {
+  if (!g_hwndRegView || rowIdx < 0 ||
+      rowIdx >= static_cast<int>(g_regRows.size())) {
     cancelRegEdit();
-    SCROLLINFO si = {};
-    si.cbSize = sizeof(si);
-    si.fMask = SIF_ALL;
-    GetScrollInfo(hwnd, SB_VERT, &si);
-    int pos = si.nPos;
-    switch (LOWORD(wParam)) {
-    case SB_LINEUP:
-      pos -= 1;
-      break;
-    case SB_LINEDOWN:
-      pos += 1;
-      break;
-    case SB_PAGEUP:
-      pos -= static_cast<int>(si.nPage);
-      break;
-    case SB_PAGEDOWN:
-      pos += static_cast<int>(si.nPage);
-      break;
-    case SB_THUMBTRACK:
-    case SB_THUMBPOSITION:
-      pos = si.nTrackPos;
-      break;
-    }
-    g_regScroll = std::max(0, std::min(pos, si.nMax));
-    InvalidateRect(hwnd, nullptr, FALSE);
-    return 0;
+    return;
   }
-  case WM_LBUTTONDOWN: {
-    int x = LOWORD(lParam);
-    int y = HIWORD(lParam);
-    int hdrH = S(22), colH = S(20), rowH = S(18);
-    RECT rc;
-    GetClientRect(hwnd, &rc);
-    int split1 = S(104);
-    int split2 = split1 + S(92);
-    if (split2 > rc.right - S(58))
-      split2 = std::max<int>(split1 + S(56), static_cast<int>(rc.right) - S(58));
-    if (y < hdrH) {
-      POINT pt = {x, y};
-      MapWindowPoints(hwnd, g_hwndMain, &pt, 1);
-      SendMessageA(g_hwndMain, WM_START_PANE_DRAG, PANE_REGS,
-                   MAKELPARAM(pt.x, pt.y));
-      return 0;
-    }
-    if (y >= hdrH + colH) {
-      int visRow = (y - (hdrH + colH)) / rowH;
-      int row = visRow + g_regScroll;
-      int rowY = hdrH + colH + visRow * rowH;
-      if (row == 0) {
-        cancelRegEdit();
-        g_coreExpanded = !g_coreExpanded;
-        InvalidateRect(hwnd, nullptr, FALSE);
-      } else if (g_coreExpanded && g_engine) {
-        auto regs = g_engine->getRegisters();
-        auto flags = g_engine->getStatusFlags();
-        int regCount = static_cast<int>(regs.size());
-        int cpsrRow = 1 + regCount;
-        if (row >= 1 && row <= regCount) {
-          const auto &rv = regs[row - 1];
-          if (x >= split1 && !g_running) {
-            bool initDec = (x >= split2);
-            int colX = initDec ? split2 : split1;
-            int colW = initDec ? (rc.right - split2 - S(2)) : (split2 - split1);
-            beginRegEdit(hwnd, rv.name, rv.value, rv.bitWidth, false,
-                         rv.editable, rowY, rowH, colX, colW, initDec);
-          }
-        } else if (!flags.empty() && row == cpsrRow) {
-          if (x < split1) {
-            cancelRegEdit();
-            g_cpsrExpanded = !g_cpsrExpanded;
-            InvalidateRect(hwnd, nullptr, FALSE);
-          } else if (!g_running) {
-            bool initDec = (x >= split2);
-            int colX = initDec ? split2 : split1;
-            int colW = initDec ? (rc.right - split2 - S(2)) : (split2 - split1);
-            beginRegEdit(hwnd, flags[0].name, flags[0].value, flags[0].bitWidth,
-                         true, flags[0].editable, rowY, rowH, colX, colW,
-                         initDec);
-          }
-        } else if (!flags.empty() && g_cpsrExpanded && row > cpsrRow) {
-          int fi = row - cpsrRow;
-          if (fi >= 1 && fi < static_cast<int>(flags.size()) && x >= split1 &&
-              !g_running) {
-            const auto &fv = flags[fi];
-            bool initDec = (x >= split2);
-            int colX = initDec ? split2 : split1;
-            int colW = initDec ? (rc.right - split2 - S(2)) : (split2 - split1);
-            beginRegEdit(hwnd, fv.name, fv.value, fv.bitWidth, true,
-                         fv.editable, rowY, rowH, colX, colW, initDec);
-          }
-        }
-      }
-    }
-    return 0;
+  const auto &row = g_regRows[static_cast<size_t>(rowIdx)];
+  if (row.kind == REG_ROW_CORE) {
+    cancelRegEdit();
+    g_coreExpanded = !g_coreExpanded;
+    refreshRegView();
+    return;
   }
-  case WM_PAINT: {
-    PAINTSTRUCT ps;
-    HDC hdc = BeginPaint(hwnd, &ps);
-    RECT rc;
-    GetClientRect(hwnd, &rc);
-
-    HDC memDC = CreateCompatibleDC(hdc);
-    HBITMAP bmp = CreateCompatibleBitmap(hdc, rc.right, rc.bottom);
-    HGDIOBJ oldBmp = SelectObject(memDC, bmp);
-
-    HBRUSH bg = CreateSolidBrush(RGB(255, 255, 255));
-    FillRect(memDC, &rc, bg);
-    DeleteObject(bg);
-
-    int hdrH = S(22), colH = S(20), rowH = S(18);
-    int split1 = S(104);
-    int split2 = split1 + S(92);
-    if (split2 > rc.right - S(58))
-      split2 = std::max<int>(split1 + S(56), static_cast<int>(rc.right) - S(58));
-    int contentTop = hdrH + colH;
-
-    auto regs = (g_coreExpanded && g_engine)
-                    ? g_engine->getRegisters()
-                    : decltype(g_engine->getRegisters()){};
-    auto flags = (g_coreExpanded && g_engine)
-                     ? g_engine->getStatusFlags()
-                     : decltype(g_engine->getStatusFlags()){};
-    int totalRows = 1;
-    if (g_coreExpanded && g_engine) {
-      totalRows += static_cast<int>(regs.size());
-      if (!flags.empty()) {
-        totalRows += 1;
-        if (g_cpsrExpanded) {
-          totalRows += static_cast<int>(flags.size()) - 1;
-        }
-      }
-    }
-
-    int visRows =
-        std::max(1, static_cast<int>((rc.bottom - contentTop) / rowH));
-    int maxScroll = std::max(0, totalRows - visRows);
-    g_regScroll = std::max(0, std::min(g_regScroll, maxScroll));
-
-    SCROLLINFO si = {};
-    si.cbSize = sizeof(si);
-    si.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
-    si.nMin = 0;
-    si.nMax = std::max(0, totalRows - 1);
-    si.nPage = static_cast<UINT>(visRows);
-    si.nPos = g_regScroll;
-    SetScrollInfo(hwnd, SB_VERT, &si, TRUE);
-
-    RECT hdr = {0, 0, rc.right, hdrH};
-    drawKeilPaneHeader(memDC, hdr,
-                       g_running ? "Registers" : "Registers (click to edit)");
-
-    // Column header
-    RECT colHdr = {0, hdrH, rc.right, contentTop};
-    HBRUSH chBr = CreateSolidBrush(RGB(242, 244, 248));
-    FillRect(memDC, &colHdr, chBr);
-    DeleteObject(chBr);
-    HPEN gridPen = CreatePen(PS_SOLID, 1, RGB(225, 228, 234));
-    HPEN oldPen = static_cast<HPEN>(SelectObject(memDC, gridPen));
-    MoveToEx(memDC, 0, contentTop - 1, nullptr);
-    LineTo(memDC, rc.right, contentTop - 1);
-    MoveToEx(memDC, split1, hdrH, nullptr);
-    LineTo(memDC, split1, rc.bottom);
-    MoveToEx(memDC, split2, hdrH, nullptr);
-    LineTo(memDC, split2, rc.bottom);
-
-    SetBkMode(memDC, TRANSPARENT);
-    HFONT oldF = static_cast<HFONT>(SelectObject(memDC, g_fontUi));
-    SetTextColor(memDC, RGB(60, 60, 60));
-    RECT r1 = {S(6), hdrH, split1 - S(2), contentTop};
-    RECT r2 = {split1 + S(5), hdrH, split2 - S(2), contentTop};
-    RECT r3 = {split2 + S(5), hdrH, rc.right - S(4), contentTop};
-    DrawTextA(memDC, "Register", -1, &r1, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-    DrawTextA(memDC, "Value (Hex)", -1, &r2,
-              DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-    DrawTextA(memDC, "Decimal", -1, &r3, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-
-    int rowIdx = 0;
-    int y = contentTop;
-
-    auto drawRow = [&](const char *name, const char *hexVal, const char *decVal,
-                       bool changed, int indent, bool readOnly = false) {
-      if (rowIdx++ < g_regScroll || y >= rc.bottom)
-        return;
-      if (changed) {
-        RECT hl = {1, y, rc.right - 1, y + rowH};
-        HBRUSH hb = CreateSolidBrush(RGB(232, 242, 255));
-        FillRect(memDC, &hl, hb);
-        DeleteObject(hb);
-      }
-      MoveToEx(memDC, 0, y + rowH - 1, nullptr);
-      LineTo(memDC, rc.right, y + rowH - 1);
-
-      RECT nr = {S(6) + indent, y, split1 - S(4), y + rowH};
-      RECT vr = {split1 + S(5), y, split2 - S(4), y + rowH};
-      RECT dr = {split2 + S(5), y, rc.right - S(4), y + rowH};
-      SelectObject(memDC, g_fontUi);
-      SetTextColor(memDC, readOnly ? RGB(110, 110, 110) : RGB(20, 20, 20));
-      DrawTextA(memDC, name, -1, &nr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-
-      SelectObject(memDC, g_fontMono);
-      SetTextColor(memDC, changed ? RGB(0, 0, 200)
-                                  : (readOnly ? RGB(110, 110, 110) : RGB(0, 0, 0)));
-      DrawTextA(memDC, hexVal, -1, &vr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-      DrawTextA(memDC, decVal, -1, &dr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-      y += rowH;
-    };
-
-    // Core node
-    drawRow(g_coreExpanded ? "[-] Core" : "[+] Core", "", "", false, 0);
-    if (g_coreExpanded && g_engine) {
-      for (const auto &rv : regs) {
-        char hbuf[32], dbuf[32];
-        if (rv.bitWidth <= 8) {
-          std::snprintf(hbuf, sizeof(hbuf), "0x%02X", rv.value & 0xFFu);
-          std::snprintf(dbuf, sizeof(dbuf), "%u", rv.value & 0xFFu);
-        } else if (rv.bitWidth <= 16) {
-          std::snprintf(hbuf, sizeof(hbuf), "0x%04X", rv.value & 0xFFFFu);
-          std::snprintf(dbuf, sizeof(dbuf), "%u", rv.value & 0xFFFFu);
-        } else {
-          std::snprintf(hbuf, sizeof(hbuf), "0x%08X", rv.value);
-          std::snprintf(dbuf, sizeof(dbuf), "%u", rv.value);
-        }
-        drawRow(rv.name.c_str(), hbuf, dbuf, rv.value != rv.prevValue, S(12),
-                !rv.editable);
-      }
-
-      if (!flags.empty()) {
-        char cbuf[32], dbuf[32];
-        std::snprintf(cbuf, sizeof(cbuf), "0x%08X", flags[0].value);
-        std::snprintf(dbuf, sizeof(dbuf), "%u", flags[0].value);
-        std::string hdrName =
-            std::string(g_cpsrExpanded ? "[-] " : "[+] ") + flags[0].name;
-        drawRow(hdrName.c_str(), cbuf, dbuf, flags[0].value != flags[0].prevValue,
-                S(12), !flags[0].editable);
-        if (g_cpsrExpanded) {
-          for (size_t fi = 1; fi < flags.size(); ++fi) {
-            char fb[16];
-            std::snprintf(fb, sizeof(fb), "%u", flags[fi].value);
-            drawRow(flags[fi].name.c_str(), fb, fb,
-                    flags[fi].value != flags[fi].prevValue, S(24),
-                    !flags[fi].editable);
-          }
-        }
-      }
-    }
-
-    SelectObject(memDC, oldF);
-    SelectObject(memDC, oldPen);
-    DeleteObject(gridPen);
-
-    BitBlt(hdc, 0, 0, rc.right, rc.bottom, memDC, 0, 0, SRCCOPY);
-    SelectObject(memDC, oldBmp);
-    DeleteObject(bmp);
-    DeleteDC(memDC);
-    EndPaint(hwnd, &ps);
-    return 0;
+  if (row.kind == REG_ROW_FLAG_HEADER && subItem == 0) {
+    cancelRegEdit();
+    g_cpsrExpanded = !g_cpsrExpanded;
+    refreshRegView();
+    return;
   }
+  if ((subItem == 1 || subItem == 2) && !g_running && g_engine) {
+    RECT subRc{};
+    if (!ListView_GetSubItemRect(g_hwndRegView, rowIdx, subItem, LVIR_BOUNDS,
+                                 &subRc))
+      return;
+    int colX = subRc.left;
+    int colW = subRc.right - subRc.left;
+    int rowY = subRc.top;
+    int rowH = std::max(S(16), static_cast<int>(subRc.bottom - subRc.top));
+    bool initDec = (subItem == 2);
+    beginRegEdit(g_hwndRegView, row.name, row.value, row.bitWidth, row.isFlag,
+                 row.editable, rowY, rowH, colX, colW, initDec);
+    return;
   }
-  return DefWindowProcA(hwnd, msg, wParam, lParam);
+  cancelRegEdit();
 }
 
 // ============================================================================
@@ -3566,17 +3540,173 @@ static LRESULT CALLBACK TracePaneProc(HWND hwnd, UINT msg, WPARAM wParam,
   return DefWindowProcA(hwnd, msg, wParam, lParam);
 }
 
+static void switchRegSubTab(int idx) {
+  g_regSubTab = std::clamp(idx, 0, 1);
+  if (g_hwndRegSubTabs)
+    TabCtrl_SetCurSel(g_hwndRegSubTabs, g_regSubTab);
+  const bool showRegs = (g_leftActiveTab == 0);
+  ShowWindow(g_hwndRegView, (showRegs && g_regSubTab == 0) ? SW_SHOW : SW_HIDE);
+  ShowWindow(g_hwndTracePane, (showRegs && g_regSubTab == 1) ? SW_SHOW : SW_HIDE);
+  if (showRegs && g_regSubTab == 0)
+    refreshRegView();
+  else if (showRegs && g_regSubTab == 1)
+    refreshTraceTab(true);
+}
+
 static void switchLeftTab(int idx) {
-  g_leftActiveTab = std::clamp(idx, 0, 2);
+  g_leftActiveTab = std::clamp(idx, 0, 1);
   if (g_hwndLeftTabs)
     TabCtrl_SetCurSel(g_hwndLeftTabs, g_leftActiveTab);
-  ShowWindow(g_hwndRegView, g_leftActiveTab == 0 ? SW_SHOW : SW_HIDE);
-  ShowWindow(g_hwndTracePane, g_leftActiveTab == 1 ? SW_SHOW : SW_HIDE);
-  ShowWindow(g_hwndExplorerTree, g_leftActiveTab == 2 ? SW_SHOW : SW_HIDE);
-  if (g_leftActiveTab == 1)
+  const bool showRegs = (g_leftActiveTab == 0);
+  if (g_hwndRegSubTabs)
+    ShowWindow(g_hwndRegSubTabs, showRegs ? SW_SHOW : SW_HIDE);
+  ShowWindow(g_hwndRegView, (showRegs && g_regSubTab == 0) ? SW_SHOW : SW_HIDE);
+  ShowWindow(g_hwndTracePane, (showRegs && g_regSubTab == 1) ? SW_SHOW : SW_HIDE);
+  ShowWindow(g_hwndExplorerTree, g_leftActiveTab == 1 ? SW_SHOW : SW_HIDE);
+  if (showRegs && g_regSubTab == 0)
+    refreshRegView();
+  else if (showRegs && g_regSubTab == 1)
     refreshTraceTab(true);
-  else if (g_leftActiveTab == 2)
+  else if (g_leftActiveTab == 1)
     refreshExplorerTree();
+  if (g_hwndMain)
+    InvalidateRect(g_hwndMain, nullptr, FALSE);
+}
+
+// VS Code-style multi-file editor tab bar
+struct EditorTabHit {
+  RECT tabRect;
+  RECT closeRect;
+  int idx;
+};
+static std::vector<EditorTabHit> g_editorTabHits;
+static RECT g_editorPlusRect{};
+
+static LRESULT CALLBACK EditorTabBarProc(HWND hwnd, UINT msg, WPARAM wParam,
+                                         LPARAM lParam) {
+  switch (msg) {
+  case WM_ERASEBKGND:
+    return 1;
+  case WM_LBUTTONDOWN: {
+    POINT pt = {static_cast<short>(LOWORD(lParam)),
+                static_cast<short>(HIWORD(lParam))};
+    if (PtInRect(&g_editorPlusRect, pt)) {
+      SendMessageA(g_hwndMain, WM_COMMAND, ID_FILE_NEW, 0);
+      return 0;
+    }
+    for (const auto &hit : g_editorTabHits) {
+      if (PtInRect(&hit.closeRect, pt)) {
+        if (hit.idx >= 0 &&
+            static_cast<size_t>(hit.idx) < g_project.sources.size()) {
+          g_project.sources.erase(g_project.sources.begin() + hit.idx);
+          if (g_project.sources.empty()) {
+            g_project.activeSourceName.clear();
+            g_currentFile.clear();
+            setEditorText("");
+          } else {
+            int nextIdx =
+                std::min(hit.idx, static_cast<int>(g_project.sources.size()) - 1);
+            g_project.activeSourceName = g_project.sources[nextIdx].name;
+            g_currentFile = g_project.sources[nextIdx].path.empty()
+                                ? g_project.sources[nextIdx].name
+                                : g_project.sources[nextIdx].path;
+            setEditorText(g_project.sources[nextIdx].content);
+            applyEditorLanguage(
+                editorLangFromStr(g_project.sources[nextIdx].lang));
+          }
+          refreshFileCombo();
+          InvalidateRect(hwnd, nullptr, FALSE);
+          InvalidateRect(g_hwndMain, nullptr, FALSE);
+        }
+        return 0;
+      }
+      if (PtInRect(&hit.tabRect, pt)) {
+        switchToProjectFile(hit.idx);
+        InvalidateRect(hwnd, nullptr, FALSE);
+        return 0;
+      }
+    }
+    return 0;
+  }
+  case WM_PAINT: {
+    PAINTSTRUCT ps;
+    HDC hdc = BeginPaint(hwnd, &ps);
+    RECT rc{};
+    GetClientRect(hwnd, &rc);
+
+    HBRUSH bgBr = CreateSolidBrush(RGB(236, 238, 242));
+    FillRect(hdc, &rc, bgBr);
+    DeleteObject(bgBr);
+
+    HPEN borderPen = CreatePen(PS_SOLID, 1, RGB(210, 214, 222));
+    HPEN oldPen = static_cast<HPEN>(SelectObject(hdc, borderPen));
+    MoveToEx(hdc, 0, rc.bottom - 1, nullptr);
+    LineTo(hdc, rc.right, rc.bottom - 1);
+
+    HFONT oldFont = static_cast<HFONT>(SelectObject(hdc, g_fontUi));
+    SetBkMode(hdc, TRANSPARENT);
+    g_editorTabHits.clear();
+
+    int x = 0;
+    const int tabH = rc.bottom;
+    const int padL = S(10);
+    const int closeW = S(18);
+    const int padR = S(4);
+
+    for (size_t i = 0; i < g_project.sources.size(); ++i) {
+      const auto &sf = g_project.sources[i];
+      const bool active = (sf.name == g_project.activeSourceName);
+      SIZE sz{};
+      GetTextExtentPoint32A(hdc, sf.name.c_str(),
+                            static_cast<int>(sf.name.size()), &sz);
+      int tw = std::max(S(72), static_cast<int>(sz.cx) + padL + closeW + padR);
+      if (x + tw > rc.right - S(28))
+        break;
+      RECT tr = {x, 0, x + tw, tabH};
+      RECT cr = {x + tw - closeW - padR, (tabH - S(16)) / 2, x + tw - padR,
+                 (tabH + S(16)) / 2};
+
+      HBRUSH tBr = CreateSolidBrush(active ? RGB(255, 255, 255)
+                                           : RGB(228, 231, 237));
+      FillRect(hdc, &tr, tBr);
+      DeleteObject(tBr);
+
+      if (active) {
+        RECT accent = {tr.left, 0, tr.right, S(2)};
+        HBRUSH aBr = CreateSolidBrush(RGB(0, 120, 212));
+        FillRect(hdc, &accent, aBr);
+        DeleteObject(aBr);
+      }
+
+      MoveToEx(hdc, tr.right - 1, 0, nullptr);
+      LineTo(hdc, tr.right - 1, tabH);
+
+      RECT textR = {tr.left + padL, 0, cr.left - S(2), tabH};
+      SetTextColor(hdc, active ? RGB(20, 20, 20) : RGB(80, 86, 96));
+      DrawTextA(hdc, sf.name.c_str(), -1, &textR,
+                DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+
+      SetTextColor(hdc, active ? RGB(90, 90, 90) : RGB(130, 134, 142));
+      DrawTextA(hdc, "x", -1, &cr, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
+      g_editorTabHits.push_back({tr, cr, static_cast<int>(i)});
+      x += tw;
+    }
+
+    // '+' button for new blank file tab
+    g_editorPlusRect = {x + S(2), S(2), x + S(26), tabH - S(2)};
+    SetTextColor(hdc, RGB(60, 68, 78));
+    DrawTextA(hdc, "+", -1, &g_editorPlusRect,
+              DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
+    SelectObject(hdc, oldFont);
+    SelectObject(hdc, oldPen);
+    DeleteObject(borderPen);
+    EndPaint(hwnd, &ps);
+    return 0;
+  }
+  }
+  return DefWindowProcA(hwnd, msg, wParam, lParam);
 }
 
 static void layoutChildren() {
@@ -3590,9 +3720,12 @@ static void layoutChildren() {
   MainLayoutRects lay = computeMainLayout(rc);
   const int hdrH = lay.hdrH;
   const int tabBarH = S(24);
+  const int subTabH = S(22);
+  const int edTabH = S(24);
+  const int welcomeH = g_showWelcome ? S(24) : 0;
   const UINT swpFlags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS;
 
-  HDWP hdwp = BeginDeferWindowPos(12);
+  HDWP hdwp = BeginDeferWindowPos(16);
   auto moveWin = [&](HWND h, int x, int y, int w, int ht) {
     if (!h)
       return;
@@ -3607,19 +3740,34 @@ static void layoutChildren() {
     int w = std::max(S(40), static_cast<int>(r.right - r.left));
     int h = std::max(S(40), static_cast<int>(r.bottom - r.top));
     switch (g_paneOrder[s]) {
-    case PANE_REGS:
-      moveWin(g_hwndLeftTabs, r.left, r.top, w, tabBarH);
-      moveWin(g_hwndRegView, r.left, r.top + tabBarH, w,
-              std::max(S(20), h - tabBarH));
-      moveWin(g_hwndTracePane, r.left, r.top + tabBarH, w,
-              std::max(S(20), h - tabBarH));
-      moveWin(g_hwndExplorerTree, r.left, r.top + tabBarH, w,
-              std::max(S(20), h - tabBarH));
+    case PANE_REGS: {
+      int topY = r.top + hdrH;
+      int bodyH = std::max(S(20), h - hdrH - tabBarH);
+      moveWin(g_hwndLeftTabs, r.left, topY, w, tabBarH);
+      moveWin(g_hwndRegSubTabs, r.left, topY + tabBarH, w, subTabH);
+      int regBodyY = topY + tabBarH + subTabH;
+      int regBodyH = std::max(S(20), bodyH - subTabH);
+      moveWin(g_hwndRegView, r.left, regBodyY, w, regBodyH);
+      moveWin(g_hwndTracePane, r.left, regBodyY, w, regBodyH);
+      moveWin(g_hwndExplorerTree, r.left, topY + tabBarH, w, bodyH);
       break;
-    case PANE_EDITOR:
-      moveWin(g_hwndEditor, r.left, r.top + hdrH, w,
-              std::max(S(20), h - hdrH));
+    }
+    case PANE_EDITOR: {
+      int curY = r.top + hdrH;
+      moveWin(g_hwndEditorTabs, r.left, curY, w, edTabH);
+      curY += edTabH;
+      if (g_showWelcome) {
+        int closeW = S(22);
+        moveWin(g_hwndWelcomeText, r.left + S(6), curY + S(2),
+                std::max(S(20), w - closeW - S(10)), welcomeH - S(4));
+        moveWin(g_hwndWelcomeClose, r.right - closeW - S(2), curY + S(2),
+                closeW, welcomeH - S(4));
+        curY += welcomeH;
+      }
+      moveWin(g_hwndEditor, r.left, curY, w,
+              std::max(S(20), static_cast<int>(r.bottom) - curY));
       break;
+    }
     case PANE_DISASM:
       moveWin(g_hwndDisasm, r.left, r.top, w, h);
       break;
@@ -4280,16 +4428,70 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       ti.mask = TCIF_TEXT;
       ti.pszText = const_cast<char *>("Registers");
       TabCtrl_InsertItem(g_hwndLeftTabs, 0, &ti);
-      ti.pszText = const_cast<char *>("Trace");
-      TabCtrl_InsertItem(g_hwndLeftTabs, 1, &ti);
       ti.pszText = const_cast<char *>("Explorer");
-      TabCtrl_InsertItem(g_hwndLeftTabs, 2, &ti);
+      TabCtrl_InsertItem(g_hwndLeftTabs, 1, &ti);
     }
 
+    g_hwndRegSubTabs = CreateWindowExA(
+        0, WC_TABCONTROLA, "",
+        WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_TABS | TCS_FOCUSNEVER,
+        0, 0, 0, 0, hwnd, reinterpret_cast<HMENU>(ID_CTRL_REG_SUBTABS), g_hInst,
+        nullptr);
+    SendMessageA(g_hwndRegSubTabs, WM_SETFONT,
+                 reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+    {
+      TCITEMA ti{};
+      ti.mask = TCIF_TEXT;
+      ti.pszText = const_cast<char *>("Inspect");
+      TabCtrl_InsertItem(g_hwndRegSubTabs, 0, &ti);
+      ti.pszText = const_cast<char *>("Trace");
+      TabCtrl_InsertItem(g_hwndRegSubTabs, 1, &ti);
+    }
+
+    g_hwndEditorTabs = CreateWindowExA(
+        0, "BopEditorTabs", "",
+        WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, 0, 0, 0, 0, hwnd,
+        reinterpret_cast<HMENU>(ID_CTRL_EDITOR_TABS), g_hInst, nullptr);
+
+    g_hwndWelcomeText = CreateWindowA(
+        "STATIC",
+        "Welcome to BopCore. Select an MCU (Tools -> Library), open a project, "
+        "or click + to start.",
+        WS_CHILD | WS_VISIBLE | SS_CENTERIMAGE | SS_ENDELLIPSIS, 0, 0, 0, 0,
+        hwnd, nullptr, g_hInst, nullptr);
+    SendMessageA(g_hwndWelcomeText, WM_SETFONT,
+                 reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+
+    g_hwndWelcomeClose = CreateWindowA(
+        "BUTTON", "x", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 0, 0, 0, 0, hwnd,
+        reinterpret_cast<HMENU>(ID_CTRL_WELCOME_CLOSE), g_hInst, nullptr);
+    SendMessageA(g_hwndWelcomeClose, WM_SETFONT,
+                 reinterpret_cast<WPARAM>(g_fontUi), TRUE);
+
     g_hwndRegView = CreateWindowExA(
-        WS_EX_CLIENTEDGE, "KeilRegView", "",
-        WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_VSCROLL, 0, 0, 0, 0, hwnd,
-        nullptr, g_hInst, nullptr);
+        WS_EX_CLIENTEDGE, WC_LISTVIEWA, "",
+        WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN |
+            LVS_REPORT | LVS_SINGLESEL,
+        0, 0, 0, 0, hwnd, nullptr, g_hInst, nullptr);
+    ListView_SetExtendedListViewStyle(g_hwndRegView,
+                                      LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES);
+    SendMessageA(g_hwndRegView, WM_SETFONT,
+                 reinterpret_cast<WPARAM>(g_fontMono), TRUE);
+    g_origRegListProc = reinterpret_cast<WNDPROC>(
+        SetWindowLongPtrA(g_hwndRegView, GWLP_WNDPROC,
+                          reinterpret_cast<LONG_PTR>(RegListSubProc)));
+    {
+      const char *rCols[] = {"Register", "Value (Hex)", "Decimal"};
+      int rWidths[] = {104, 92, 92};
+      for (int i = 0; i < 3; ++i) {
+        LVCOLUMNA c{};
+        c.mask = LVCF_TEXT | LVCF_WIDTH;
+        c.pszText = const_cast<char *>(rCols[i]);
+        c.cx = S(rWidths[i]);
+        ListView_InsertColumn(g_hwndRegView, i, &c);
+      }
+    }
+    refreshRegView();
 
     g_hwndTracePane = CreateWindowExA(
         WS_EX_CLIENTEDGE, "BopTracePane", "",
@@ -4421,12 +4623,10 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     SendMessageA(g_hwndMemGo, WM_SETFONT, reinterpret_cast<WPARAM>(g_fontUi),
                  TRUE);
 
-    g_project =
-        bopcore::ProjectManager::createDefault(g_activeMcuId, "LPC2148_Demo");
-    g_activeDatasheet = bopcore::McuPinDatabase::getDatasheet(g_activeMcuId);
-    g_matrix.configure(g_project.hidMatrix, g_activeDatasheet);
-    g_engine = bopcore::createEngineForMcu(g_activeMcuId);
-    g_engine->attachBridge(&g_bridge);
+    // Start fully blank on fresh open: no MCU, no template, no files.
+    g_activeMcuId.clear();
+    g_project = bopcore::BopProject{};
+    g_engine.reset();
 
     loadSavedViewFromStorage(false);
     initHoverTooltips(hwnd);
@@ -4489,9 +4689,15 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     for (int s = 0; s < 5; ++s) {
       RECT r = lay.slot[s];
       RECT hdr = {r.left, r.top, r.right, r.top + lay.hdrH};
-      if (g_paneOrder[s] == PANE_EDITOR) {
+      if (g_paneOrder[s] == PANE_REGS) {
+        drawKeilPaneHeader(hdc, hdr,
+                           g_leftActiveTab == 0
+                               ? (g_running ? "Registers"
+                                            : "Registers (click to edit)")
+                               : "Explorer");
+      } else if (g_paneOrder[s] == PANE_EDITOR) {
         drawKeilPaneHeader(
-            hdc, hdr, g_currentFile.empty() ? "main.s" : g_currentFile.c_str());
+            hdc, hdr, g_currentFile.empty() ? "Editor" : g_currentFile.c_str());
       } else if (g_paneOrder[s] == PANE_OUTPUT) {
         drawKeilPaneHeader(hdc, hdr, "Build Output");
       }
@@ -4767,6 +4973,48 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       switchLeftTab(sel);
       return 0;
     }
+    if (nm && nm->hwndFrom == g_hwndRegSubTabs && nm->code == TCN_SELCHANGE) {
+      int sel = TabCtrl_GetCurSel(g_hwndRegSubTabs);
+      switchRegSubTab(sel);
+      return 0;
+    }
+    if (nm && nm->hwndFrom == g_hwndRegView) {
+      if (nm->code == NM_CLICK) {
+        auto *act = reinterpret_cast<NMITEMACTIVATE *>(lParam);
+        handleRegListClick(act->iItem, act->iSubItem);
+        return 0;
+      }
+      if (nm->code == NM_CUSTOMDRAW) {
+        auto *cd = reinterpret_cast<NMLVCUSTOMDRAW *>(lParam);
+        switch (cd->nmcd.dwDrawStage) {
+        case CDDS_PREPAINT:
+          return CDRF_NOTIFYITEMDRAW;
+        case CDDS_ITEMPREPAINT:
+          return CDRF_NOTIFYSUBITEMDRAW;
+        case CDDS_ITEMPREPAINT | CDDS_SUBITEM: {
+          size_t idx = static_cast<size_t>(cd->nmcd.dwItemSpec);
+          if (idx < g_regRows.size()) {
+            const auto &row = g_regRows[idx];
+            if (row.changed) {
+              cd->clrTextBk = RGB(232, 242, 255);
+              cd->clrText = (cd->iSubItem == 0)
+                                ? (row.editable ? RGB(20, 20, 20)
+                                                : RGB(110, 110, 110))
+                                : RGB(0, 0, 200);
+            } else {
+              cd->clrTextBk = RGB(255, 255, 255);
+              cd->clrText = !row.editable ? RGB(110, 110, 110)
+                                          : (cd->iSubItem == 0 ? RGB(20, 20, 20)
+                                                               : RGB(0, 0, 0));
+            }
+          }
+          return CDRF_DODEFAULT;
+        }
+        default:
+          return CDRF_DODEFAULT;
+        }
+      }
+    }
     if (nm && nm->hwndFrom == g_hwndExplorerTree && nm->code == NM_DBLCLK) {
       HTREEITEM hSel = TreeView_GetSelection(g_hwndExplorerTree);
       if (hSel && hSel == g_explorerStartupItem) {
@@ -4883,12 +5131,48 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     }
 
     switch (id) {
-    case ID_FILE_NEW:
-      g_currentFile.clear();
+    case ID_CTRL_WELCOME_CLOSE:
+      g_showWelcome = false;
+      if (g_hwndWelcomeText)
+        ShowWindow(g_hwndWelcomeText, SW_HIDE);
+      if (g_hwndWelcomeClose)
+        ShowWindow(g_hwndWelcomeClose, SW_HIDE);
+      layoutChildren();
+      break;
+    case ID_FILE_NEW: {
+      if (auto *cur = g_project.activeSource()) {
+        cur->content = getEditorText();
+        cur->sha256 = bopcore::PackManager::sha256Hex(cur->content);
+      }
+      int n = 1;
+      std::string untitled;
+      for (;;) {
+        untitled = "untitled_" + std::to_string(n) + ".txt";
+        bool exists = false;
+        for (const auto &s : g_project.sources) {
+          if (s.name == untitled) {
+            exists = true;
+            break;
+          }
+        }
+        if (!exists)
+          break;
+        ++n;
+      }
+      bopcore::ProjectSourceFile nf;
+      nf.name = untitled;
+      nf.lang = "asm";
+      nf.embedded = true;
+      nf.content.clear();
+      g_project.sources.push_back(std::move(nf));
+      g_project.activeSourceName = untitled;
+      g_currentFile = untitled;
       setEditorText("");
       g_breakpoints.clear();
-      doAssemble();
+      refreshFileCombo();
+      InvalidateRect(hwnd, nullptr, FALSE);
       break;
+    }
     case ID_FILE_OPEN:
       doFileOpen();
       break;
@@ -5450,6 +5734,15 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam,
             sf->content = sel.templateCode;
             sf->sha256 = bopcore::PackManager::sha256Hex(sf->content);
             g_project.activeSourceName = newFileName;
+          } else {
+            bopcore::ProjectSourceFile nf;
+            nf.name = newFileName;
+            nf.lang = sel.langHint;
+            nf.content = sel.templateCode;
+            nf.sha256 = bopcore::PackManager::sha256Hex(nf.content);
+            nf.embedded = true;
+            g_project.activeSourceName = newFileName;
+            g_project.sources.push_back(std::move(nf));
           }
           refreshFileCombo();
           setEditorText(sel.templateCode);
@@ -5666,7 +5959,8 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR lpCmdLine, int nCmdShow) {
 
   regClass("KeilMainWnd", MainWndProc, CreateSolidBrush(RGB(238, 240, 244)),
            true);
-  regClass("KeilRegView", RegViewProc);
+  regClass("BopEditorTabs", EditorTabBarProc,
+           CreateSolidBrush(RGB(236, 238, 242)));
   regClass("BopTracePane", TracePaneProc, CreateSolidBrush(RGB(242, 244, 248)));
   regClass("KeilDisasmView", DisasmViewProc);
   regClass("KeilMemView", MemViewProc);
@@ -5678,7 +5972,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR lpCmdLine, int nCmdShow) {
   int winW = std::min(S(1280), static_cast<int>(wa.right - wa.left));
   int winH = std::min(S(780), static_cast<int>(wa.bottom - wa.top));
 
-  g_hwndMain = CreateWindowExA(0, "KeilMainWnd", "main.s [LPC2148] - BopCore",
+  g_hwndMain = CreateWindowExA(0, "KeilMainWnd", "BopCore",
                                WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                                wa.left + (wa.right - wa.left - winW) / 2,
                                wa.top + (wa.bottom - wa.top - winH) / 2, winW,
