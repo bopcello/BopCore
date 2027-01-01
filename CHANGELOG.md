@@ -22,7 +22,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 - Bumped version to `5.5.0` in `VERSION`, `CMakeLists.txt`, and `README.md`.
-- Updated `docs/index.html` with the new **Debug Mode** section.
+- Updated `docs/index.html` and `README.md` with the new **Debug Mode** section and live captures (`debug_mode_demo.gif`, `debug_mode_registers.png`, `debug_mode_trace.png`, `debug_mode_explorer.png`).
+- Added `docs/assets/launch/` to `.gitignore`.
+- Synced `README.md` with v5.3.1–v5.5.0 features (User Manual, persistent View layouts, expanded thermal/SOA physics, Direct Host/MIDI/custom `R×C` keyboard matrix presets, and `BopCore_v5.5.0_Setup.msi`).
 
 ## [5.4.1] - 2026-12-31
 

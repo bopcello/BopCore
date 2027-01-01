@@ -24,7 +24,7 @@
 ## 🎬 Live Circuit & Multi-MCU Co-Simulation
 
 <div align="center">
-  <img src="docs/assets/circuit_flow.gif" alt="BopCore v5.4 Circuit Studio Current Flow" width="88%" />
+  <img src="docs/assets/circuit_flow.gif" alt="BopCore v5.5.0 Circuit Studio Current Flow" width="88%" />
   <p><em>Sample 9: AC Sine → Transformer → Bridge Rectifier → 3 DC Rails (5V, 3.3V, 1.8V) → 3 Live MCUs + MOSFET &amp; Zener Level Shifters with real-time current flow &amp; thermal telemetry.</em></p>
 </div>
 
@@ -43,16 +43,17 @@ Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB 
 
 - **29,104+ Unified Component Database (`component_database/components.sqlite`)** — Every core primitive and 29k+ real-world **SPICE models, KiCad symbols (with 518k+ pins), STM32 MCUs, PlatformIO boards, pandapower grid elements, FEMM magnetic cores, OpenPLC targets, and Xilinx 7 FPGAs** are unified into a single SQLite `component_catalog` organized into **8 clean category tabs** (`All`, `Passives`, `Power & Sources`, `Semiconductors`, `Analog ICs`, `Digital Logic`, `Actuators & I/O`, `Power Grid`, `MCU Interface`). Update the database alone to ship new parts without recompiling!
 - **Multi-MCU Co-Simulation & Sample 9** — Run **multiple MCUs simultaneously** on different voltage rails (`5V`, `3.3V`, `1.8V`) in the same circuit! Sample 9 demonstrates an AC sine source, step-down transformer, diode bridge rectifier, 1000µF bulk filter, 3 regulated DC rails with decoupling capacitors, **3 live MCUs** (`STM32F407VG`, `ATmega328P`, `ESP32-C3`), a BSS138 MOSFET bidirectional level shifter, a 1.8V Zener clamp level shifter, and an NPN motor/buzzer stage.
-- **Live Thermal & Safe Operating Area (SOA) Physics** — Real-time junction temperature (`Tj`), `RthJA`, `PdMax`, and thermal/overpower fault detection across 29,098+ thermal specs.
+- **Live Thermal & Safe Operating Area (SOA) Physics** — Real-time junction temperature (`Tj`), `RthJA`, `PdMax`, and thermal/overpower fault detection across 29,098+ thermal specs — including `Optocoupler`, `DiodeBridge`, `Varistor`, `RelaySwitch`, `Transformer`, MOSFET/JFET/BJT conduction physics, and MCU active thermal throttling (`WARN` / `ACTIVE` / `SHUTDOWN`).
 - **124+ Microcontrollers Across Every Major Architecture** — Searchable Library Explorer (`Ctrl+Shift+L`) covering 8-bit, 16-bit, 32-bit ARM Cortex-M, Xtensa, RISC-V, Automotive TriCore/RX/RH850/PowerPC, MIPS32 PIC32, TI C2000 DSP, and Parallax Propeller — **every device elevated to Tier 1 or Tier 2 live execution**.
 - **Tinkercad-Style Circuit & ngspice Mixed-Signal Studio (`Ctrl+Shift+C`)** — Hardware-accelerated **DirectX 11 + Dear ImGui + `imgui-node-editor`** schematic canvas coupled to **bundled `ngspice.dll` + XSPICE** mixed-signal simulation (with built-in MNA fallback), animated LED/motor/buzzer visuals, **unlimited-channel LTspice-style oscilloscope** (`V`, `I`, `P` click-to-probe), **high-resolution offline transient runs (`1ps` to `1Ts`)** with **CSV/SVG graph export**, 6+ instant presets, and `.bopckt` persistence.
 - **MCU Pinout & Datasheet Database + Bidirectional `PinRouter`** — Real electrical specifications (`VCC`, `VREF`, `VIL`/`VIH`, ADC resolution & kSPS, DAC bits, 5V tolerance, port registers) with custom `.csv`/`.json`/`.svd`/`.xml`/`.atdf` import and live pin-to-circuit coupling.
 - **`.bopproj` XML Project Wrapper & Zero-Rebuild Firmware Cache** — Self-contained `.bopproj` project files (with Windows Explorer file association) that store sources, circuit netlists, pin bindings, HID matrix configs, and SHA-256-verified compiled binaries for instant zero-rebuild execution.
 - **Industry-Wide Project & Schematic Importers** — Open or import **Keil, STM32CubeMX, PlatformIO, Arduino, MPLAB X, Zephyr, Fritzing (`.fzz`), Wokwi (`diagram.json`), Logisim (`.circ`), LTspice (`.asc`), SPICE (`.cir`), KiCad (`.kicad_sch`), Eagle (`.sch`), S-Record (`.srec`/`.s19`), and ELF32 (`.elf`)**, plus export to SPICE, KiCad, and Wokwi.
-- **4x4 Keyboard Matrix Electrical Signal Synthesis (`Ctrl+Shift+P`)** — Simulates real electrical row-to-column matrix scanning against MCU GPIO direction/output/input registers.
+- **Direct Host Keyboard, MIDI & Custom `R×C` Matrix Input (`Ctrl+Shift+P`)** — Enumerate WinMM MIDI devices, capture keys live (`Capture Key`), simulate custom `R×C` matrices (`COL2ROW` / `ROW2COL` / `NONE`) with built-in PCB presets (`Satisfaction75 Rev2`, `Broccoli Board`, `SKYWAY-96`), or bind directly to MCU GPIO pins.
 - **Bundled Native MCU Compilers + Intel HEX Pipeline** — Ships with portable **TinyCC (`tcc`)**, **SDCC (`8051`, `STM8`, `Z80`, `PIC14`, `Padauk`)**, **Arduino CLI (`arduino-cli`)**, and **`ngspice.dll` + XSPICE** right inside the installer, plus automatic probing of `arm-none-eabi-gcc`, `avr-gcc`, `riscv32-unknown-elf-gcc`, `rustc`, `python`, `Renode`, and `QEMU`.
 - **Any-Language to Any-Language Handler** — Write firmware in **Rust**, **MicroPython**, **Arduino (`.ino`)**, **Embedded C**, **Propeller Spin2**, or **Assembly**, translate between any of them on the fly, or hit **Build (`F7`)** to compile & execute on the active MCU.
 - **Host Hardware Bridging & Virtual Sensor Studio (`Ctrl+Shift+S`)** — Bridge emulated MCU peripherals directly to your PC's **Microphone (ADC)**, **Speakers (DAC)**, **Webcam (CSI Luma)**, **Wi-Fi (Sandboxed WinSock2)**, **Bluetooth/BLE**, **Keyboard**, and **USB / COM Ports**, or inject live **Temperature, Humidity, IR/NEC, ToF, 3-Axis IMU, Lux, Pressure, and Potentiometer** waveforms.
+- **Offline User Manual (`F1`), Persistent Views & Expanded Help** — Bundled offline HTML User Manual (`docs/USER_MANUAL.html`), **View** dropdown with Registry-backed Save/Restore/Reset layouts, expanded **About** catalog statistics, and flicker-free atomic window/splitter resizing.
 - **USB & Serial Driver Hub (`Ctrl+Shift+U`)** — Hot-plug USB VID:PID detection (`FTDI`, `CP210x`, `CH340/341`, `ST-Link`, `RP2040`, `ESP32`, `Arduino`, `J-Link`, `Microchip`) with bundled Microsoft-signed inbox `WinUSB.sys` INF template and PowerShell driver helper.
 
 ---
@@ -63,6 +64,12 @@ Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB 
   <img src="docs/assets/debug_mode_demo.gif" alt="BopCore v5.5 Debug Mode Demo" width="88%" />
   <p><em>Live capture of Debug Mode running at 8 Hz on LPC2148 across Registers, Trace, and Explorer tabs.</em></p>
 </div>
+
+<p align="center">
+  <img src="docs/assets/debug_mode_registers.png" alt="Debug Mode Registers Tab" width="32%" />
+  <img src="docs/assets/debug_mode_trace.png" alt="Debug Mode Trace Tab" width="32%" />
+  <img src="docs/assets/debug_mode_explorer.png" alt="Debug Mode Explorer Tab" width="32%" />
+</p>
 
 ---
 
@@ -95,7 +102,7 @@ Press **`Ctrl+Shift+P`** (or **Project → Project Manager, Datasheet & Matrix..
   - **Projects & Firmware**: Keil, STM32CubeMX, PlatformIO, Arduino, MPLAB X, Zephyr, Motorola S-Record (`.srec`/`.s19`), ELF32 (`.elf`).
   - **Schematics & Netlists**: Fritzing (`.fzz`, including embedded `.ino`), Wokwi (`diagram.json`), Logisim (`.circ`), LTspice (`.asc`), SPICE (`.cir`), KiCad (`.kicad_sch`), Eagle (`.sch`).
   - **Exports**: SPICE netlists (`.cir`), KiCad netlists, and Wokwi `diagram.json`.
-- **4x4 Keyboard Matrix Studio**: Configure row/column pins, diode direction (`COL2ROW`/`ROW2COL`), and key-to-VK mappings with live electrical row-to-column signal synthesis.
+- **Direct Host / MIDI / Custom `R×C` Keyboard Matrix Studio**: Configure custom row/column pins, diode direction (`COL2ROW`/`ROW2COL`/`NONE`), WinMM MIDI input devices, live `Capture Key` mapping, and standardized PCB presets (`Satisfaction75 Rev2` `5×15`, `Broccoli Board` `9×10`, `SKYWAY-96` `6×19`).
 
 ---
 
@@ -160,7 +167,7 @@ All sensors and host hardware bridges are mapped into **BopBridge MMIO (`0xE0100
 
 ## 📦 Installation (Recommended)
 
-1. Download **`BopCore_v5.4.1_Setup.msi`** (or the latest installer) from the [Releases page](https://github.com/bopcello/BopCore/releases/latest).
+1. Download **`BopCore_v5.5.0_Setup.msi`** (or the latest installer) from the [Releases page](https://github.com/bopcello/BopCore/releases/latest).
 2. Run the MSI installer — select any folder using the DPI-aware Windows Explorer picker (updates the displayed path immediately).
 3. Choose **Start Menu** / **Desktop** shortcuts and click **Install**.
 4. Bundled portable toolchains (`Toolchains\`: TinyCC, SDCC, Arduino CLI, `ngspice` + XSPICE), USB sensor driver helpers (`Drivers\`: `bopcore_winusb.inf` + `install_usb_drivers.ps1`), and `.bopproj` file association are automatically configured alongside `BopCore.exe`.
