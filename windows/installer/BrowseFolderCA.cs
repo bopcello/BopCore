@@ -274,10 +274,63 @@ namespace BopCoreInstaller
                     return ActionResult.Success;
                 }
 
+                // Preferred path: solid LZMA2 payload.7z extracted via bundled standalone 7zr.exe
+                string payload7z = Path.Combine(installDir, "payload.7z");
+                string sevenZr = Path.Combine(installDir, "7zr.exe");
+                if (File.Exists(payload7z))
+                {
+                    if (!File.Exists(sevenZr))
+                    {
+                        session.Log("ExtractToolchains ERROR: payload.7z present but 7zr.exe missing at " + sevenZr);
+                        return ActionResult.Failure;
+                    }
+
+                    string tcDir = Path.Combine(installDir, "Toolchains");
+                    if (Directory.Exists(tcDir))
+                    {
+                        Directory.Delete(tcDir, true);
+                    }
+                    string dbDir = Path.Combine(installDir, "component_database");
+                    if (Directory.Exists(dbDir))
+                    {
+                        Directory.Delete(dbDir, true);
+                    }
+
+                    string cleanInstallDir = installDir.TrimEnd('\\');
+                    var psi = new ProcessStartInfo
+                    {
+                        FileName = sevenZr,
+                        Arguments = "x \"" + payload7z + "\" -o\"" + cleanInstallDir + "\" -y",
+                        WorkingDirectory = cleanInstallDir,
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true
+                    };
+                    session.Log("ExtractToolchains: Extracting " + payload7z + " into " + cleanInstallDir);
+                    using (var proc = Process.Start(psi))
+                    {
+                        string stdout = proc.StandardOutput.ReadToEnd();
+                        string stderr = proc.StandardError.ReadToEnd();
+                        proc.WaitForExit();
+                        if (proc.ExitCode != 0)
+                        {
+                            session.Log("ExtractToolchains 7zr failed (exit " + proc.ExitCode + "): " + stderr + "\n" + stdout);
+                            return ActionResult.Failure;
+                        }
+                    }
+
+                    try { File.Delete(payload7z); } catch { }
+                    try { File.Delete(sevenZr); } catch { }
+                    session.Log("ExtractToolchains: payload.7z extracted and cleaned up successfully.");
+                    return ActionResult.Success;
+                }
+
+                // Fallback path: legacy toolchains.zip
                 string zipPath = Path.Combine(installDir, "toolchains.zip");
                 if (!File.Exists(zipPath))
                 {
-                    session.Log("ExtractToolchains: toolchains.zip not found at " + zipPath);
+                    session.Log("ExtractToolchains: neither payload.7z nor toolchains.zip found in " + installDir);
                     return ActionResult.Success;
                 }
 
@@ -312,11 +365,14 @@ namespace BopCoreInstaller
                     return ActionResult.Success;
                 }
 
-                string targetDir = Path.Combine(installDir, "Toolchains");
-                if (Directory.Exists(targetDir))
+                foreach (string sub in new[] { "Toolchains", "component_database" })
                 {
-                    session.Log("RemoveToolchains: Deleting " + targetDir);
-                    Directory.Delete(targetDir, true);
+                    string targetDir = Path.Combine(installDir, sub);
+                    if (Directory.Exists(targetDir))
+                    {
+                        session.Log("RemoveToolchains: Deleting " + targetDir);
+                        Directory.Delete(targetDir, true);
+                    }
                 }
             }
             catch (Exception ex)

@@ -25,7 +25,7 @@ struct Dsu {
 
 } // namespace
 
-CircuitSimulator::CircuitSimulator() { loadPreset(0); }
+CircuitSimulator::CircuitSimulator() = default;
 
 const std::vector<ComponentDescriptor> &CircuitSimulator::componentRegistry() {
   static const std::vector<ComponentDescriptor> reg = {
@@ -573,6 +573,7 @@ void CircuitSimulator::clear() {
   mcuNodes_.clear();
   nodeVoltages_.clear();
   scope_.clear();
+  faults_.clear();
   nextId_ = 1;
   time_ = 0.0;
 }
@@ -728,19 +729,32 @@ bool CircuitSimulator::attachDatabaseMetadata(
           c.dbLibrary = full.library;
           c.dbPartName = full.partName;
         }
-        if (full.rthJaCPerW) c.rthJa = *full.rthJaCPerW;
-        if (full.tMaxC) c.tjMaxC = *full.tMaxC;
-        if (full.pMaxW) c.pdMaxW = *full.pMaxW;
-        if (full.vMaxWorkingV) c.vMaxV = *full.vMaxWorkingV;
-        if (full.iRmsA) c.iMaxA = *full.iRmsA;
-        if (full.iPeakA) c.iPeakMaxA = *full.iPeakA;
-        else c.iPeakMaxA = c.iMaxA * 2.0;
-        if (full.vPeakV) c.vPeakMaxV = *full.vPeakV;
-        else if (full.vDssV) c.vPeakMaxV = *full.vDssV;
-        else if (full.capRatedDcV) c.vPeakMaxV = *full.capRatedDcV;
-        else if (full.pivOrVbrV) c.vPeakMaxV = *full.pivOrVbrV;
-        else c.vPeakMaxV = c.vMaxV * 1.1;
-        if (c.type == CompType::Fuse && full.fuseAmpRatingA && *full.fuseAmpRatingA > 0.0) {
+        if (full.rthJaCPerW)
+          c.rthJa = *full.rthJaCPerW;
+        if (full.tMaxC)
+          c.tjMaxC = *full.tMaxC;
+        if (full.pMaxW)
+          c.pdMaxW = *full.pMaxW;
+        if (full.vMaxWorkingV)
+          c.vMaxV = *full.vMaxWorkingV;
+        if (full.iRmsA)
+          c.iMaxA = *full.iRmsA;
+        if (full.iPeakA)
+          c.iPeakMaxA = *full.iPeakA;
+        else
+          c.iPeakMaxA = c.iMaxA * 2.0;
+        if (full.vPeakV)
+          c.vPeakMaxV = *full.vPeakV;
+        else if (full.vDssV)
+          c.vPeakMaxV = *full.vDssV;
+        else if (full.capRatedDcV)
+          c.vPeakMaxV = *full.capRatedDcV;
+        else if (full.pivOrVbrV)
+          c.vPeakMaxV = *full.pivOrVbrV;
+        else
+          c.vPeakMaxV = c.vMaxV * 1.1;
+        if (c.type == CompType::Fuse && full.fuseAmpRatingA &&
+            *full.fuseAmpRatingA > 0.0) {
           c.value = *full.fuseAmpRatingA;
           c.iMaxA = *full.fuseAmpRatingA;
           c.iPeakMaxA = *full.fuseAmpRatingA * 1.5;
@@ -755,7 +769,8 @@ bool CircuitSimulator::attachDatabaseMetadata(
 void CircuitSimulator::recordFault(int compId, const std::string &label,
                                    const std::string &severity,
                                    const std::string &msg) {
-  // Deduplicate repeated identical fault on the same component in the last 16 entries
+  // Deduplicate repeated identical fault on the same component in the last 16
+  // entries
   size_t start = faults_.size() > 16 ? faults_.size() - 16 : 0;
   for (size_t i = start; i < faults_.size(); ++i) {
     if (faults_[i].compId == compId && faults_[i].message == msg) {
@@ -961,929 +976,960 @@ void CircuitSimulator::step(double dt,
                             const std::vector<McuSimState> &mcuStates,
                             IBridgeBus *bridge, bool clampDt) {
   dt = clampDt ? std::clamp(dt, 1e-9, 0.05) : std::max(1e-18, dt);
-    time_ += dt;
-    int numNodes = rebuildNets();
-    int unknownNodes = std::max(0, numNodes - 1);
+  time_ += dt;
+  int numNodes = rebuildNets();
+  int unknownNodes = std::max(0, numNodes - 1);
 
-    std::vector<std::pair<int, double>> vSources;
-    for (const auto &c : comps_) {
-      if (c.pinNodes.empty())
-        continue;
-      if (c.type == CompType::Vcc5V) {
-        vSources.push_back({c.pinNodes[0], 5.0});
-      } else if (c.type == CompType::Vcc33V) {
-        vSources.push_back({c.pinNodes[0], 3.3});
-      } else if (c.type == CompType::McuPin) {
-        McuSimState st;
-        if (c.mcuInstance >= 0 &&
-            static_cast<size_t>(c.mcuInstance) < mcuStates.size()) {
-          st = mcuStates[static_cast<size_t>(c.mcuInstance)];
-        } else if (!mcuStates.empty()) {
-          st = mcuStates[0];
-        }
-        double vHi = (c.mcuVdd > 0.5) ? c.mcuVdd : st.vHigh;
-        int pIdx = c.mcuPinIndex & 63;
-        bool isOutput = ((st.gpioDirMask >> pIdx) & 1ULL) != 0;
-        if (c.label.find("DAC") != std::string::npos || c.mcuPinIndex == 255) {
-          double v = vHi * (static_cast<double>(st.dac12Bit & 0xFFFu) / 4095.0);
-          vSources.push_back({c.pinNodes[0], v});
-        } else if (isOutput) {
-          double v = ((st.gpioOutMask >> pIdx) & 1ULL) ? vHi : 0.0;
-          vSources.push_back({c.pinNodes[0], v});
-        }
-      } else if (c.type == CompType::FuncGen) {
-        double freq = std::max(0.2, c.value);
-        double v = 0.0;
-        if (c.param2 < 0.0 || c.label.find("AC") != std::string::npos) {
-          double amp = (c.param2 < 0.0) ? std::abs(c.param2) : 12.0;
-          v = amp * std::sin(2.0 * 3.14159265 * freq * time_);
-        } else {
-          v = 2.5 + 2.5 * std::sin(2.0 * 3.14159265 * freq * time_);
-        }
+  std::vector<std::pair<int, double>> vSources;
+  std::vector<int> vSourceCompIds;
+  lastVSourceCurrents_.clear();
+  for (const auto &c : comps_) {
+    if (c.pinNodes.empty())
+      continue;
+    if (c.type == CompType::Vcc5V) {
+      vSources.push_back({c.pinNodes[0], 5.0});
+      vSourceCompIds.push_back(c.id);
+    } else if (c.type == CompType::Vcc33V) {
+      vSources.push_back({c.pinNodes[0], 3.3});
+      vSourceCompIds.push_back(c.id);
+    } else if (c.type == CompType::McuPin) {
+      McuSimState st;
+      if (c.mcuInstance >= 0 &&
+          static_cast<size_t>(c.mcuInstance) < mcuStates.size()) {
+        st = mcuStates[static_cast<size_t>(c.mcuInstance)];
+      } else if (!mcuStates.empty()) {
+        st = mcuStates[0];
+      }
+      double vHi = (c.mcuVdd > 0.5) ? c.mcuVdd : st.vHigh;
+      int pIdx = c.mcuPinIndex & 63;
+      bool isOutput = ((st.gpioDirMask >> pIdx) & 1ULL) != 0;
+      if (c.label.find("DAC") != std::string::npos || c.mcuPinIndex == 255) {
+        double v = vHi * (static_cast<double>(st.dac12Bit & 0xFFFu) / 4095.0);
         vSources.push_back({c.pinNodes[0], v});
+        vSourceCompIds.push_back(c.id);
+      } else if (isOutput) {
+        double v = ((st.gpioOutMask >> pIdx) & 1ULL) ? vHi : 0.0;
+        vSources.push_back({c.pinNodes[0], v});
+        vSourceCompIds.push_back(c.id);
       }
+    } else if (c.type == CompType::FuncGen) {
+      double freq = std::max(0.2, c.value);
+      double v = 0.0;
+      if (c.param2 < 0.0 || c.label.find("AC") != std::string::npos) {
+        double amp = (c.param2 < 0.0) ? std::abs(c.param2) : 12.0;
+        v = amp * std::sin(2.0 * 3.14159265 * freq * time_);
+      } else {
+        v = 2.5 + 2.5 * std::sin(2.0 * 3.14159265 * freq * time_);
+      }
+      vSources.push_back({c.pinNodes[0], v});
+      vSourceCompIds.push_back(c.id);
     }
-
-    nodeVoltages_.assign(static_cast<size_t>(numNodes), 0.0);
-    for (int iter = 0; iter < 3; ++iter) {
-      int m = unknownNodes + static_cast<int>(vSources.size());
-      std::vector<std::vector<double>> A(m, std::vector<double>(m, 0.0));
-      std::vector<double> rhs(m, 0.0);
-
-      for (int i = 0; i < unknownNodes; ++i)
-        A[i][i] += 1e-9;
-
-      auto stampConductance = [&](int n1, int n2, double g) {
-        if (n1 > 0)
-          A[n1 - 1][n1 - 1] += g;
-        if (n2 > 0)
-          A[n2 - 1][n2 - 1] += g;
-        if (n1 > 0 && n2 > 0) {
-          A[n1 - 1][n2 - 1] -= g;
-          A[n2 - 1][n1 - 1] -= g;
-        }
-      };
-      auto stampCurrent = [&](int nFrom, int nTo, double iAmp) {
-        if (nFrom > 0)
-          rhs[nFrom - 1] -= iAmp;
-        if (nTo > 0)
-          rhs[nTo - 1] += iAmp;
-      };
-
-      for (auto &c : comps_) {
-        if (c.type == CompType::Resistor && c.pinNodes.size() >= 2) {
-          stampConductance(c.pinNodes[0], c.pinNodes[1],
-                           1.0 / std::max(0.1, c.value));
-        } else if (c.type == CompType::PowerLine && c.pinNodes.size() >= 2) {
-          double r = std::max(
-              0.01, c.value * std::max(0.1, c.param2 > 0.0 ? c.param2 * 0.0001
-                                                           : 1.0));
-          stampConductance(c.pinNodes[0], c.pinNodes[1], 1.0 / r);
-        } else if (c.type == CompType::Fuse && c.pinNodes.size() >= 2) {
-          stampConductance(c.pinNodes[0], c.pinNodes[1],
-                           c.fuseBlown ? 1e-9 : (1.0 / 0.05));
-        } else if (c.type == CompType::PushButton && c.pinNodes.size() >= 2) {
-          stampConductance(c.pinNodes[0], c.pinNodes[1],
-                           c.closed ? 100.0 : 1e-9);
-        } else if (c.type == CompType::RelaySwitch && c.pinNodes.size() >= 4) {
-          stampConductance(c.pinNodes[0], c.pinNodes[1], 1.0 / 120.0); // Coil
-          double vcoil = std::abs(nodeVoltages_[c.pinNodes[0]] -
-                                  nodeVoltages_[c.pinNodes[1]]);
-          bool pulled = vcoil >= std::max(1.0, c.value);
-          c.closed = pulled;
-          stampConductance(c.pinNodes[2], c.pinNodes[3], pulled ? 20.0 : 1e-9);
-        } else if (c.type == CompType::Potentiometer &&
-                   c.pinNodes.size() >= 3) {
-          double w = std::clamp(c.value, 0.02, 0.98);
-          double rTotal = (c.param2 > 1.0) ? c.param2 : 10000.0;
-          stampConductance(c.pinNodes[0], c.pinNodes[1],
-                           1.0 / (rTotal * (1.0 - w)));
-          stampConductance(c.pinNodes[1], c.pinNodes[2], 1.0 / (rTotal * w));
-        } else if (c.type == CompType::Capacitor && c.pinNodes.size() >= 2) {
-          double gc = std::max(1e-15, c.value) / dt;
-          stampConductance(c.pinNodes[0], c.pinNodes[1], gc);
-          stampCurrent(c.pinNodes[1], c.pinNodes[0], gc * c.capStateV);
-        } else if ((c.type == CompType::Inductor ||
-                    c.type == CompType::Crystal) &&
-                   c.pinNodes.size() >= 2) {
-          double lVal =
-              (c.type == CompType::Crystal) ? 10e-3 : std::max(1e-12, c.value);
-          double gl = dt / lVal;
-          stampConductance(c.pinNodes[0], c.pinNodes[1], gl);
-          stampCurrent(c.pinNodes[0], c.pinNodes[1], c.indStateI);
-        } else if (c.type == CompType::Led && c.pinNodes.size() >= 2) {
-          double vd =
-              nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
-          if (iter == 0 || vd > 1.7) {
-            double g = 1.0 / 25.0;
-            stampConductance(c.pinNodes[0], c.pinNodes[1], g);
-            stampCurrent(c.pinNodes[1], c.pinNodes[0], 1.8 * g);
-          } else {
-            stampConductance(c.pinNodes[0], c.pinNodes[1], 1e-8);
-          }
-        } else if (c.type == CompType::Diode && c.pinNodes.size() >= 2) {
-          double vf = (c.value > 0.1 && c.value < 2.5) ? c.value : 0.7;
-          double vd =
-              nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
-          if (iter == 0 || vd > vf - 0.05) {
-            double g = 1.0 / 5.0;
-            stampConductance(c.pinNodes[0], c.pinNodes[1], g);
-            stampCurrent(c.pinNodes[1], c.pinNodes[0], vf * g);
-          } else {
-            stampConductance(c.pinNodes[0], c.pinNodes[1], 1e-8);
-          }
-        } else if (c.type == CompType::ZenerDiode && c.pinNodes.size() >= 2) {
-          double vz = std::max(1.8, c.value);
-          double vd =
-              nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
-          if (vd > 0.65) {
-            double g = 1.0 / 5.0;
-            stampConductance(c.pinNodes[0], c.pinNodes[1], g);
-            stampCurrent(c.pinNodes[1], c.pinNodes[0], 0.7 * g);
-          } else if (vd < -vz) {
-            double g = 1.0 / 10.0;
-            stampConductance(c.pinNodes[0], c.pinNodes[1], g);
-            stampCurrent(c.pinNodes[0], c.pinNodes[1], vz * g);
-          } else {
-            stampConductance(c.pinNodes[0], c.pinNodes[1], 1e-8);
-          }
-        } else if (c.type == CompType::Varistor && c.pinNodes.size() >= 2) {
-          double vclamp = std::max(3.0, c.value);
-          double vd =
-              nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
-          if (std::abs(vd) > vclamp) {
-            double g = 1.0 / 2.0;
-            stampConductance(c.pinNodes[0], c.pinNodes[1], g);
-            double sign = (vd > 0) ? 1.0 : -1.0;
-            stampCurrent(c.pinNodes[1], c.pinNodes[0], sign * vclamp * g);
-          } else {
-            stampConductance(c.pinNodes[0], c.pinNodes[1], 1e-7);
-          }
-        } else if (c.type == CompType::DiodeBridge && c.pinNodes.size() >= 4) {
-          // pins: 0=AC1, 1=AC2, 2=DC+, 3=DC-
-          auto stampD = [&](int a, int k) {
-            double vd = nodeVoltages_[a] - nodeVoltages_[k];
-            if (iter == 0 || vd > 0.65) {
-              double g = 1.0 / 4.0;
-              stampConductance(a, k, g);
-              stampCurrent(k, a, 0.7 * g);
-            } else {
-              stampConductance(a, k, 1e-8);
-            }
-          };
-          stampD(c.pinNodes[0], c.pinNodes[2]);
-          stampD(c.pinNodes[1], c.pinNodes[2]);
-          stampD(c.pinNodes[3], c.pinNodes[0]);
-          stampD(c.pinNodes[3], c.pinNodes[1]);
-        } else if ((c.type == CompType::DcMotor ||
-                    c.type == CompType::Buzzer) &&
-                   c.pinNodes.size() >= 2) {
-          stampConductance(c.pinNodes[0], c.pinNodes[1], 1.0 / 32.0);
-        } else if (c.type == CompType::NpnTransistor &&
-                   c.pinNodes.size() >= 3) {
-          stampConductance(c.pinNodes[0], c.pinNodes[2], 1.0 / 1000.0);
-          double vbe =
-              nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[2]];
-          double gce = (vbe > 0.65) ? (1.0 / 5.0) : 1e-8;
-          stampConductance(c.pinNodes[1], c.pinNodes[2], gce);
-        } else if (c.type == CompType::PnpTransistor &&
-                   c.pinNodes.size() >= 3) {
-          stampConductance(c.pinNodes[2], c.pinNodes[0], 1.0 / 1000.0);
-          double veb =
-              nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[0]];
-          double gec = (veb > 0.65) ? (1.0 / 5.0) : 1e-8;
-          stampConductance(c.pinNodes[2], c.pinNodes[1], gec);
-        } else if (c.type == CompType::NmosFet && c.pinNodes.size() >= 3) {
-          // pins: 0=G, 1=D, 2=S
-          stampConductance(c.pinNodes[0], c.pinNodes[2], 1e-9);
-          double vgs =
-              nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[2]];
-          double vth = (c.value > 0.2) ? c.value : 2.0;
-          double gds = (vgs > vth) ? (1.0 / 0.2) : 1e-8;
-          stampConductance(c.pinNodes[1], c.pinNodes[2], gds);
-        } else if (c.type == CompType::PmosFet && c.pinNodes.size() >= 3) {
-          stampConductance(c.pinNodes[2], c.pinNodes[0], 1e-9);
-          double vsg =
-              nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[0]];
-          double vth = std::abs(c.value) > 0.2 ? std::abs(c.value) : 2.0;
-          double gsd = (vsg > vth) ? (1.0 / 0.2) : 1e-8;
-          stampConductance(c.pinNodes[2], c.pinNodes[1], gsd);
-        } else if (c.type == CompType::Jfet && c.pinNodes.size() >= 3) {
-          stampConductance(c.pinNodes[0], c.pinNodes[2], 1e-9);
-          double vgs =
-              nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[2]];
-          double vp = (c.value < -0.1) ? c.value : -2.0;
-          double gds = (vgs > vp) ? (1.0 / 50.0) : 1e-8;
-          stampConductance(c.pinNodes[1], c.pinNodes[2], gds);
-        } else if (c.type == CompType::OpAmp && c.pinNodes.size() >= 4) {
-          // pins: 0=IN+, 1=IN-, 2=OUT, 3=GND
-          stampConductance(c.pinNodes[0], c.pinNodes[3], 1e-7);
-          stampConductance(c.pinNodes[1], c.pinNodes[3], 1e-7);
-          double vdiff =
-              nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
-          double gain = std::clamp(c.value, 1.0, 10000.0);
-          double vout = std::clamp(vdiff * gain, 0.0, 5.0);
-          double gout = 1.0 / 20.0;
-          stampConductance(c.pinNodes[2], c.pinNodes[3], gout);
-          stampCurrent(c.pinNodes[3], c.pinNodes[2], vout * gout);
-        } else if (c.type == CompType::Comparator && c.pinNodes.size() >= 4) {
-          stampConductance(c.pinNodes[0], c.pinNodes[3], 1e-7);
-          stampConductance(c.pinNodes[1], c.pinNodes[3], 1e-7);
-          double vout =
-              (nodeVoltages_[c.pinNodes[0]] > nodeVoltages_[c.pinNodes[1]])
-                  ? std::max(1.0, c.value)
-                  : 0.0;
-          double gout = 1.0 / 25.0;
-          stampConductance(c.pinNodes[2], c.pinNodes[3], gout);
-          stampCurrent(c.pinNodes[3], c.pinNodes[2], vout * gout);
-        } else if (c.type == CompType::LinearRegulator &&
-                   c.pinNodes.size() >= 3) {
-          // pins: 0=IN, 1=OUT, 2=GND
-          double vin =
-              nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[2]];
-          double vtarget = std::clamp(c.value, 1.2, 24.0);
-          double vout =
-              (vin > 1.5) ? std::min(vtarget, std::max(0.0, vin - 1.2)) : 0.0;
-          stampConductance(c.pinNodes[0], c.pinNodes[2],
-                           1.0 / 500.0); // quiescent bias
-          double gout = 1.0 / 0.5;
-          stampConductance(c.pinNodes[1], c.pinNodes[2], gout);
-          stampCurrent(c.pinNodes[2], c.pinNodes[1], vout * gout);
-        } else if (c.type == CompType::Timer555 && c.pinNodes.size() >= 4) {
-          // pins: 0=TRIG, 1=THRES, 2=OUT, 3=GND
-          double vcc = std::max(3.0, c.value);
-          double vtrig =
-              nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[3]];
-          double vthres =
-              nodeVoltages_[c.pinNodes[1]] - nodeVoltages_[c.pinNodes[3]];
-          if (vtrig < vcc / 3.0)
-            c.timerOutHigh = true;
-          else if (vthres > (2.0 * vcc) / 3.0)
-            c.timerOutHigh = false;
-          double vout = c.timerOutHigh ? (vcc - 0.5) : 0.1;
-          double gout = 1.0 / 25.0;
-          stampConductance(c.pinNodes[2], c.pinNodes[3], gout);
-          stampCurrent(c.pinNodes[3], c.pinNodes[2], vout * gout);
-        } else if (c.type == CompType::Optocoupler && c.pinNodes.size() >= 4) {
-          // pins: 0=LED+, 1=LED-, 2=COL, 3=EMIT
-          double vd =
-              nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
-          if (iter == 0 || vd > 1.1) {
-            double g = 1.0 / 30.0;
-            stampConductance(c.pinNodes[0], c.pinNodes[1], g);
-            stampCurrent(c.pinNodes[1], c.pinNodes[0], 1.2 * g);
-          } else {
-            stampConductance(c.pinNodes[0], c.pinNodes[1], 1e-8);
-          }
-          bool ledOn = (vd > 1.2);
-          stampConductance(c.pinNodes[2], c.pinNodes[3],
-                           ledOn ? (1.0 / 10.0) : 1e-8);
-        } else if (c.type == CompType::Transformer && c.pinNodes.size() >= 4) {
-          // pins: 0=P1, 1=P2, 2=S1, 3=S2
-          stampConductance(c.pinNodes[0], c.pinNodes[1], 1.0 / 10.0);
-          double vpri =
-              nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
-          double ratio = (c.value > 0.0) ? c.value : 0.1;
-          double gsec = 1.0 / 1.0;
-          stampConductance(c.pinNodes[2], c.pinNodes[3], gsec);
-          stampCurrent(c.pinNodes[3], c.pinNodes[2], vpri * ratio * gsec);
-        } else if (c.type == CompType::LogicAnd && c.pinNodes.size() >= 3) {
-          bool out = (nodeVoltages_[c.pinNodes[0]] > 1.65) &&
-                     (nodeVoltages_[c.pinNodes[1]] > 1.65);
-          stampConductance(c.pinNodes[2], 0, 1.0 / 50.0);
-          if (out)
-            stampCurrent(0, c.pinNodes[2], 3.3 / 50.0);
-        } else if (c.type == CompType::LogicOr && c.pinNodes.size() >= 3) {
-          bool out = (nodeVoltages_[c.pinNodes[0]] > 1.65) ||
-                     (nodeVoltages_[c.pinNodes[1]] > 1.65);
-          stampConductance(c.pinNodes[2], 0, 1.0 / 50.0);
-          if (out)
-            stampCurrent(0, c.pinNodes[2], 3.3 / 50.0);
-        } else if (c.type == CompType::LogicXor && c.pinNodes.size() >= 3) {
-          bool a = nodeVoltages_[c.pinNodes[0]] > 1.65;
-          bool b = nodeVoltages_[c.pinNodes[1]] > 1.65;
-          stampConductance(c.pinNodes[2], 0, 1.0 / 50.0);
-          if (a ^ b)
-            stampCurrent(0, c.pinNodes[2], 3.3 / 50.0);
-        } else if (c.type == CompType::LogicNot && c.pinNodes.size() >= 2) {
-          bool out = !(nodeVoltages_[c.pinNodes[0]] > 1.65);
-          stampConductance(c.pinNodes[1], 0, 1.0 / 50.0);
-          if (out)
-            stampCurrent(0, c.pinNodes[1], 3.3 / 50.0);
-        } else if (c.type == CompType::DatabaseIc && !c.pinNodes.empty()) {
-          // Multi-pin database IC behavioral model: high-Z inputs +
-          // supply/ground load
-          double rLoad = std::max(100.0, c.value > 0.0 ? c.value : 1000.0);
-          if (c.pinNodes.size() >= 2) {
-            stampConductance(c.pinNodes[0], c.pinNodes.back(), 1.0 / rLoad);
-            for (size_t pi = 1; pi + 1 < c.pinNodes.size(); ++pi) {
-              stampConductance(c.pinNodes[pi], c.pinNodes.back(), 1e-5);
-            }
-          } else {
-            stampConductance(c.pinNodes[0], 0, 1.0 / rLoad);
-          }
-        }
-      }
-
-      for (size_t k = 0; k < vSources.size(); ++k) {
-        int row = unknownNodes + static_cast<int>(k);
-        int node = vSources[k].first;
-        if (node > 0) {
-          A[node - 1][row] += 1.0;
-          A[row][node - 1] += 1.0;
-        }
-        rhs[row] = vSources[k].second;
-      }
-
-      std::vector<double> sol;
-      solveLinearSystem(A, rhs, sol);
-      for (int n = 1; n < numNodes; ++n) {
-        nodeVoltages_[n] = std::clamp(sol[n - 1], -500.0, 500.0);
-      }
-    }
-
-    updateTelemetryAndScope(dt, bridge);
   }
 
-  void CircuitSimulator::applyExternalNodeVoltages(
-      const std::unordered_map<std::string, double> &spiceNodes, double dt,
-      IBridgeBus *bridge) {
-    dt = std::clamp(dt, 1e-9, 0.05);
-    time_ += dt;
-    int numNodes = rebuildNets();
-    nodeVoltages_.assign(static_cast<size_t>(numNodes), 0.0);
+  nodeVoltages_.assign(static_cast<size_t>(numNodes), 0.0);
+  for (int iter = 0; iter < 3; ++iter) {
+    int m = unknownNodes + static_cast<int>(vSources.size());
+    std::vector<std::vector<double>> A(m, std::vector<double>(m, 0.0));
+    std::vector<double> rhs(m, 0.0);
 
-    for (int n = 1; n < numNodes; ++n) {
-      std::string key1 = "n" + std::to_string(n);
-      std::string key2 = "v(" + key1 + ")";
-      auto it = spiceNodes.find(key2);
-      if (it == spiceNodes.end())
-        it = spiceNodes.find(key1);
-      if (it != spiceNodes.end() && std::isfinite(it->second)) {
-        nodeVoltages_[n] = std::clamp(it->second, -500.0, 500.0);
+    for (int i = 0; i < unknownNodes; ++i)
+      A[i][i] += 1e-9;
+
+    auto stampConductance = [&](int n1, int n2, double g) {
+      if (n1 > 0)
+        A[n1 - 1][n1 - 1] += g;
+      if (n2 > 0)
+        A[n2 - 1][n2 - 1] += g;
+      if (n1 > 0 && n2 > 0) {
+        A[n1 - 1][n2 - 1] -= g;
+        A[n2 - 1][n1 - 1] -= g;
       }
-    }
-    updateTelemetryAndScope(dt, bridge);
-  }
+    };
+    auto stampCurrent = [&](int nFrom, int nTo, double iAmp) {
+      if (nFrom > 0)
+        rhs[nFrom - 1] -= iAmp;
+      if (nTo > 0)
+        rhs[nTo - 1] += iAmp;
+    };
 
-  void CircuitSimulator::updateTelemetryAndScope(double dt,
-                                                 IBridgeBus *bridge) {
     for (auto &c : comps_) {
-      if (c.pinNodes.empty())
-        continue;
-      double v0 = nodeVoltages_[c.pinNodes[0]];
-      double v1 = (c.pinNodes.size() >= 2) ? nodeVoltages_[c.pinNodes[1]] : 0.0;
-      double dv = v0 - v1;
-      c.lastVoltage = v0;
-      c.powerWatts = 0.0;
-
-      if (c.type == CompType::Resistor) {
-        double iAmp = dv / std::max(1e-6, c.value);
-        c.lastCurrentMa = iAmp * 1000.0;
-        c.powerWatts = std::abs(dv * iAmp);
-      } else if (c.type == CompType::PowerLine) {
+      if (c.type == CompType::Resistor && c.pinNodes.size() >= 2) {
+        stampConductance(c.pinNodes[0], c.pinNodes[1],
+                         1.0 / std::max(0.001, c.value));
+      } else if (c.type == CompType::PowerLine && c.pinNodes.size() >= 2) {
         double r = std::max(
             0.01,
             c.value * std::max(0.1, c.param2 > 0.0 ? c.param2 * 0.0001 : 1.0));
-        double iAmp = dv / r;
-        c.lastCurrentMa = iAmp * 1000.0;
-        c.powerWatts = iAmp * iAmp * r;
-      } else if (c.type == CompType::Fuse) {
-        double iAmp = c.fuseBlown ? 0.0 : (dv / 0.05);
-        c.lastCurrentMa = iAmp * 1000.0;
-        c.powerWatts = iAmp * iAmp * 0.05;
-        double tripA = (c.value > 0.01) ? c.value : c.iMaxA;
-        if (!c.fuseBlown && std::abs(iAmp) > tripA) {
-          c.fuseBlown = true;
-        }
-      } else if (c.type == CompType::Capacitor) {
-        double iAmp = (dv - c.capStateV) * c.value / dt;
-        c.lastCurrentMa = iAmp * 1000.0;
-        c.capStateV = dv;
-        c.powerWatts = std::abs(dv * iAmp) * 0.01; // ESR loss estimate
-      } else if (c.type == CompType::Inductor || c.type == CompType::Crystal) {
+        stampConductance(c.pinNodes[0], c.pinNodes[1], 1.0 / r);
+      } else if (c.type == CompType::Fuse && c.pinNodes.size() >= 2) {
+        stampConductance(c.pinNodes[0], c.pinNodes[1],
+                         c.fuseBlown ? 1e-9 : (1.0 / 0.05));
+      } else if (c.type == CompType::PushButton && c.pinNodes.size() >= 2) {
+        stampConductance(c.pinNodes[0], c.pinNodes[1], c.closed ? 100.0 : 1e-9);
+      } else if (c.type == CompType::RelaySwitch && c.pinNodes.size() >= 4) {
+        stampConductance(c.pinNodes[0], c.pinNodes[1], 1.0 / 120.0); // Coil
+        double vcoil = std::abs(nodeVoltages_[c.pinNodes[0]] -
+                                nodeVoltages_[c.pinNodes[1]]);
+        bool pulled = vcoil >= std::max(1.0, c.value);
+        c.closed = pulled;
+        stampConductance(c.pinNodes[2], c.pinNodes[3], pulled ? 20.0 : 1e-9);
+      } else if (c.type == CompType::Potentiometer && c.pinNodes.size() >= 3) {
+        double w = std::clamp(c.value, 0.02, 0.98);
+        double rTotal = (c.param2 > 1.0) ? c.param2 : 10000.0;
+        stampConductance(c.pinNodes[0], c.pinNodes[1],
+                         1.0 / (rTotal * (1.0 - w)));
+        stampConductance(c.pinNodes[1], c.pinNodes[2], 1.0 / (rTotal * w));
+      } else if (c.type == CompType::Capacitor && c.pinNodes.size() >= 2) {
+        double gc = std::max(1e-15, c.value) / dt;
+        stampConductance(c.pinNodes[0], c.pinNodes[1], gc);
+        stampCurrent(c.pinNodes[1], c.pinNodes[0], gc * c.capStateV);
+      } else if ((c.type == CompType::Inductor ||
+                  c.type == CompType::Crystal) &&
+                 c.pinNodes.size() >= 2) {
         double lVal =
             (c.type == CompType::Crystal) ? 10e-3 : std::max(1e-12, c.value);
-        c.indStateI += (dv * dt) / lVal;
-        c.lastCurrentMa = c.indStateI * 1000.0;
-        c.powerWatts = c.indStateI * c.indStateI * 0.2;
-      } else if (c.type == CompType::Led) {
-        double iAmp = (dv > 1.7) ? ((dv - 1.8) / 25.0) : 0.0;
-        c.lastCurrentMa = iAmp * 1000.0;
-        c.powerWatts = std::abs(dv * iAmp);
-      } else if (c.type == CompType::Diode || c.type == CompType::ZenerDiode) {
-        double vf =
-            (c.type == CompType::Diode && c.value > 0.1 && c.value < 2.5)
-                ? c.value
-                : 0.7;
-        double iAmp = 0.0;
-        if (dv > vf)
-          iAmp = (dv - vf) / 5.0;
-        else if (c.type == CompType::ZenerDiode && dv < -std::max(1.8, c.value))
-          iAmp = (dv + c.value) / 10.0;
-        c.lastCurrentMa = iAmp * 1000.0;
-        c.powerWatts = std::abs(dv * iAmp);
-      } else if (c.type == CompType::Varistor) {
+        double gl = dt / lVal;
+        stampConductance(c.pinNodes[0], c.pinNodes[1], gl);
+        stampCurrent(c.pinNodes[0], c.pinNodes[1], c.indStateI);
+      } else if (c.type == CompType::Led && c.pinNodes.size() >= 2) {
+        double vd = nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
+        if (iter == 0 || vd > 1.7) {
+          double g = 1.0 / 25.0;
+          stampConductance(c.pinNodes[0], c.pinNodes[1], g);
+          stampCurrent(c.pinNodes[1], c.pinNodes[0], 1.8 * g);
+        } else {
+          stampConductance(c.pinNodes[0], c.pinNodes[1], 1e-8);
+        }
+      } else if (c.type == CompType::Diode && c.pinNodes.size() >= 2) {
+        double vf = (c.value > 0.1 && c.value < 2.5) ? c.value : 0.7;
+        double vd = nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
+        if (iter == 0 || vd > vf - 0.05) {
+          double g = 1.0 / 5.0;
+          stampConductance(c.pinNodes[0], c.pinNodes[1], g);
+          stampCurrent(c.pinNodes[1], c.pinNodes[0], vf * g);
+        } else {
+          stampConductance(c.pinNodes[0], c.pinNodes[1], 1e-8);
+        }
+      } else if (c.type == CompType::ZenerDiode && c.pinNodes.size() >= 2) {
+        double vz = std::max(1.8, c.value);
+        double vd = nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
+        if (vd > 0.65) {
+          double g = 1.0 / 5.0;
+          stampConductance(c.pinNodes[0], c.pinNodes[1], g);
+          stampCurrent(c.pinNodes[1], c.pinNodes[0], 0.7 * g);
+        } else if (vd < -vz) {
+          double g = 1.0 / 10.0;
+          stampConductance(c.pinNodes[0], c.pinNodes[1], g);
+          stampCurrent(c.pinNodes[0], c.pinNodes[1], vz * g);
+        } else {
+          stampConductance(c.pinNodes[0], c.pinNodes[1], 1e-8);
+        }
+      } else if (c.type == CompType::Varistor && c.pinNodes.size() >= 2) {
         double vclamp = std::max(3.0, c.value);
-        double iAmp = (std::abs(dv) > vclamp)
-                          ? ((std::abs(dv) - vclamp) / 2.0) * (dv >= 0.0 ? 1.0 : -1.0)
-                          : 0.0;
-        c.lastCurrentMa = iAmp * 1000.0;
-        c.powerWatts = std::abs(dv * iAmp);
+        double vd = nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
+        if (std::abs(vd) > vclamp) {
+          double g = 1.0 / 2.0;
+          stampConductance(c.pinNodes[0], c.pinNodes[1], g);
+          double sign = (vd > 0) ? 1.0 : -1.0;
+          stampCurrent(c.pinNodes[1], c.pinNodes[0], sign * vclamp * g);
+        } else {
+          stampConductance(c.pinNodes[0], c.pinNodes[1], 1e-7);
+        }
       } else if (c.type == CompType::DiodeBridge && c.pinNodes.size() >= 4) {
-        auto evalD = [&](int a, int k, double &iOut, double &pOut) {
+        // pins: 0=AC1, 1=AC2, 2=DC+, 3=DC-
+        auto stampD = [&](int a, int k) {
           double vd = nodeVoltages_[a] - nodeVoltages_[k];
-          if (vd > 0.65) {
-            double iD = (vd - 0.7) / 4.0;
-            iOut = std::max(iOut, std::abs(iD));
-            pOut += std::abs(vd * iD);
+          if (iter == 0 || vd > 0.65) {
+            double g = 1.0 / 4.0;
+            stampConductance(a, k, g);
+            stampCurrent(k, a, 0.7 * g);
+          } else {
+            stampConductance(a, k, 1e-8);
           }
         };
-        double iMax = 0.0, pTot = 0.0;
-        evalD(c.pinNodes[0], c.pinNodes[2], iMax, pTot);
-        evalD(c.pinNodes[1], c.pinNodes[2], iMax, pTot);
-        evalD(c.pinNodes[3], c.pinNodes[0], iMax, pTot);
-        evalD(c.pinNodes[3], c.pinNodes[1], iMax, pTot);
-        c.lastCurrentMa = iMax * 1000.0;
-        c.powerWatts = pTot;
-      } else if (c.type == CompType::Optocoupler && c.pinNodes.size() >= 4) {
-        // pins: 0=LED+, 1=LED-, 2=COL, 3=EMIT (matches step() MNA stamp)
-        double vLed =
-            nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
-        double vCe =
-            nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[3]];
-        double iLed = (vLed > 1.1) ? ((vLed - 1.2) / 30.0) : 0.0;
-        double iCe = (vLed > 1.2) ? (vCe / 10.0) : 0.0;
-        double pLed = (iLed > 0.0) ? std::abs(vLed * iLed) : 0.0;
-        double pCe = (vLed > 1.2) ? std::abs(vCe * iCe) : 0.0;
-        c.lastCurrentMa = (std::abs(iLed) + std::abs(iCe)) * 1000.0;
-        c.powerWatts = pLed + pCe;
-      } else if (c.type == CompType::RelaySwitch && c.pinNodes.size() >= 4) {
-        double vCoil =
-            nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
-        double vContact =
-            nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[3]];
-        double iCoil = vCoil / 120.0;
-        double iContact = c.closed ? (vContact * 20.0) : 0.0;
-        c.lastCurrentMa = std::max(std::abs(iCoil), std::abs(iContact)) * 1000.0;
-        c.powerWatts = std::abs(vCoil * iCoil) + std::abs(vContact * iContact);
-      } else if (c.type == CompType::Transformer && c.pinNodes.size() >= 4) {
-        double vPri =
-            nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
-        double iPri = vPri / 10.0;
-        c.lastCurrentMa = std::abs(iPri) * 1000.0;
-        c.powerWatts = std::abs(vPri * iPri);
+        stampD(c.pinNodes[0], c.pinNodes[2]);
+        stampD(c.pinNodes[1], c.pinNodes[2]);
+        stampD(c.pinNodes[3], c.pinNodes[0]);
+        stampD(c.pinNodes[3], c.pinNodes[1]);
+      } else if ((c.type == CompType::DcMotor || c.type == CompType::Buzzer) &&
+                 c.pinNodes.size() >= 2) {
+        stampConductance(c.pinNodes[0], c.pinNodes[1], 1.0 / 32.0);
       } else if (c.type == CompType::NpnTransistor && c.pinNodes.size() >= 3) {
+        stampConductance(c.pinNodes[0], c.pinNodes[2], 1.0 / 1000.0);
         double vbe =
             nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[2]];
-        double vce =
-            nodeVoltages_[c.pinNodes[1]] - nodeVoltages_[c.pinNodes[2]];
-        double iB = std::abs(vbe) / 1000.0;
-        double iC = (vbe > 0.65) ? (std::abs(vce) / 5.0) : 0.0;
-        c.lastCurrentMa = iC * 1000.0;
-        c.powerWatts = std::abs(vbe * iB) + std::abs(vce * iC);
+        double gce = (vbe > 0.65) ? (1.0 / 5.0) : 1e-8;
+        stampConductance(c.pinNodes[1], c.pinNodes[2], gce);
       } else if (c.type == CompType::PnpTransistor && c.pinNodes.size() >= 3) {
+        stampConductance(c.pinNodes[2], c.pinNodes[0], 1.0 / 1000.0);
         double veb =
             nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[0]];
-        double vec =
-            nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[1]];
-        double iB = std::abs(veb) / 1000.0;
-        double iC = (veb > 0.65) ? (std::abs(vec) / 5.0) : 0.0;
-        c.lastCurrentMa = iC * 1000.0;
-        c.powerWatts = std::abs(veb * iB) + std::abs(vec * iC);
+        double gec = (veb > 0.65) ? (1.0 / 5.0) : 1e-8;
+        stampConductance(c.pinNodes[2], c.pinNodes[1], gec);
       } else if (c.type == CompType::NmosFet && c.pinNodes.size() >= 3) {
-        // pins: 0=G, 1=D, 2=S (matches step() MNA stamp: Rds_on = 0.2 Ohm)
+        // pins: 0=G, 1=D, 2=S
+        stampConductance(c.pinNodes[0], c.pinNodes[2], 1e-9);
         double vgs =
             nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[2]];
-        double vds =
-            nodeVoltages_[c.pinNodes[1]] - nodeVoltages_[c.pinNodes[2]];
         double vth = (c.value > 0.2) ? c.value : 2.0;
-        double iD = (vgs > vth) ? (std::abs(vds) / 0.2) : 0.0;
-        c.lastCurrentMa = iD * 1000.0;
-        c.powerWatts = std::abs(vds * iD);
+        double gds = (vgs > vth) ? (1.0 / 0.2) : 1e-8;
+        stampConductance(c.pinNodes[1], c.pinNodes[2], gds);
       } else if (c.type == CompType::PmosFet && c.pinNodes.size() >= 3) {
+        stampConductance(c.pinNodes[2], c.pinNodes[0], 1e-9);
         double vsg =
             nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[0]];
-        double vsd =
-            nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[1]];
-        double vth = (std::abs(c.value) > 0.2) ? std::abs(c.value) : 2.0;
-        double iD = (vsg > vth) ? (std::abs(vsd) / 0.2) : 0.0;
-        c.lastCurrentMa = iD * 1000.0;
-        c.powerWatts = std::abs(vsd * iD);
+        double vth = std::abs(c.value) > 0.2 ? std::abs(c.value) : 2.0;
+        double gsd = (vsg > vth) ? (1.0 / 0.2) : 1e-8;
+        stampConductance(c.pinNodes[2], c.pinNodes[1], gsd);
       } else if (c.type == CompType::Jfet && c.pinNodes.size() >= 3) {
+        stampConductance(c.pinNodes[0], c.pinNodes[2], 1e-9);
         double vgs =
             nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[2]];
-        double vds =
-            nodeVoltages_[c.pinNodes[1]] - nodeVoltages_[c.pinNodes[2]];
         double vp = (c.value < -0.1) ? c.value : -2.0;
-        double iD = (vgs > vp) ? (std::abs(vds) / 50.0) : 0.0;
-        c.lastCurrentMa = iD * 1000.0;
-        c.powerWatts = std::abs(vds * iD);
+        double gds = (vgs > vp) ? (1.0 / 50.0) : 1e-8;
+        stampConductance(c.pinNodes[1], c.pinNodes[2], gds);
+      } else if (c.type == CompType::OpAmp && c.pinNodes.size() >= 4) {
+        // pins: 0=IN+, 1=IN-, 2=OUT, 3=GND
+        stampConductance(c.pinNodes[0], c.pinNodes[3], 1e-7);
+        stampConductance(c.pinNodes[1], c.pinNodes[3], 1e-7);
+        double vdiff =
+            nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
+        double gain = std::clamp(c.value, 1.0, 10000.0);
+        double vout = std::clamp(vdiff * gain, 0.0, 5.0);
+        double gout = 1.0 / 20.0;
+        stampConductance(c.pinNodes[2], c.pinNodes[3], gout);
+        stampCurrent(c.pinNodes[3], c.pinNodes[2], vout * gout);
+      } else if (c.type == CompType::Comparator && c.pinNodes.size() >= 4) {
+        stampConductance(c.pinNodes[0], c.pinNodes[3], 1e-7);
+        stampConductance(c.pinNodes[1], c.pinNodes[3], 1e-7);
+        double vout =
+            (nodeVoltages_[c.pinNodes[0]] > nodeVoltages_[c.pinNodes[1]])
+                ? std::max(1.0, c.value)
+                : 0.0;
+        double gout = 1.0 / 25.0;
+        stampConductance(c.pinNodes[2], c.pinNodes[3], gout);
+        stampCurrent(c.pinNodes[3], c.pinNodes[2], vout * gout);
       } else if (c.type == CompType::LinearRegulator &&
                  c.pinNodes.size() >= 3) {
+        // pins: 0=IN, 1=OUT, 2=GND
         double vin =
             nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[2]];
+        double vtarget = std::clamp(c.value, 1.2, 24.0);
         double vout =
-            nodeVoltages_[c.pinNodes[1]] - nodeVoltages_[c.pinNodes[2]];
-        double iOut = std::max(0.0, vout / 100.0);
-        c.lastCurrentMa = iOut * 1000.0;
-        c.powerWatts = std::max(0.0, (vin - vout) * iOut);
-      } else if (c.type == CompType::OpAmp || c.type == CompType::Comparator ||
-                 c.type == CompType::Timer555) {
-        if (c.pinNodes.size() >= 4) {
-          double vout =
-              nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[3]];
-          c.lastCurrentMa = (vout / 25.0) * 1000.0;
-          c.powerWatts = std::abs(vout * (vout / 25.0)) * 0.2;
+            (vin > 1.5) ? std::min(vtarget, std::max(0.0, vin - 1.2)) : 0.0;
+        stampConductance(c.pinNodes[0], c.pinNodes[2],
+                         1.0 / 500.0); // quiescent bias
+        double gout = 1.0 / 0.5;
+        stampConductance(c.pinNodes[1], c.pinNodes[2], gout);
+        stampCurrent(c.pinNodes[2], c.pinNodes[1], vout * gout);
+      } else if (c.type == CompType::Timer555 && c.pinNodes.size() >= 4) {
+        // pins: 0=TRIG, 1=THRES, 2=OUT, 3=GND
+        double vcc = std::max(3.0, c.value);
+        double vtrig =
+            nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[3]];
+        double vthres =
+            nodeVoltages_[c.pinNodes[1]] - nodeVoltages_[c.pinNodes[3]];
+        if (vtrig < vcc / 3.0)
+          c.timerOutHigh = true;
+        else if (vthres > (2.0 * vcc) / 3.0)
+          c.timerOutHigh = false;
+        double vout = c.timerOutHigh ? (vcc - 0.5) : 0.1;
+        double gout = 1.0 / 25.0;
+        stampConductance(c.pinNodes[2], c.pinNodes[3], gout);
+        stampCurrent(c.pinNodes[3], c.pinNodes[2], vout * gout);
+      } else if (c.type == CompType::Optocoupler && c.pinNodes.size() >= 4) {
+        // pins: 0=LED+, 1=LED-, 2=COL, 3=EMIT
+        double vd = nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
+        if (iter == 0 || vd > 1.1) {
+          double g = 1.0 / 30.0;
+          stampConductance(c.pinNodes[0], c.pinNodes[1], g);
+          stampCurrent(c.pinNodes[1], c.pinNodes[0], 1.2 * g);
+        } else {
+          stampConductance(c.pinNodes[0], c.pinNodes[1], 1e-8);
         }
-      } else if (c.type == CompType::DcMotor) {
-        double iAmp = dv / 32.0;
-        c.lastCurrentMa = iAmp * 1000.0;
-        c.powerWatts = std::abs(dv * iAmp);
-        c.rotorAngle =
-            std::fmod(c.rotorAngle + c.lastCurrentMa * dt * 0.2, 6.2831853);
-      } else if (c.type == CompType::Buzzer) {
-        double iAmp = dv / 32.0;
-        c.lastCurrentMa = iAmp * 1000.0;
-        c.powerWatts = std::abs(dv * iAmp);
-        if (bridge && std::abs(c.lastCurrentMa) > 10.0) {
-          bridge->writeDacSample(static_cast<uint32_t>(std::clamp(
-              2048.0 + 1400.0 * std::sin(time_ * 2800.0), 0.0, 4095.0)));
+        bool ledOn = (vd > 1.2);
+        stampConductance(c.pinNodes[2], c.pinNodes[3],
+                         ledOn ? (1.0 / 10.0) : 1e-8);
+      } else if (c.type == CompType::Transformer && c.pinNodes.size() >= 4) {
+        // pins: 0=P1, 1=P2, 2=S1, 3=S2
+        stampConductance(c.pinNodes[0], c.pinNodes[1], 1.0 / 10.0);
+        double vpri =
+            nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
+        double ratio = (c.value > 0.0) ? c.value : 0.1;
+        double gsec = 1.0 / 1.0;
+        stampConductance(c.pinNodes[2], c.pinNodes[3], gsec);
+        stampCurrent(c.pinNodes[3], c.pinNodes[2], vpri * ratio * gsec);
+      } else if (c.type == CompType::LogicAnd && c.pinNodes.size() >= 3) {
+        bool out = (nodeVoltages_[c.pinNodes[0]] > 1.65) &&
+                   (nodeVoltages_[c.pinNodes[1]] > 1.65);
+        stampConductance(c.pinNodes[2], 0, 1.0 / 50.0);
+        if (out)
+          stampCurrent(0, c.pinNodes[2], 3.3 / 50.0);
+      } else if (c.type == CompType::LogicOr && c.pinNodes.size() >= 3) {
+        bool out = (nodeVoltages_[c.pinNodes[0]] > 1.65) ||
+                   (nodeVoltages_[c.pinNodes[1]] > 1.65);
+        stampConductance(c.pinNodes[2], 0, 1.0 / 50.0);
+        if (out)
+          stampCurrent(0, c.pinNodes[2], 3.3 / 50.0);
+      } else if (c.type == CompType::LogicXor && c.pinNodes.size() >= 3) {
+        bool a = nodeVoltages_[c.pinNodes[0]] > 1.65;
+        bool b = nodeVoltages_[c.pinNodes[1]] > 1.65;
+        stampConductance(c.pinNodes[2], 0, 1.0 / 50.0);
+        if (a ^ b)
+          stampCurrent(0, c.pinNodes[2], 3.3 / 50.0);
+      } else if (c.type == CompType::LogicNot && c.pinNodes.size() >= 2) {
+        bool out = !(nodeVoltages_[c.pinNodes[0]] > 1.65);
+        stampConductance(c.pinNodes[1], 0, 1.0 / 50.0);
+        if (out)
+          stampCurrent(0, c.pinNodes[1], 3.3 / 50.0);
+      } else if (c.type == CompType::DatabaseIc && !c.pinNodes.empty()) {
+        // Multi-pin database IC behavioral model: high-Z inputs +
+        // supply/ground load
+        double rLoad = std::max(100.0, c.value > 0.0 ? c.value : 1000.0);
+        if (c.pinNodes.size() >= 2) {
+          stampConductance(c.pinNodes[0], c.pinNodes.back(), 1.0 / rLoad);
+          for (size_t pi = 1; pi + 1 < c.pinNodes.size(); ++pi) {
+            stampConductance(c.pinNodes[pi], c.pinNodes.back(), 1e-5);
+          }
+        } else {
+          stampConductance(c.pinNodes[0], 0, 1.0 / rLoad);
         }
-      } else if (c.type == CompType::McuPin || c.type == CompType::FuncGen ||
-                 c.type == CompType::Vcc5V || c.type == CompType::Vcc33V) {
-        // Voltage source node already captured in nodeVoltages_
-      } else if (c.type == CompType::Potentiometer && c.pinNodes.size() >= 2) {
-        // Wiper voltage already captured in nodeVoltages_
       }
+    }
 
-      // Advance first-order RC thermal model: dTj/dt = (P - (Tj - Tamb)/RthJA)
-      // / Cth
-      double rth = std::max(0.5, c.rthJa);
-      double cth = std::max(0.05, c.thermalCap);
-      double dT =
-          ((c.powerWatts - (c.junctionTempC - c.ambientTempC) / rth) / cth) *
-          dt;
-      c.junctionTempC = std::clamp(c.junctionTempC + dT, -65.0, 400.0);
-
-      // Comprehensive database-driven SOA & safety checks
-      double iAbsA = std::abs(c.lastCurrentMa) * 1e-3;
-      double vAbsV = std::abs(c.lastVoltage);
-      double iPeakLim = (c.iPeakMaxA > 0.0) ? c.iPeakMaxA : (c.iMaxA * 2.0);
-      double vPeakLim = (c.vPeakMaxV > 0.0) ? c.vPeakMaxV : (c.vMaxV * 1.1);
-      double pdLim = std::max(0.05, c.pdMaxW);
-
-      c.overTempFault = (c.junctionTempC >= c.tjMaxC);
-      c.overPowerFault = (c.powerWatts > pdLim);
-      c.overCurrentFault = (iPeakLim > 0.0 && iAbsA > iPeakLim);
-      c.overVoltageFault = (vPeakLim > 0.0 && vAbsV > vPeakLim);
-      c.underVoltageFault = (c.lastVoltage < c.vMinLimitV);
-      c.lastFaultMsg.clear();
-
-      char fbuf[192];
-      if (c.fuseBlown) {
-        c.lastFaultMsg = "Fuse blown (over-current)";
-        recordFault(c.id, c.label, "CRITICAL", c.lastFaultMsg);
+    for (size_t k = 0; k < vSources.size(); ++k) {
+      int row = unknownNodes + static_cast<int>(k);
+      int node = vSources[k].first;
+      if (node > 0) {
+        A[node - 1][row] += 1.0;
+        A[row][node - 1] += 1.0;
       }
-      if (c.type == CompType::McuPin) {
-        double vddMax = c.mcuVdd + 0.3;
-        double pinIMaxA = 0.025; // Default 25mA absolute pin drive check
-        double tWarn = c.tThrottleWarnC;
-        double tStart = c.tThrottleStartC;
-        double tShut = c.tThermalShutdownC;
-        for (const auto &mn : mcuNodes_) {
-          if (mn.instanceId == c.mcuInstance) {
-            DbMcuSpec ms = ComponentDatabase::instance().getMcuSpec(mn.mcuId);
-            if (ms.found) {
-              vddMax = ms.vddMaxV + 0.3;
-              tWarn = ms.tThrottleWarnC;
-              tStart = ms.tThrottleStartC;
-              tShut = ms.tThermalShutdownC;
+      rhs[row] = vSources[k].second;
+    }
+
+    std::vector<double> sol;
+    solveLinearSystem(A, rhs, sol);
+    for (int n = 1; n < numNodes; ++n) {
+      nodeVoltages_[n] = std::clamp(sol[n - 1], -500.0, 500.0);
+    }
+    if (iter == 2) {
+      for (size_t k = 0; k < vSourceCompIds.size(); ++k) {
+        int idx = unknownNodes + static_cast<int>(k);
+        if (idx < static_cast<int>(sol.size()) && std::isfinite(sol[idx])) {
+          // MNA sign: current flowing OUT of the voltage source into the node
+          lastVSourceCurrents_[vSourceCompIds[k]] = -sol[idx];
+        }
+      }
+    }
+  }
+
+  updateTelemetryAndScope(dt, bridge);
+}
+
+void CircuitSimulator::applyExternalNodeVoltages(
+    const std::unordered_map<std::string, double> &spiceNodes, double dt,
+    IBridgeBus *bridge) {
+  dt = std::clamp(dt, 1e-9, 0.05);
+  time_ += dt;
+  int numNodes = rebuildNets();
+  lastVSourceCurrents_.clear();
+  nodeVoltages_.assign(static_cast<size_t>(numNodes), 0.0);
+
+  for (int n = 1; n < numNodes; ++n) {
+    std::string key1 = "n" + std::to_string(n);
+    std::string key2 = "v(" + key1 + ")";
+    auto it = spiceNodes.find(key2);
+    if (it == spiceNodes.end())
+      it = spiceNodes.find(key1);
+    if (it != spiceNodes.end() && std::isfinite(it->second)) {
+      nodeVoltages_[n] = std::clamp(it->second, -500.0, 500.0);
+    }
+  }
+  updateTelemetryAndScope(dt, bridge);
+}
+
+void CircuitSimulator::updateTelemetryAndScope(double dt, IBridgeBus *bridge) {
+  for (auto &c : comps_) {
+    if (c.pinNodes.empty())
+      continue;
+    double v0 = nodeVoltages_[c.pinNodes[0]];
+    double v1 = (c.pinNodes.size() >= 2) ? nodeVoltages_[c.pinNodes[1]] : 0.0;
+    double dv = v0 - v1;
+    c.lastVoltage = v0;
+    c.powerWatts = 0.0;
+
+    if (c.type == CompType::Resistor) {
+      double iAmp = dv / std::max(1e-6, c.value);
+      c.lastCurrentMa = iAmp * 1000.0;
+      c.powerWatts = std::abs(dv * iAmp);
+    } else if (c.type == CompType::PowerLine) {
+      double r = std::max(
+          0.01,
+          c.value * std::max(0.1, c.param2 > 0.0 ? c.param2 * 0.0001 : 1.0));
+      double iAmp = dv / r;
+      c.lastCurrentMa = iAmp * 1000.0;
+      c.powerWatts = iAmp * iAmp * r;
+    } else if (c.type == CompType::Fuse) {
+      double iAmp = c.fuseBlown ? 0.0 : (dv / 0.05);
+      c.lastCurrentMa = iAmp * 1000.0;
+      c.powerWatts = iAmp * iAmp * 0.05;
+      double tripA = (c.value > 0.01) ? c.value : c.iMaxA;
+      if (!c.fuseBlown && std::abs(iAmp) > tripA) {
+        c.fuseBlown = true;
+      }
+    } else if (c.type == CompType::Capacitor) {
+      double iAmp = (dv - c.capStateV) * c.value / dt;
+      c.lastCurrentMa = iAmp * 1000.0;
+      c.capStateV = dv;
+      c.powerWatts = std::abs(dv * iAmp) * 0.01; // ESR loss estimate
+    } else if (c.type == CompType::Inductor || c.type == CompType::Crystal) {
+      double lVal =
+          (c.type == CompType::Crystal) ? 10e-3 : std::max(1e-12, c.value);
+      c.indStateI += (dv * dt) / lVal;
+      c.lastCurrentMa = c.indStateI * 1000.0;
+      c.powerWatts = c.indStateI * c.indStateI * 0.2;
+    } else if (c.type == CompType::Led) {
+      double iAmp = (dv > 1.7) ? ((dv - 1.8) / 25.0) : 0.0;
+      c.lastCurrentMa = iAmp * 1000.0;
+      c.powerWatts = std::abs(dv * iAmp);
+    } else if (c.type == CompType::Diode || c.type == CompType::ZenerDiode) {
+      double vf = (c.type == CompType::Diode && c.value > 0.1 && c.value < 2.5)
+                      ? c.value
+                      : 0.7;
+      double iAmp = 0.0;
+      if (dv > vf)
+        iAmp = (dv - vf) / 5.0;
+      else if (c.type == CompType::ZenerDiode && dv < -std::max(1.8, c.value))
+        iAmp = (dv + c.value) / 10.0;
+      c.lastCurrentMa = iAmp * 1000.0;
+      c.powerWatts = std::abs(dv * iAmp);
+    } else if (c.type == CompType::Varistor) {
+      double vclamp = std::max(3.0, c.value);
+      double iAmp = (std::abs(dv) > vclamp) ? ((std::abs(dv) - vclamp) / 2.0) *
+                                                  (dv >= 0.0 ? 1.0 : -1.0)
+                                            : 0.0;
+      c.lastCurrentMa = iAmp * 1000.0;
+      c.powerWatts = std::abs(dv * iAmp);
+    } else if (c.type == CompType::DiodeBridge && c.pinNodes.size() >= 4) {
+      auto evalD = [&](int a, int k, double &iOut, double &pOut) {
+        double vd = nodeVoltages_[a] - nodeVoltages_[k];
+        if (vd > 0.65) {
+          double iD = (vd - 0.7) / 4.0;
+          iOut = std::max(iOut, std::abs(iD));
+          pOut += std::abs(vd * iD);
+        }
+      };
+      double iMax = 0.0, pTot = 0.0;
+      evalD(c.pinNodes[0], c.pinNodes[2], iMax, pTot);
+      evalD(c.pinNodes[1], c.pinNodes[2], iMax, pTot);
+      evalD(c.pinNodes[3], c.pinNodes[0], iMax, pTot);
+      evalD(c.pinNodes[3], c.pinNodes[1], iMax, pTot);
+      c.lastCurrentMa = iMax * 1000.0;
+      c.powerWatts = pTot;
+    } else if (c.type == CompType::Optocoupler && c.pinNodes.size() >= 4) {
+      // pins: 0=LED+, 1=LED-, 2=COL, 3=EMIT (matches step() MNA stamp)
+      double vLed = nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
+      double vCe = nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[3]];
+      double iLed = (vLed > 1.1) ? ((vLed - 1.2) / 30.0) : 0.0;
+      double iCe = (vLed > 1.2) ? (vCe / 10.0) : 0.0;
+      double pLed = (iLed > 0.0) ? std::abs(vLed * iLed) : 0.0;
+      double pCe = (vLed > 1.2) ? std::abs(vCe * iCe) : 0.0;
+      c.lastCurrentMa = (std::abs(iLed) + std::abs(iCe)) * 1000.0;
+      c.powerWatts = pLed + pCe;
+    } else if (c.type == CompType::RelaySwitch && c.pinNodes.size() >= 4) {
+      double vCoil =
+          nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
+      double vContact =
+          nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[3]];
+      double iCoil = vCoil / 120.0;
+      double iContact = c.closed ? (vContact * 20.0) : 0.0;
+      c.lastCurrentMa = std::max(std::abs(iCoil), std::abs(iContact)) * 1000.0;
+      c.powerWatts = std::abs(vCoil * iCoil) + std::abs(vContact * iContact);
+    } else if (c.type == CompType::Transformer && c.pinNodes.size() >= 4) {
+      double vPri = nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[1]];
+      double iPri = vPri / 10.0;
+      c.lastCurrentMa = std::abs(iPri) * 1000.0;
+      c.powerWatts = std::abs(vPri * iPri);
+    } else if (c.type == CompType::NpnTransistor && c.pinNodes.size() >= 3) {
+      double vbe = nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[2]];
+      double vce = nodeVoltages_[c.pinNodes[1]] - nodeVoltages_[c.pinNodes[2]];
+      double iB = std::abs(vbe) / 1000.0;
+      double iC = (vbe > 0.65) ? (std::abs(vce) / 5.0) : 0.0;
+      c.lastCurrentMa = iC * 1000.0;
+      c.powerWatts = std::abs(vbe * iB) + std::abs(vce * iC);
+    } else if (c.type == CompType::PnpTransistor && c.pinNodes.size() >= 3) {
+      double veb = nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[0]];
+      double vec = nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[1]];
+      double iB = std::abs(veb) / 1000.0;
+      double iC = (veb > 0.65) ? (std::abs(vec) / 5.0) : 0.0;
+      c.lastCurrentMa = iC * 1000.0;
+      c.powerWatts = std::abs(veb * iB) + std::abs(vec * iC);
+    } else if (c.type == CompType::NmosFet && c.pinNodes.size() >= 3) {
+      // pins: 0=G, 1=D, 2=S (matches step() MNA stamp: Rds_on = 0.2 Ohm)
+      double vgs = nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[2]];
+      double vds = nodeVoltages_[c.pinNodes[1]] - nodeVoltages_[c.pinNodes[2]];
+      double vth = (c.value > 0.2) ? c.value : 2.0;
+      double iD = (vgs > vth) ? (std::abs(vds) / 0.2) : 0.0;
+      c.lastCurrentMa = iD * 1000.0;
+      c.powerWatts = std::abs(vds * iD);
+    } else if (c.type == CompType::PmosFet && c.pinNodes.size() >= 3) {
+      double vsg = nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[0]];
+      double vsd = nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[1]];
+      double vth = (std::abs(c.value) > 0.2) ? std::abs(c.value) : 2.0;
+      double iD = (vsg > vth) ? (std::abs(vsd) / 0.2) : 0.0;
+      c.lastCurrentMa = iD * 1000.0;
+      c.powerWatts = std::abs(vsd * iD);
+    } else if (c.type == CompType::Jfet && c.pinNodes.size() >= 3) {
+      double vgs = nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[2]];
+      double vds = nodeVoltages_[c.pinNodes[1]] - nodeVoltages_[c.pinNodes[2]];
+      double vp = (c.value < -0.1) ? c.value : -2.0;
+      double iD = (vgs > vp) ? (std::abs(vds) / 50.0) : 0.0;
+      c.lastCurrentMa = iD * 1000.0;
+      c.powerWatts = std::abs(vds * iD);
+    } else if (c.type == CompType::LinearRegulator && c.pinNodes.size() >= 3) {
+      double vin = nodeVoltages_[c.pinNodes[0]] - nodeVoltages_[c.pinNodes[2]];
+      double vout = nodeVoltages_[c.pinNodes[1]] - nodeVoltages_[c.pinNodes[2]];
+      double iOut = std::max(0.0, vout / 100.0);
+      c.lastCurrentMa = iOut * 1000.0;
+      c.powerWatts = std::max(0.0, (vin - vout) * iOut);
+    } else if (c.type == CompType::OpAmp || c.type == CompType::Comparator ||
+               c.type == CompType::Timer555) {
+      if (c.pinNodes.size() >= 4) {
+        double vout =
+            nodeVoltages_[c.pinNodes[2]] - nodeVoltages_[c.pinNodes[3]];
+        c.lastCurrentMa = (vout / 25.0) * 1000.0;
+        c.powerWatts = std::abs(vout * (vout / 25.0)) * 0.2;
+      }
+    } else if (c.type == CompType::DcMotor) {
+      double iAmp = dv / 32.0;
+      c.lastCurrentMa = iAmp * 1000.0;
+      c.powerWatts = std::abs(dv * iAmp);
+      c.rotorAngle =
+          std::fmod(c.rotorAngle + c.lastCurrentMa * dt * 0.2, 6.2831853);
+    } else if (c.type == CompType::Buzzer) {
+      double iAmp = dv / 32.0;
+      c.lastCurrentMa = iAmp * 1000.0;
+      c.powerWatts = std::abs(dv * iAmp);
+      if (bridge && std::abs(c.lastCurrentMa) > 10.0) {
+        bridge->writeDacSample(static_cast<uint32_t>(std::clamp(
+            2048.0 + 1400.0 * std::sin(time_ * 2800.0), 0.0, 4095.0)));
+      }
+    } else if (c.type == CompType::McuPin || c.type == CompType::FuncGen ||
+               c.type == CompType::Vcc5V || c.type == CompType::Vcc33V) {
+      double iAmp = 0.0;
+      auto itCur = lastVSourceCurrents_.find(c.id);
+      if (itCur != lastVSourceCurrents_.end()) {
+        iAmp = itCur->second;
+      } else {
+        // Fallback when external solver (ngspice) provides node voltages
+        // without branch currents: sum current leaving this pin's net.
+        int pinNode = c.pinNodes[0];
+        if (pinNode > 0) {
+          for (const auto &other : comps_) {
+            if (other.id == c.id || other.pinNodes.size() < 2)
+              continue;
+            int n0 = other.pinNodes[0];
+            int n1 = other.pinNodes[1];
+            if (n0 != pinNode && n1 != pinNode)
+              continue;
+            double vDrop = nodeVoltages_[n0] - nodeVoltages_[n1];
+            double dir = (n0 == pinNode) ? 1.0 : -1.0;
+            if (other.type == CompType::Resistor) {
+              iAmp += dir * (vDrop / std::max(1e-6, other.value));
+            } else if (other.type == CompType::PowerLine) {
+              double r = std::max(0.01, other.value *
+                                            std::max(0.1, other.param2 > 0.0
+                                                              ? other.param2 *
+                                                                    0.0001
+                                                              : 1.0));
+              iAmp += dir * (vDrop / r);
+            } else if (other.type == CompType::Fuse && !other.fuseBlown) {
+              iAmp += dir * (vDrop / 0.05);
+            } else if (other.type == CompType::Led && vDrop > 1.7) {
+              iAmp += dir * ((vDrop - 1.8) / 25.0);
+            } else if (other.type == CompType::DcMotor ||
+                       other.type == CompType::Buzzer) {
+              iAmp += dir * (vDrop / 32.0);
             }
-            break;
           }
         }
-        if (c.lastVoltage > vddMax) {
-          c.overVoltageFault = true;
-          std::snprintf(fbuf, sizeof(fbuf),
-                        "MCU pin over-voltage: %.2fV > max %.2fV",
-                        c.lastVoltage, vddMax);
-          c.lastFaultMsg = fbuf;
-          recordFault(c.id, c.label, "CRITICAL", c.lastFaultMsg);
-        } else if (c.lastVoltage < -0.3) {
-          c.underVoltageFault = true;
-          std::snprintf(fbuf, sizeof(fbuf),
-                        "MCU pin negative voltage: %.2fV < -0.30V",
-                        c.lastVoltage);
-          c.lastFaultMsg = fbuf;
-          recordFault(c.id, c.label, "CRITICAL", c.lastFaultMsg);
-        }
-        if (iAbsA > pinIMaxA) {
-          c.overCurrentFault = true;
-          std::snprintf(fbuf, sizeof(fbuf),
-                        "MCU pin over-current: %.1fmA > %.1fmA limit",
-                        iAbsA * 1000.0, pinIMaxA * 1000.0);
-          c.lastFaultMsg = fbuf;
-          recordFault(c.id, c.label, "ERROR", c.lastFaultMsg);
-        }
-        c.thermalThrottleWarn = (c.junctionTempC >= tWarn);
-        c.thermalThrottleActive = (c.junctionTempC >= tStart);
-        c.thermalShutdownFault = (c.junctionTempC >= tShut);
-        if (c.thermalShutdownFault) {
-          std::snprintf(fbuf, sizeof(fbuf),
-                        "MCU thermal shutdown: Tj=%.1fC >= %.1fC",
-                        c.junctionTempC, tShut);
-          c.lastFaultMsg = fbuf;
-          recordFault(c.id, c.label, "CRITICAL", c.lastFaultMsg);
-        } else if (c.thermalThrottleActive) {
-          std::snprintf(fbuf, sizeof(fbuf),
-                        "MCU thermal throttle active: Tj=%.1fC >= %.1fC",
-                        c.junctionTempC, tStart);
-          c.lastFaultMsg = fbuf;
-          recordFault(c.id, c.label, "ERROR", c.lastFaultMsg);
-        } else if (c.thermalThrottleWarn) {
-          std::snprintf(fbuf, sizeof(fbuf),
-                        "MCU thermal warning: Tj=%.1fC >= %.1fC",
-                        c.junctionTempC, tWarn);
-          c.lastFaultMsg = fbuf;
-          recordFault(c.id, c.label, "WARN", c.lastFaultMsg);
-        }
-      } else {
-        if (c.overTempFault) {
-          std::snprintf(fbuf, sizeof(fbuf),
-                        "Self-heating over max temp: Tj=%.1fC >= %.1fC",
-                        c.junctionTempC, c.tjMaxC);
-          c.lastFaultMsg = fbuf;
-          recordFault(c.id, c.label, "CRITICAL", c.lastFaultMsg);
-        }
-        if (c.overPowerFault) {
-          std::snprintf(fbuf, sizeof(fbuf),
-                        "Power rating exceeded: %.3fW > %.3fW max",
-                        c.powerWatts, pdLim);
-          c.lastFaultMsg = fbuf;
-          recordFault(c.id, c.label, "ERROR", c.lastFaultMsg);
-        }
-        if (c.overCurrentFault) {
-          std::snprintf(fbuf, sizeof(fbuf),
-                        "Peak current exceeded: %.3fA > %.3fA max",
-                        iAbsA, iPeakLim);
-          c.lastFaultMsg = fbuf;
-          recordFault(c.id, c.label, "ERROR", c.lastFaultMsg);
-        }
-        if (c.overVoltageFault) {
-          std::snprintf(fbuf, sizeof(fbuf),
-                        "Peak voltage exceeded: %.2fV > %.2fV max",
-                        vAbsV, vPeakLim);
-          c.lastFaultMsg = fbuf;
-          recordFault(c.id, c.label, "ERROR", c.lastFaultMsg);
+      }
+      c.lastCurrentMa = iAmp * 1000.0;
+      c.powerWatts = std::abs(c.lastVoltage * iAmp);
+    } else if (c.type == CompType::Potentiometer && c.pinNodes.size() >= 2) {
+      // Wiper voltage already captured in nodeVoltages_
+    }
+
+    // Advance first-order RC thermal model: dTj/dt = (P - (Tj - Tamb)/RthJA)
+    // / Cth
+    double rth = std::max(0.5, c.rthJa);
+    double cth = std::max(0.05, c.thermalCap);
+    double dT =
+        ((c.powerWatts - (c.junctionTempC - c.ambientTempC) / rth) / cth) * dt;
+    c.junctionTempC = std::clamp(c.junctionTempC + dT, -65.0, 400.0);
+
+    // Comprehensive database-driven SOA & safety checks
+    double iAbsA = std::abs(c.lastCurrentMa) * 1e-3;
+    double vAbsV = std::abs(c.lastVoltage);
+    double iPeakLim = (c.iPeakMaxA > 0.0) ? c.iPeakMaxA : (c.iMaxA * 2.0);
+    double vPeakLim = (c.vPeakMaxV > 0.0) ? c.vPeakMaxV : (c.vMaxV * 1.1);
+    // Spec §6.1 / Phase 0: Use free-air steady-state allowed power (Tj,max - Tamb) / RthJA
+    // unless a heatsink is fitted, so e.g. an unheatsinked IRFZ44N (175 C, 62 K/W -> ~2.42 W)
+    // is flagged immediately at 10 W instead of waiting for a 94 W Tc=25C rating.
+    double pdLim = std::max(0.05, c.pdMaxW);
+    if (c.rthJa > 0.0 && c.tjMaxC > c.ambientTempC) {
+      double pFreeAir = (c.tjMaxC - c.ambientTempC) / c.rthJa;
+      pdLim = std::min(pdLim, std::max(0.05, pFreeAir));
+    }
+
+    c.overTempFault = (c.junctionTempC >= c.tjMaxC);
+    c.overPowerFault = (c.powerWatts > pdLim);
+    c.overCurrentFault = (iPeakLim > 0.0 && iAbsA > iPeakLim);
+    c.overVoltageFault = (vPeakLim > 0.0 && vAbsV > vPeakLim);
+    c.underVoltageFault = (c.lastVoltage < c.vMinLimitV);
+    c.lastFaultMsg.clear();
+
+    char fbuf[192];
+    if (c.fuseBlown) {
+      c.lastFaultMsg = "Fuse blown (over-current)";
+      recordFault(c.id, c.label, "CRITICAL", c.lastFaultMsg);
+    }
+    if (c.type == CompType::McuPin) {
+      double vddMax = c.mcuVdd + 0.3;
+      double pinIMaxA = 0.025; // Default 25mA absolute pin drive check
+      double tWarn = c.tThrottleWarnC;
+      double tStart = c.tThrottleStartC;
+      double tShut = c.tThermalShutdownC;
+      for (const auto &mn : mcuNodes_) {
+        if (mn.instanceId == c.mcuInstance) {
+          DbMcuSpec ms = ComponentDatabase::instance().getMcuSpec(mn.mcuId);
+          if (ms.found) {
+            vddMax = ms.vddMaxV + 0.3;
+            tWarn = ms.tThrottleWarnC;
+            tStart = ms.tThrottleStartC;
+            tShut = ms.tThermalShutdownC;
+          }
+          break;
         }
       }
-    }
-
-    ScopeSample samp;
-    samp.t = time_;
-    samp.nodeVoltages = nodeVoltages_;
-    samp.compVoltages.reserve(comps_.size());
-    samp.compCurrentsA.reserve(comps_.size());
-    samp.compPowersW.reserve(comps_.size());
-    for (const auto &c : comps_) {
-      samp.compVoltages.emplace_back(c.id, c.lastVoltage);
-      samp.compCurrentsA.emplace_back(c.id, c.lastCurrentMa * 1e-3);
-      samp.compPowersW.emplace_back(c.id, c.powerWatts);
-    }
-    if (scope_.size() >= 2000)
-      scope_.erase(scope_.begin());
-    scope_.push_back(std::move(samp));
-  }
-
-  double CircuitSimulator::nodeVoltage(int nodeId) const {
-    if (nodeId >= 0 && static_cast<size_t>(nodeId) < nodeVoltages_.size()) {
-      return nodeVoltages_[nodeId];
-    }
-    return 0.0;
-  }
-
-  std::vector<std::string> CircuitSimulator::presetNames() {
-    return {"1. MCU GPIO0 Blink -> 220 Ohm -> LED -> GND",
-            "2. RC Low-Pass Filter & Oscilloscope Step Response",
-            "3. Pushbutton Switch + Pull-Down + LED + Buzzer",
-            "4. Potentiometer Voltage Divider + Analog Readout",
-            "5. NPN Transistor DC Motor Driver Stage",
-            "6. Logic Gate Playground (AND / OR / XOR / NOT)",
-            "7. RLC Series Resonant / LC Filter Circuit"};
-  }
-
-  void CircuitSimulator::loadPreset(int presetIndex) {
-    clear();
-    if (presetIndex == 0) {
-      int pin = addComponent(CompType::McuPin, "MCU P0.4", 80, 120, 0, 4);
-      int res = addComponent(CompType::Resistor, "220 Ohm", 230, 120, 220.0);
-      int led = addComponent(CompType::Led, "Cyan LED", 390, 120, 0);
-      int gnd = addComponent(CompType::Ground, "GND", 520, 180, 0);
-      connectPins(pin, 0, res, 0);
-      connectPins(res, 1, led, 0);
-      connectPins(led, 1, gnd, 0);
-    } else if (presetIndex == 1) {
-      int gen = addComponent(CompType::FuncGen, "1 Hz Pulse", 80, 120, 1.0);
-      int res = addComponent(CompType::Resistor, "10 kOhm", 230, 120, 10000.0);
-      int cap = addComponent(CompType::Capacitor, "100 uF", 380, 150, 100e-6);
-      int gnd = addComponent(CompType::Ground, "GND", 380, 260, 0);
-      connectPins(gen, 0, res, 0);
-      connectPins(res, 1, cap, 0);
-      connectPins(cap, 1, gnd, 0);
-    } else if (presetIndex == 2) {
-      int vcc = addComponent(CompType::Vcc5V, "5V Rail", 70, 90, 0);
-      int btn = addComponent(CompType::PushButton, "User Key", 200, 90, 0);
-      int res = addComponent(CompType::Resistor, "150 Ohm", 340, 90, 150.0);
-      int led = addComponent(CompType::Led, "Status LED", 480, 90, 0);
-      int buz = addComponent(CompType::Buzzer, "Piezo", 340, 200, 0);
-      int gnd = addComponent(CompType::Ground, "GND", 480, 260, 0);
-      connectPins(vcc, 0, btn, 0);
-      connectPins(btn, 1, res, 0);
-      connectPins(btn, 1, buz, 0);
-      connectPins(res, 1, led, 0);
-      connectPins(led, 1, gnd, 0);
-      connectPins(buz, 1, gnd, 0);
-    } else if (presetIndex == 3) {
-      int vcc = addComponent(CompType::Vcc33V, "3.3V", 80, 90, 0);
-      int pot = addComponent(CompType::Potentiometer, "10K Pot", 240, 140, 0.5);
-      int rload =
-          addComponent(CompType::Resistor, "10K Load", 410, 140, 10000.0);
-      int gnd = addComponent(CompType::Ground, "GND", 240, 260, 0);
-      connectPins(vcc, 0, pot, 0);
-      connectPins(pot, 2, gnd, 0);
-      connectPins(pot, 1, rload, 0);
-      connectPins(rload, 1, gnd, 0);
-    } else if (presetIndex == 4) {
-      int vcc = addComponent(CompType::Vcc5V, "5V Motor", 80, 80, 0);
-      int mot = addComponent(CompType::DcMotor, "DC Fan", 250, 80, 0);
-      int btn = addComponent(CompType::PushButton, "Gate Switch", 100, 200, 0);
-      int npn =
-          addComponent(CompType::NpnTransistor, "2N2222 NPN", 260, 200, 0);
-      int gnd = addComponent(CompType::Ground, "GND", 440, 250, 0);
-      connectPins(vcc, 0, mot, 0);
-      connectPins(mot, 1, npn, 1);
-      connectPins(vcc, 0, btn, 0);
-      connectPins(btn, 1, npn, 0);
-      connectPins(npn, 2, gnd, 0);
-      attachDatabaseMetadata(npn, "2N2222");
-    } else if (presetIndex == 5) {
-      int vcc = addComponent(CompType::Vcc33V, "3.3V", 60, 70, 0);
-      int b1 = addComponent(CompType::PushButton, "Input A", 170, 70, 0);
-      int b2 = addComponent(CompType::PushButton, "Input B", 170, 160, 0);
-      int gate = addComponent(CompType::LogicXor, "74HC86 XOR", 340, 115, 0);
-      int led = addComponent(CompType::Led, "Out LED", 490, 115, 0);
-      int gnd = addComponent(CompType::Ground, "GND", 490, 240, 0);
-      connectPins(vcc, 0, b1, 0);
-      connectPins(vcc, 0, b2, 0);
-      connectPins(b1, 1, gate, 0);
-      connectPins(b2, 1, gate, 1);
-      connectPins(gate, 2, led, 0);
-      connectPins(led, 1, gnd, 0);
+      if (c.lastVoltage > vddMax) {
+        c.overVoltageFault = true;
+        std::snprintf(fbuf, sizeof(fbuf),
+                      "MCU pin over-voltage: %.2fV > max %.2fV", c.lastVoltage,
+                      vddMax);
+        c.lastFaultMsg = fbuf;
+        recordFault(c.id, c.label, "CRITICAL", c.lastFaultMsg);
+      } else if (c.lastVoltage < -0.3) {
+        c.underVoltageFault = true;
+        std::snprintf(fbuf, sizeof(fbuf),
+                      "MCU pin negative voltage: %.2fV < -0.30V",
+                      c.lastVoltage);
+        c.lastFaultMsg = fbuf;
+        recordFault(c.id, c.label, "CRITICAL", c.lastFaultMsg);
+      }
+      if (iAbsA > pinIMaxA) {
+        c.overCurrentFault = true;
+        std::snprintf(fbuf, sizeof(fbuf),
+                      "MCU pin over-current: %.1fmA > %.1fmA limit",
+                      iAbsA * 1000.0, pinIMaxA * 1000.0);
+        c.lastFaultMsg = fbuf;
+        recordFault(c.id, c.label, "ERROR", c.lastFaultMsg);
+      }
+      c.thermalThrottleWarn = (c.junctionTempC >= tWarn);
+      c.thermalThrottleActive = (c.junctionTempC >= tStart);
+      c.thermalShutdownFault = (c.junctionTempC >= tShut);
+      if (c.thermalShutdownFault) {
+        std::snprintf(fbuf, sizeof(fbuf),
+                      "MCU thermal shutdown: Tj=%.1fC >= %.1fC",
+                      c.junctionTempC, tShut);
+        c.lastFaultMsg = fbuf;
+        recordFault(c.id, c.label, "CRITICAL", c.lastFaultMsg);
+      } else if (c.thermalThrottleActive) {
+        std::snprintf(fbuf, sizeof(fbuf),
+                      "MCU thermal throttle active: Tj=%.1fC >= %.1fC",
+                      c.junctionTempC, tStart);
+        c.lastFaultMsg = fbuf;
+        recordFault(c.id, c.label, "ERROR", c.lastFaultMsg);
+      } else if (c.thermalThrottleWarn) {
+        std::snprintf(fbuf, sizeof(fbuf),
+                      "MCU thermal warning: Tj=%.1fC >= %.1fC", c.junctionTempC,
+                      tWarn);
+        c.lastFaultMsg = fbuf;
+        recordFault(c.id, c.label, "WARN", c.lastFaultMsg);
+      }
     } else {
-      int gen = addComponent(CompType::FuncGen, "5 Hz Sine", 70, 120, 5.0);
-      int res = addComponent(CompType::Resistor, "R1", 210, 120, 47.0);
-      int ind = addComponent(CompType::Inductor, "L1", 350, 120, 10e-3);
-      int cap = addComponent(CompType::Capacitor, "C1", 490, 160, 100e-6);
-      int gnd = addComponent(CompType::Ground, "GND", 490, 270, 0);
-      connectPins(gen, 0, res, 0);
-      connectPins(res, 1, ind, 0);
-      connectPins(ind, 1, cap, 0);
-      connectPins(cap, 1, gnd, 0);
+      if (c.overTempFault) {
+        std::snprintf(fbuf, sizeof(fbuf),
+                      "Self-heating over max temp: Tj=%.1fC >= %.1fC",
+                      c.junctionTempC, c.tjMaxC);
+        c.lastFaultMsg = fbuf;
+        recordFault(c.id, c.label, "CRITICAL", c.lastFaultMsg);
+      }
+      if (c.overPowerFault) {
+        std::snprintf(fbuf, sizeof(fbuf),
+                      "Power rating exceeded: %.3fW > %.3fW max", c.powerWatts,
+                      pdLim);
+        c.lastFaultMsg = fbuf;
+        recordFault(c.id, c.label, "ERROR", c.lastFaultMsg);
+      }
+      if (c.overCurrentFault) {
+        std::snprintf(fbuf, sizeof(fbuf),
+                      "Peak current exceeded: %.3fA > %.3fA max", iAbsA,
+                      iPeakLim);
+        c.lastFaultMsg = fbuf;
+        recordFault(c.id, c.label, "ERROR", c.lastFaultMsg);
+      }
+      if (c.overVoltageFault) {
+        std::snprintf(fbuf, sizeof(fbuf),
+                      "Peak voltage exceeded: %.2fV > %.2fV max", vAbsV,
+                      vPeakLim);
+        c.lastFaultMsg = fbuf;
+        recordFault(c.id, c.label, "ERROR", c.lastFaultMsg);
+      }
     }
-    step(0.016, 0xFFu, 2048, nullptr);
   }
 
-  std::string CircuitSimulator::toJson() const {
-    std::ostringstream ss;
-    ss << "{\n  \"components\": [\n";
-    for (size_t i = 0; i < comps_.size(); ++i) {
-      const auto &c = comps_[i];
-      ss << "    {\"id\":" << c.id << ",\"type\":" << static_cast<int>(c.type)
-         << ",\"label\":\"" << c.label << "\",\"x\":" << c.x << ",\"y\":" << c.y
-         << ",\"value\":" << c.value << ",\"mcuPin\":" << c.mcuPinIndex
-         << ",\"mcuInst\":" << c.mcuInstance;
-      if (!c.dbPartKey.empty()) {
-        ss << ",\"dbKey\":\"" << c.dbPartKey << "\"";
-      }
-      ss << "}";
-      if (i + 1 < comps_.size())
-        ss << ",";
-      ss << "\n";
+  ScopeSample samp;
+  samp.t = time_;
+  samp.nodeVoltages = nodeVoltages_;
+  samp.compVoltages.reserve(comps_.size());
+  samp.compCurrentsA.reserve(comps_.size());
+  samp.compPowersW.reserve(comps_.size());
+  for (const auto &c : comps_) {
+    samp.compVoltages.emplace_back(c.id, c.lastVoltage);
+    samp.compCurrentsA.emplace_back(c.id, c.lastCurrentMa * 1e-3);
+    samp.compPowersW.emplace_back(c.id, c.powerWatts);
+  }
+  if (scope_.size() >= 2000)
+    scope_.erase(scope_.begin());
+  scope_.push_back(std::move(samp));
+}
+
+double CircuitSimulator::nodeVoltage(int nodeId) const {
+  if (nodeId >= 0 && static_cast<size_t>(nodeId) < nodeVoltages_.size()) {
+    return nodeVoltages_[nodeId];
+  }
+  return 0.0;
+}
+
+std::vector<std::string> CircuitSimulator::presetNames() {
+  return {"1. MCU GPIO0 Blink -> 220 Ohm -> LED -> GND",
+          "2. RC Low-Pass Filter & Oscilloscope Step Response",
+          "3. Pushbutton Switch + Pull-Down + LED + Buzzer",
+          "4. Potentiometer Voltage Divider + Analog Readout",
+          "5. NPN Transistor DC Motor Driver Stage",
+          "6. Logic Gate Playground (AND / OR / XOR / NOT)",
+          "7. RLC Series Resonant / LC Filter Circuit"};
+}
+
+void CircuitSimulator::loadPreset(int presetIndex) {
+  clear();
+  if (presetIndex == 0) {
+    int pin = addComponent(CompType::McuPin, "MCU P0.4", 80, 120, 0, 4);
+    int res = addComponent(CompType::Resistor, "220 Ohm", 230, 120, 220.0);
+    int led = addComponent(CompType::Led, "Cyan LED", 390, 120, 0);
+    int gnd = addComponent(CompType::Ground, "GND", 520, 180, 0);
+    connectPins(pin, 0, res, 0);
+    connectPins(res, 1, led, 0);
+    connectPins(led, 1, gnd, 0);
+  } else if (presetIndex == 1) {
+    int gen = addComponent(CompType::FuncGen, "1 Hz Pulse", 80, 120, 1.0);
+    int res = addComponent(CompType::Resistor, "10 kOhm", 230, 120, 10000.0);
+    int cap = addComponent(CompType::Capacitor, "100 uF", 380, 150, 100e-6);
+    int gnd = addComponent(CompType::Ground, "GND", 380, 260, 0);
+    connectPins(gen, 0, res, 0);
+    connectPins(res, 1, cap, 0);
+    connectPins(cap, 1, gnd, 0);
+  } else if (presetIndex == 2) {
+    int vcc = addComponent(CompType::Vcc5V, "5V Rail", 70, 90, 0);
+    int btn = addComponent(CompType::PushButton, "User Key", 200, 90, 0);
+    int res = addComponent(CompType::Resistor, "150 Ohm", 340, 90, 150.0);
+    int led = addComponent(CompType::Led, "Status LED", 480, 90, 0);
+    int buz = addComponent(CompType::Buzzer, "Piezo", 340, 200, 0);
+    int gnd = addComponent(CompType::Ground, "GND", 480, 260, 0);
+    connectPins(vcc, 0, btn, 0);
+    connectPins(btn, 1, res, 0);
+    connectPins(btn, 1, buz, 0);
+    connectPins(res, 1, led, 0);
+    connectPins(led, 1, gnd, 0);
+    connectPins(buz, 1, gnd, 0);
+  } else if (presetIndex == 3) {
+    int vcc = addComponent(CompType::Vcc33V, "3.3V", 80, 90, 0);
+    int pot = addComponent(CompType::Potentiometer, "10K Pot", 240, 140, 0.5);
+    int rload = addComponent(CompType::Resistor, "10K Load", 410, 140, 10000.0);
+    int gnd = addComponent(CompType::Ground, "GND", 240, 260, 0);
+    connectPins(vcc, 0, pot, 0);
+    connectPins(pot, 2, gnd, 0);
+    connectPins(pot, 1, rload, 0);
+    connectPins(rload, 1, gnd, 0);
+  } else if (presetIndex == 4) {
+    int vcc = addComponent(CompType::Vcc5V, "5V Motor", 80, 80, 0);
+    int mot = addComponent(CompType::DcMotor, "DC Fan", 250, 80, 0);
+    int btn = addComponent(CompType::PushButton, "Gate Switch", 100, 200, 0);
+    int npn = addComponent(CompType::NpnTransistor, "2N2222 NPN", 260, 200, 0);
+    int gnd = addComponent(CompType::Ground, "GND", 440, 250, 0);
+    connectPins(vcc, 0, mot, 0);
+    connectPins(mot, 1, npn, 1);
+    connectPins(vcc, 0, btn, 0);
+    connectPins(btn, 1, npn, 0);
+    connectPins(npn, 2, gnd, 0);
+    attachDatabaseMetadata(npn, "2N2222");
+  } else if (presetIndex == 5) {
+    int vcc = addComponent(CompType::Vcc33V, "3.3V", 60, 70, 0);
+    int b1 = addComponent(CompType::PushButton, "Input A", 170, 70, 0);
+    int b2 = addComponent(CompType::PushButton, "Input B", 170, 160, 0);
+    int gate = addComponent(CompType::LogicXor, "74HC86 XOR", 340, 115, 0);
+    int led = addComponent(CompType::Led, "Out LED", 490, 115, 0);
+    int gnd = addComponent(CompType::Ground, "GND", 490, 240, 0);
+    connectPins(vcc, 0, b1, 0);
+    connectPins(vcc, 0, b2, 0);
+    connectPins(b1, 1, gate, 0);
+    connectPins(b2, 1, gate, 1);
+    connectPins(gate, 2, led, 0);
+    connectPins(led, 1, gnd, 0);
+  } else {
+    int gen = addComponent(CompType::FuncGen, "5 Hz Sine", 70, 120, 5.0);
+    int res = addComponent(CompType::Resistor, "R1", 210, 120, 47.0);
+    int ind = addComponent(CompType::Inductor, "L1", 350, 120, 10e-3);
+    int cap = addComponent(CompType::Capacitor, "C1", 490, 160, 100e-6);
+    int gnd = addComponent(CompType::Ground, "GND", 490, 270, 0);
+    connectPins(gen, 0, res, 0);
+    connectPins(res, 1, ind, 0);
+    connectPins(ind, 1, cap, 0);
+    connectPins(cap, 1, gnd, 0);
+  }
+  step(0.016, 0xFFu, 2048, nullptr);
+}
+
+std::string CircuitSimulator::toJson() const {
+  std::ostringstream ss;
+  ss << "{\n  \"components\": [\n";
+  for (size_t i = 0; i < comps_.size(); ++i) {
+    const auto &c = comps_[i];
+    ss << "    {\"id\":" << c.id << ",\"type\":" << static_cast<int>(c.type)
+       << ",\"label\":\"" << c.label << "\",\"x\":" << c.x << ",\"y\":" << c.y
+       << ",\"value\":" << c.value << ",\"mcuPin\":" << c.mcuPinIndex
+       << ",\"mcuInst\":" << c.mcuInstance;
+    if (!c.dbPartKey.empty()) {
+      ss << ",\"dbKey\":\"" << c.dbPartKey << "\"";
     }
-    ss << "  ],\n  \"mcus\": [\n";
-    for (size_t i = 0; i < mcuNodes_.size(); ++i) {
-      const auto &m = mcuNodes_[i];
-      ss << "    {\"inst\":" << m.instanceId << ",\"mcuId\":\"" << m.mcuId
-         << "\",\"label\":\"" << m.label << "\",\"vdd\":" << m.railVoltage
-         << ",\"x\":" << m.x << ",\"y\":" << m.y << "}";
-      if (i + 1 < mcuNodes_.size())
-        ss << ",";
-      ss << "\n";
+    ss << "}";
+    if (i + 1 < comps_.size())
+      ss << ",";
+    ss << "\n";
+  }
+  ss << "  ],\n  \"mcus\": [\n";
+  for (size_t i = 0; i < mcuNodes_.size(); ++i) {
+    const auto &m = mcuNodes_[i];
+    ss << "    {\"inst\":" << m.instanceId << ",\"mcuId\":\"" << m.mcuId
+       << "\",\"label\":\"" << m.label << "\",\"vdd\":" << m.railVoltage
+       << ",\"x\":" << m.x << ",\"y\":" << m.y << "}";
+    if (i + 1 < mcuNodes_.size())
+      ss << ",";
+    ss << "\n";
+  }
+  ss << "  ],\n  \"wires\": [\n";
+  for (size_t i = 0; i < wires_.size(); ++i) {
+    const auto &w = wires_[i];
+    ss << "    {\"a\":" << w.fromCompId << ",\"pa\":" << w.fromPin
+       << ",\"b\":" << w.toCompId << ",\"pb\":" << w.toPin << "}";
+    if (i + 1 < wires_.size())
+      ss << ",";
+    ss << "\n";
+  }
+  ss << "  ]\n}\n";
+  return ss.str();
+}
+
+bool CircuitSimulator::fromJson(const std::string &json) {
+  auto extractInt = [](const std::string &obj, const char *key,
+                       int defVal) -> int {
+    std::string pat = std::string("\"") + key + "\":";
+    size_t p = obj.find(pat);
+    if (p == std::string::npos)
+      return defVal;
+    return std::atoi(obj.c_str() + p + pat.size());
+  };
+  auto extractDouble = [](const std::string &obj, const char *key,
+                          double defVal) -> double {
+    std::string pat = std::string("\"") + key + "\":";
+    size_t p = obj.find(pat);
+    if (p == std::string::npos)
+      return defVal;
+    return std::atof(obj.c_str() + p + pat.size());
+  };
+  auto extractStr = [](const std::string &obj, const char *key) -> std::string {
+    std::string pat = std::string("\"") + key + "\":\"";
+    size_t p = obj.find(pat);
+    if (p == std::string::npos)
+      return "";
+    p += pat.size();
+    size_t q = obj.find('"', p);
+    return (q == std::string::npos) ? "" : obj.substr(p, q - p);
+  };
+
+  size_t cArr = json.find("\"components\"");
+  size_t wArr = json.find("\"wires\"");
+  if (cArr == std::string::npos || wArr == std::string::npos)
+    return false;
+
+  std::vector<CircuitComp> loadedComps;
+  std::vector<CircuitWire> loadedWires;
+  int maxId = 0;
+
+  std::string cSec = json.substr(cArr, wArr - cArr);
+  size_t pos = 0;
+  while ((pos = cSec.find('{', pos)) != std::string::npos) {
+    size_t end = cSec.find('}', pos);
+    if (end == std::string::npos)
+      break;
+    std::string obj = cSec.substr(pos, end - pos + 1);
+    CircuitComp c;
+    c.id = extractInt(obj, "id", 0);
+    c.type = static_cast<CompType>(extractInt(obj, "type", 0));
+    c.label = extractStr(obj, "label");
+    c.x = extractInt(obj, "x", 100);
+    c.y = extractInt(obj, "y", 100);
+    c.value = extractDouble(obj, "value", 1000.0);
+    c.mcuPinIndex = extractInt(obj, "mcuPin", 0);
+    c.mcuInstance = extractInt(obj, "mcuInst", 0);
+    c.dbPartKey = extractStr(obj, "dbKey");
+    c.pinNodes.assign(static_cast<size_t>(pinCount(c.type)), 0);
+    if (c.id > 0) {
+      maxId = std::max(maxId, c.id);
+      loadedComps.push_back(c);
     }
-    ss << "  ],\n  \"wires\": [\n";
-    for (size_t i = 0; i < wires_.size(); ++i) {
-      const auto &w = wires_[i];
-      ss << "    {\"a\":" << w.fromCompId << ",\"pa\":" << w.fromPin
-         << ",\"b\":" << w.toCompId << ",\"pb\":" << w.toPin << "}";
-      if (i + 1 < wires_.size())
-        ss << ",";
-      ss << "\n";
-    }
-    ss << "  ]\n}\n";
-    return ss.str();
+    pos = end + 1;
   }
 
-  bool CircuitSimulator::fromJson(const std::string &json) {
-    auto extractInt = [](const std::string &obj, const char *key,
-                         int defVal) -> int {
-      std::string pat = std::string("\"") + key + "\":";
-      size_t p = obj.find(pat);
-      if (p == std::string::npos)
-        return defVal;
-      return std::atoi(obj.c_str() + p + pat.size());
-    };
-    auto extractDouble = [](const std::string &obj, const char *key,
-                            double defVal) -> double {
-      std::string pat = std::string("\"") + key + "\":";
-      size_t p = obj.find(pat);
-      if (p == std::string::npos)
-        return defVal;
-      return std::atof(obj.c_str() + p + pat.size());
-    };
-    auto extractStr = [](const std::string &obj,
-                         const char *key) -> std::string {
-      std::string pat = std::string("\"") + key + "\":\"";
-      size_t p = obj.find(pat);
-      if (p == std::string::npos)
-        return "";
-      p += pat.size();
-      size_t q = obj.find('"', p);
-      return (q == std::string::npos) ? "" : obj.substr(p, q - p);
-    };
-
-    size_t cArr = json.find("\"components\"");
-    size_t wArr = json.find("\"wires\"");
-    if (cArr == std::string::npos || wArr == std::string::npos)
-      return false;
-
-    std::vector<CircuitComp> loadedComps;
-    std::vector<CircuitWire> loadedWires;
-    int maxId = 0;
-
-    std::string cSec = json.substr(cArr, wArr - cArr);
-    size_t pos = 0;
-    while ((pos = cSec.find('{', pos)) != std::string::npos) {
-      size_t end = cSec.find('}', pos);
-      if (end == std::string::npos)
-        break;
-      std::string obj = cSec.substr(pos, end - pos + 1);
-      CircuitComp c;
-      c.id = extractInt(obj, "id", 0);
-      c.type = static_cast<CompType>(extractInt(obj, "type", 0));
-      c.label = extractStr(obj, "label");
-      c.x = extractInt(obj, "x", 100);
-      c.y = extractInt(obj, "y", 100);
-      c.value = extractDouble(obj, "value", 1000.0);
-      c.mcuPinIndex = extractInt(obj, "mcuPin", 0);
-      c.mcuInstance = extractInt(obj, "mcuInst", 0);
-      c.dbPartKey = extractStr(obj, "dbKey");
-      c.pinNodes.assign(static_cast<size_t>(pinCount(c.type)), 0);
-      if (c.id > 0) {
-        maxId = std::max(maxId, c.id);
-        loadedComps.push_back(c);
-      }
-      pos = end + 1;
+  std::string wSec = json.substr(wArr);
+  pos = 0;
+  while ((pos = wSec.find('{', pos)) != std::string::npos) {
+    size_t end = wSec.find('}', pos);
+    if (end == std::string::npos)
+      break;
+    std::string obj = wSec.substr(pos, end - pos + 1);
+    CircuitWire w;
+    w.fromCompId = extractInt(obj, "a", 0);
+    w.fromPin = extractInt(obj, "pa", 0);
+    w.toCompId = extractInt(obj, "b", 0);
+    w.toPin = extractInt(obj, "pb", 0);
+    if (w.fromCompId > 0 && w.toCompId > 0) {
+      loadedWires.push_back(w);
     }
+    pos = end + 1;
+  }
 
-    std::string wSec = json.substr(wArr);
-    pos = 0;
-    while ((pos = wSec.find('{', pos)) != std::string::npos) {
-      size_t end = wSec.find('}', pos);
-      if (end == std::string::npos)
-        break;
-      std::string obj = wSec.substr(pos, end - pos + 1);
-      CircuitWire w;
-      w.fromCompId = extractInt(obj, "a", 0);
-      w.fromPin = extractInt(obj, "pa", 0);
-      w.toCompId = extractInt(obj, "b", 0);
-      w.toPin = extractInt(obj, "pb", 0);
-      if (w.fromCompId > 0 && w.toCompId > 0) {
-        loadedWires.push_back(w);
-      }
-      pos = end + 1;
-    }
-
-    if (loadedComps.empty())
-      return false;
-    clear();
-    comps_ = std::move(loadedComps);
-    wires_ = std::move(loadedWires);
-    nextId_ = maxId + 1;
-    for (auto &c : comps_) {
-      if (!c.dbPartKey.empty())
-        attachDatabaseMetadata(c.id, c.dbPartKey);
-    }
+  if (loadedComps.empty())
+    return false;
+  clear();
+  comps_ = std::move(loadedComps);
+  wires_ = std::move(loadedWires);
+  nextId_ = maxId + 1;
+  for (auto &c : comps_) {
+    if (!c.dbPartKey.empty())
+      attachDatabaseMetadata(c.id, c.dbPartKey);
+  }
   step(0.016, 0xFFu, 2048, nullptr);
   return true;
 }

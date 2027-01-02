@@ -1,0 +1,209 @@
+[
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "555_timer",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "NE555_bipolar",
+    "netlist": ".Def:n555_timer_NE555_bipolar _net0 _net1 _net5 _net2 _net6 _net3 _net7 _net4\nSub:X1 _net0 _net1 _net5 _net2 _net6 _net3 _net7 _net4 gnd Type=\"NE555_lib\"\n.Def:End",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "BJT_Extended",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "2N3055",
+    "netlist": "<_BJT X2N3055_ 1 0 0 8 -26 0 0 \"npn\" 0 \"2.37e-08\" 0 \"1\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"0\" 0 \"0\" 0 \"0\" 0 \"1.26\" 0 \"0\" 0 \"2\" 0 \"73\" 0 \"2.66\" 0 \"0\" 0 \"0\" 0 \"0.0856\" 0 \"0.000856\" 0 \"0.81\" 0 \"415p\" 0 \"0.75\" 0 \"0.5\" 0 \"1000p\" 0 \"0.75\" 0 \"0.33\" 0 \"1\" 0 \"0\" 0 \"0.75\" 0 \"0\" 0 \"0.5\" 0 \"99.52n\" 0 \"0\" 0 \"0\" 0 \"0\" 0 \"0.5703u\" 0 \"26.85\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"0\" 0 \"3\" 0 \"1.11\" 0 \"26.85\" 0 \"1\" 0>",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "BJT_Extended",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "2N3055",
+    "netlist": "<_BJT Q2N3055_ 1 0 0 8 -26 0 0 \"npn\" 0 \"974.4f\" 0 \"1\" 0 \"1\" 0 \"4.029\" 0 \"0\" 0 \"50\" 0 \"0\" 0 \"902.5p\" 0 \"1.941\" 0 \"0\" 0 \"2\" 0 \"99.49\" 0 \"2.949\" 0 \"0\" 0 \"0\" 0 \"0.1\" 0 \"0\" 0 \"0.1\" 0 \"569.1p\" 0 \"0.75\" 0 \"0.3333\" 0 \"276p\" 0 \"0.75\" 0 \"0.3333\" 0 \"1\" 0 \"0\" 0 \"0.75\" 0 \"0\" 0 \"0.5\" 0 \"39.11n\" 0 \"2\" 0 \"10\" 0 \"20\" 0 \"971.7n\" 0 \"26.85\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"1.5\" 0 \"3\" 0 \"1.11\" 0 \"26.85\" 0 \"1\" 0>",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "BJT_Extended",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "2N3055H",
+    "netlist": "<_BJT X2N3055H_ 1 0 0 8 -26 0 0 \"npn\" 0 \"2.37426e-14\" 0 \"0.85\" 0 \"0.924456\" 0 \"0.990922\" 0 \"2.70227\" 0 \"31.1252\" 0 \"254.624\" 0 \"2.47498e-10\" 0 \"1.89002\" 0 \"2.47498e-10\" 0 \"2.90624\" 0 \"129.119\" 0 \"1.01252\" 0 \"0.1\" 0 \"0.1\" 0 \"0.0764459\" 0 \"0.000352673\" 0 \"3.66609\" 0 \"9.03089e-08\" 0 \"0.513954\" 0 \"0.59999\" 0 \"5e-10\" 0 \"0.400243\" 0 \"0.410238\" 0 \"0.803124\" 0 \"0\" 0 \"0.75\" 0 \"0\" 0 \"0.661216\" 0 \"1e-08\" 0 \"1.36696\" 0 \"1.02605\" 0 \"0.987296\" 0 \"1e-07\" 0 \"26.85\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"1.34801\" 0 \"1.07207\" 0 \"1.206\" 0 \"26.85\" 0 \"1\" 0>",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "BJT_Extended",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "2N3904",
+    "netlist": "<_BJT X2N3904_ 1 0 0 8 -26 0 0 \"npn\" 0 \"1e-14\" 0 \"1\" 0 \"1\" 0 \"0.4\" 0 \"0\" 0 \"100\" 0 \"0\" 0 \"0\" 0 \"1.5\" 0 \"0\" 0 \"2\" 0 \"300\" 0 \"4\" 0 \"0\" 0 \"0\" 0 \"0.1\" 0 \"0.1\" 0 \"20\" 0 \"8e-12\" 0 \"0.75\" 0 \"0.33\" 0 \"4e-12\" 0 \"0.75\" 0 \"0.33\" 0 \"1\" 0 \"0\" 0 \"0.75\" 0 \"0\" 0 \"0.5\" 0 \"3.5e-10\" 0 \"3\" 0 \"2\" 0 \"1\" 0 \"2.5e-07\" 0 \"26.85\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"1.5\" 0 \"3\" 0 \"1.11\" 0 \"26.85\" 0 \"1\" 0>",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "BJT_Extended",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "2N3904T",
+    "netlist": "<_BJT X2N3904T_ 1 0 0 8 -26 0 0 \"npn\" 0 \"4.1799f\" 0 \"1\" 0 \"1\" 0 \"0.88689\" 0 \"0.54262\" 0 \"79.874\" 0 \"100\" 0 \"4.2698f\" 0 \"1.9988\" 0 \"2.5346p\" 0 \"1.4324\" 0 \"215.38\" 0 \"4.805\" 0 \"0\" 0 \"0\" 0 \"0.53092\" 0 \"0\" 0 \"14.616\" 0 \"9.485p\" 0 \"0.75\" 0 \"0.33333\" 0 \"7.6517p\" 0 \"0.75\" 0 \"0.33333\" 0 \"1\" 0 \"0\" 0 \"0.75\" 0 \"0\" 0 \"0.5\" 0 \"481.51p\" 0 \"10\" 0 \"10\" 0 \"1\" 0 \"124.93n\" 0 \"26.85\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"0\" 0 \"3\" 0 \"1.11\" 0 \"26.85\" 0 \"1\" 0>",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "BJT_Extended",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "2N3904_CORDELL",
+    "netlist": "<_BJT X2N3904_CORDELL_ 1 0 0 8 -26 0 0 \"npn\" 0 \"3.5f\" 0 \"1\" 0 \"1\" 0 \"0.15\" 0 \"0\" 0 \"400\" 0 \"0\" 0 \"4e-16\" 0 \"1.26\" 0 \"0\" 0 \"2\" 0 \"160\" 0 \"0.7\" 0 \"0\" 0 \"0\" 0 \"1\" 0 \"0.1\" 0 \"30.1\" 0 \"15p\" 0 \"0.75\" 0 \"0.25\" 0 \"3.6p\" 0 \"0.75\" 0 \"0.3\" 0 \"1\" 0 \"0\" 0 \"0.75\" 0 \"0\" 0 \"0.5\" 0 \"380p\" 0 \"30\" 0 \"4\" 0 \"0.4\" 0 \"240n\" 0 \"26.85\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"1.5\" 0 \"3\" 0 \"1.1\" 0 \"26.85\" 0 \"1\" 0>",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "BJT_Extended",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "BC547B",
+    "netlist": "<_BJT BC547B_ 1 0 0 8 -26 0 0 \"npn\" 0 \"2.39e-14\" 0 \"1.008\" 0 \"1.004\" 0 \"0.1357\" 0 \"0.1144\" 0 \"63.2\" 0 \"25.9\" 0 \"3.545e-15\" 0 \"1.541\" 0 \"6.272e-14\" 0 \"1.243\" 0 \"294.3\" 0 \"7.946\" 0 \"1\" 0 \"1e-06\" 0 \"0.85\" 0 \"0.4683\" 0 \"1\" 0 \"1.358e-11\" 0 \"0.65\" 0 \"0.3279\" 0 \"3.728e-12\" 0 \"0.3997\" 0 \"0.2955\" 0 \"0.6193\" 0 \"0\" 0 \"0.75\" 0 \"0.333\" 0 \"0.9579\" 0 \"4.391e-10\" 0 \"120\" 0 \"2.643\" 0 \"0.7495\" 0 \"1e-32\" 0 \"26.85\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"0\" 0 \"3\" 0 \"1.11\" 0 \"26.85\" 0 \"1\" 0>",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "Digital_HC",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "74HC00",
+    "netlist": ".Def:Digital_HC_74HC00 _net0 _net1 _net2\nSub:X1 _net0 _net1 _net2 gnd Type=\"n74HC00_cir\"\n.Def:End",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "Diodes",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "1N4007",
+    "netlist": "<Diode D_1N4007_ 1 0 0 -26 13 0 0 \"76.9p\" 1 \"1.45\" 1 \"26.5p\" 0 \"0.333\" 0 \"0.7\" 0 \"0.5\" 0 \"0\" 0 \"0\" 0 \"2\" 0 \"42m\" 0 \"4.32u\" 0 \"26.85\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"1k\" 0 \"5u\" 0>",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "Diodes",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "1N4148",
+    "netlist": "<Diode D_1N4148_ 1 0 0 -26 13 0 0 \"222p\" 1 \"1.65\" 1 \"4p\" 0 \"0.333\" 0 \"0.7\" 0 \"0.5\" 0 \"0\" 0 \"0\" 0 \"2\" 0 \"68.6m\" 0 \"5.76n\" 0 \"26.85\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"75\" 0 \"1u\" 0>",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "Diodes",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "1N4148W",
+    "netlist": "<Diode D_1N4148W_ 1 0 0 -26 13 0 0 \"10.4n\" 1 \"2.07\" 1 \"2p\" 0 \"0.333\" 0 \"0.7\" 0 \"0.5\" 0 \"0\" 0 \"0\" 0 \"2\" 0 \"51.5m\" 0 \"5.76n\" 0 \"26.85\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"75\" 0 \"1u\" 0>",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "Diodes",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "1N4148WS",
+    "netlist": "<Diode D_1N4148WS_ 1 0 0 -26 13 0 0 \"10.4n\" 1 \"2.07\" 1 \"2p\" 0 \"0.333\" 0 \"0.7\" 0 \"0.5\" 0 \"0\" 0 \"0\" 0 \"2\" 0 \"51.5m\" 0 \"5.76n\" 0 \"26.85\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"75\" 0 \"1u\" 0>",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "Diodes",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "1N4148WT",
+    "netlist": "<Diode D_1N4148WT_ 1 0 0 -26 13 0 0 \"111n\" 1 \"1.7\" 1 \"2p\" 0 \"0.333\" 0 \"0.7\" 0 \"0.5\" 0 \"0\" 0 \"0\" 0 \"2\" 0 \"0.628\" 0 \"5.76n\" 0 \"26.85\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"80\" 0 \"1u\" 0>",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "NMOSFETs",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "IRF540N",
+    "netlist": ".Def:NMOSFETs_IRF540N _net2 _net1 _net3\n    MOSFET:M1 _net7 _net9 _net8 _net8 Type=\"nfet\" L=\"100u\" W=\"100u\" Is=\"1e-32\" Vt0=\"3.58173\" Lambda=\"0.00806114\" Kp=\"112.25\" Cgso=\"1.896e-05\" Cgdo=\"1e-11\" N=\"1\" Gamma=\"0\" Phi=\"0.6\"\n    # .MODEL:MM  NMOS (LEVEL=1 IS=1E-32 VTO=3.58173 LAMBDA=0.00806114 KP=112.25 CGSO=1.896E-05 CGDO=1E-11) \n    R:RS _net8 _net3 R=\"0.025918\"\n    Diode:D1 _net1 _net3 Is=\"1.565e-11\" Rs=\"0.006486\" N=\"1.1328\" Bv=\"100\" Ibv=\"0.00025\" Eg=\"1.2\" Xti=\"3.32496\" Tt=\"0\" Cj0=\"1.16e-09\" Vj=\"3.16363\" M=\"0.840542\" Fc=\"0.5\"\n    # .MODEL:MD  D (IS=1.565E-11 RS=0.006486 N=1.1328 BV=100 IBV=0.00025 EG=1.2 XTI=3.32496 TT=0 CJO=1.16E-09 VJ=3.16363 M=0.840542 FC=0.5) \n    R:RDS _net3 _net1 R=\"1e+06\"\n    R:RD _net9 _net1 R=\"0.0130608\"\n    R:RG _net2 _net7 R=\"6.45271\"\n    Diode:D2 _net5 _net4 Is=\"1e-32\" N=\"50\" Cj0=\"1.30485e-09\" Vj=\"0.899032\" M=\"0.9\" Fc=\"1e-08\"\n    # .MODEL:MD1  D (IS=1E-32 N=50 CJO=1.30485E-09 VJ=0.899032 M=0.9 FC=1E-08) \n    Diode:D3 _net5 gnd Is=\"1e-10\" N=\"0.4\" Rs=\"3e-06\" M=\"0.5\" Cj0=\"1e-14\" Vj=\"0.7\"\n    # .MODEL:MD2  D (IS=1E-10 N=0.4 RS=3E-06) \n    R:RL _net5 _net10 R=\"1\"\n    CCCS:FI2 _net4 _net7 _net9 _cnet0 G=\"-1\"\n    Vdc:VFI2 _cnet0 gnd U=\"0\"\n    VCVS:EV16 _net9 _net10 gnd _net7 G=\"1\"\n    C:CAP _net11 _net10 C=\"2.35428e-09\"\n    CCCS:FI1 _net11 _net7 _net9 _cnet1 G=\"-1\"\n    Vdc:VFI1 _cnet1 _net6 U=\"0\"\n    R:RCAP _net6 _net10 R=\"1\"\n    Diode:D4 _net6 gnd Is=\"1e-10\" N=\"0.4\" M=\"0.5\" Cj0=\"1e-14\" Vj=\"0.7\"\n  .Def:End",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "NMOSFETs",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "IRF540NS",
+    "netlist": ".Def:NMOSFETs_IRF540NS _net2 _net1 _net3\n    MOSFET:M1 _net7 _net9 _net8 _net8 Type=\"nfet\" L=\"100u\" W=\"100u\" Is=\"1e-32\" Vt0=\"3.55958\" Lambda=\"0.000888191\" Kp=\"28.379\" Cgso=\"1.23576e-05\" Cgdo=\"1.77276e-08\" N=\"1\" Gamma=\"0\" Phi=\"0.6\"\n    # .MODEL:MM  NMOS (LEVEL=1 IS=1E-32 VTO=3.55958 LAMBDA=0.000888191 KP=28.379 CGSO=1.23576E-05 CGDO=1.77276E-08) \n    R:RS _net8 _net3 R=\"0.0251193\"\n    Diode:D1 _net1 _net3 Is=\"1.13149e-09\" Rs=\"0.0078863\" N=\"1.32265\" Bv=\"100\" Ibv=\"0.00025\" Eg=\"1.17475\" Xti=\"3.00167\" Tt=\"0\" Cj0=\"7.95433e-10\" Vj=\"0.5\" M=\"0.374991\" Fc=\"0.5\"\n    # .MODEL:MD  D (IS=1.13149E-09 RS=0.0078863 N=1.32265 BV=100 IBV=0.00025 EG=1.17475 XTI=3.00167 TT=0 CJO=7.95433E-10 VJ=0.5 M=0.374991 FC=0.5) \n    R:RDS _net3 _net1 R=\"4e+06\"\n    R:RD _net9 _net1 R=\"0.00623556\"\n    R:RG _net2 _net7 R=\"4.10175\"\n    Diode:D2 _net5 _net4 Is=\"1e-32\" N=\"50\" Cj0=\"1.75616e-09\" Vj=\"0.513551\" M=\"0.614054\" Fc=\"1e-08\"\n    # .MODEL:MD1  D (IS=1E-32 N=50 CJO=1.75616E-09 VJ=0.513551 M=0.614054 FC=1E-08) \n    Diode:D3 _net5 gnd Is=\"1e-10\" N=\"0.40002\" Rs=\"3e-06\" M=\"0.5\" Cj0=\"1e-14\" Vj=\"0.7\"\n    # .MODEL:MD2  D (IS=1E-10 N=0.40002 RS=3E-06) \n    R:RL _net5 _net10 R=\"1\"\n    CCCS:FI2 _net4 _net7 _net9 _cnet0 G=\"-1\"\n    Vdc:VFI2 _cnet0 gnd U=\"0\"\n    VCVS:EV16 _net9 _net10 gnd _net7 G=\"1\"\n    C:CAP _net11 _net10 C=\"3.86673e-09\"\n    CCCS:FI1 _net11 _net7 _net9 _cnet1 G=\"-1\"\n    Vdc:VFI1 _cnet1 _net6 U=\"0\"\n    R:RCAP _net6 _net10 R=\"1\"\n    Diode:D4 _net6 gnd Is=\"1e-10\" N=\"0.40002\" M=\"0.5\" Cj0=\"1e-14\" Vj=\"0.7\"\n    # .MODEL:MD3  D (IS=1E-10 N=0.40002) \n  .Def:End",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "Regulators",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "LM317K-1",
+    "netlist": ".Def:lm317_cir _net1 _net2 _net3 _ref\n  .Def:XLM317 _ref _net1 _net3 _net2\n  JFET:J1 _net3 _net1 _net4 Type=\"nfet\" Beta=\"0.0001\" Vt0=\"-7\" Is=\"1e-014\" N=\"1\" Lambda=\"0\" M=\"0.5\" Pb=\"1\" Fc=\"0.5\" Cgs=\"0\" Cgd=\"0\"\n  BJT:Q2 _net5 _net5 _net6 _ref Type=\"pnp\" Area=\"0.1\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q3 _net8 _net5 _net9 _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q4 _net5 _net8 _net7 _ref Type=\"pnp\" Area=\"0.1\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q5 _net8 _net81 _net3 _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q6 _net81 _net3 _net10 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q7 _net81 _net12 _net13 _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q8 _net5 _net10 _net11 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q9 _net12 _net14 _net10 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q10 _net5 _net16 _net17 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q11 _net14 _net16 _net15 _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q12 _net20 _net3 _net16 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q13 _net19 _net1 _net20 _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q14 _net5 _net19 _net18 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q15 _net21 _net3 _net19 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q16 _net22 _net21 _net16 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q17 _net3 _net21 _net24 _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q18 _net22 _net22 _net16 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q19 _net3 _net22 _net241 _ref Type=\"npn\" Area=\"2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q20 _net25 _net3 _net16 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q21 _net26 _net25 _net3 _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q22A _net35 _net35 _net1 _ref Type=\"pnp\" Area=\"2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q22B _net35 _net16 _net1 _ref Type=\"pnp\" Area=\"2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q23 _net16 _net35 _net30 _ref Type=\"npn\" Area=\"2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q24A _net40 _net27 _net29 _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q24B _net40 _net27 _net28 _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q25 _net31 _net1 _net41 _ref Type=\"npn\" Area=\"5\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q26 _net41 _net1 _net32 _ref Type=\"npn\" Area=\"50\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-016\" Nf=\"1\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  Diode:D1 _net4 _net3 Bv=\"6.3\" Is=\"1e-015\" N=\"1\" M=\"0.5\" Cj0=\"1e-014\" Vj=\"0.7\"\n  Diode:D2 _net1 _net33 Bv=\"6.3\" Is=\"1e-015\" N=\"1\" M=\"0.5\" Cj0=\"1e-014\" Vj=\"0.7\"\n  Diode:D3 _net34 _net29 Bv=\"6.3\" Is=\"1e-015\" N=\"1\" M=\"0.5\" Cj0=\"1e-014\" Vj=\"0.7\"\n  R:R1 _net1 _net6 R=\"310\"\n  R:R2 _net1 _net7 R=\"310\"\n  R:R3 _net1 _net11 R=\"190\"\n  R:R4 _net1 _net17 R=\"82\"\n  R:R5 _net1 _net18 R=\"5.6k\"\n  R:R6 _net4 _net8 R=\"100k\"\n  R:R7 _net8 _net81 R=\"130\"\n  R:R8 _net10 _net12 R=\"12.4k\"\n  R:R9 _net9 _net3 R=\"180\"\n  R:R10 _net13 _net3 R=\"4.1k\"\n  R:R11 _net14 _net3 R=\"5.8k\"\n  R:R12 _net15 _net3 R=\"72\"\n  R:R13 _net20 _net3 R=\"5.1k\"\n  R:R14 _net2 _net24 R=\"12k\"\n  R:R15 _net24 _net241 R=\"2.4k\"\n  R:R16 _net16 _net25 R=\"6.7k\"\n  R:R17 _net16 _net40 R=\"12k\"\n  R:R18 _net30 _net41 R=\"130\"\n  R:R19 _net16 _net31 R=\"370\"\n  R:R20 _net26 _net27 R=\"13k\"\n  R:R21 _net27 _net40 R=\"400\"\n  R:R22 _net3 _net41 R=\"160\"\n  R:R23 _net33 _net34 R=\"18k\"\n  R:R24 _net28 _net29 R=\"160\"\n  R:R25 _net28 _net32 R=\"3\"\n  R:R26 _net32 _net3 R=\"0.1\"\n  C:C1 _net21 _net3 C=\"30pF\"\n  C:C2 _net21 _net2 C=\"30pF\"\n  C:C3 _net25 _net26 C=\"5pF\"\n  C:CBS1 _net5 _net3 C=\"2pF\"\n  C:CBS2 _net35 _net3 C=\"1pF\"\n  C:CBS3 _net22 _net3 C=\"1pF\"\n  .Def:End\n  Sub:X1 _ref _net1 _net2 _net3 Type=\"XLM317\"\n.Def:End\n.Def:Regulators_LM317K_1 _net0 _net1 _net2\nSub:X1 _net0 _net1 _net2 gnd Type=\"lm317_cir\"\n.Def:End",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "Regulators",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "LM317K-2",
+    "netlist": ".Def:lm317_2_cir _netIN _netOUT _netADJ _ref\n  .Def:LM317_TI _ref _netIN _netADJ _netOUT\n  JFET:J1 _netOUT _netIN _net4 Type=\"nfet\" Beta=\"0.0001\" Vt0=\"-7\" Is=\"1e-014\" N=\"1\" Lambda=\"0\" M=\"0.5\" Pb=\"1\" Fc=\"0.5\" Cgs=\"0\" Cgd=\"0\"\n  BJT:Q2 _net5 _net5 _net6 _ref Type=\"pnp\" Area=\"0.1\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q3 _net8 _net5 _net9 _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q4 _net5 _net8 _net7 _ref Type=\"pnp\" Area=\"0.1\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q5 _net8 _net81 _netOUT _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q6 _net81 _netOUT _net10 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q7 _net81 _net12 _net13 _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q8 _net5 _netA10 _net11 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q9 _net12 _net14 _net10 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q10 _net5 _net16 _net17 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q11 _net14 _net16 _net15 _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q12 _net20 _netOUT _net16 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q13 _net19 _netIN _net20 _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q14 _net5 _net19 _net18 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q15 _net21 _netOUT _net19 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q16 _net22 _net21 _net16 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q17 _netOUT _net21 _net24 _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q18 _net22 _net22 _net16 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q19 _netOUT _net22 _net241 _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q20 _net25 _netOUT _net16 _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q21 _net26 _net25 _netOUT _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q22A _net35 _net35 _netIN _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q22B _net35 _net16 _netIN _ref Type=\"pnp\" Area=\"0.2\" Bf=\"40\" Rb=\"20\" Tf=\"0.6ns\" Tr=\"10ns\" Cje=\"1.5pF\" Cjc=\"1pF\" Vaf=\"50\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Cjs=\"0\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q23 _net16 _net35 _net30 _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q24A _net40 _net27 _net29 _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q24B _net40 _net27 _net28 _ref Type=\"npn\" Area=\"0.2\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q25 _net31 _netIN _net41 _ref Type=\"npn\" Area=\"5\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  BJT:Q26 _net41 _netIN _net32 _ref Type=\"npn\" Area=\"50\" Eg=\"1.22\" Bf=\"80\" Rb=\"100\" Cjs=\"1.5pF\" Tf=\"0.3ns\" Tr=\"6ns\" Cje=\"2pF\" Cjc=\"1pF\" Vaf=\"100\" Is=\"1e-022\" Nf=\"1.2\" Nr=\"1\" Ikf=\"0\" Ikr=\"0\" Var=\"0\" Ise=\"0\" Ne=\"1.5\" Isc=\"0\" Nc=\"2\" Br=\"1\" Rbm=\"0\" Irb=\"0\" Vje=\"0.75\" Mje=\"0.33\" Vjc=\"0.75\" Mjc=\"0.33\" Xcjc=\"1\" Vjs=\"0.75\" Mjs=\"0\" Fc=\"0.5\" Vtf=\"0\" Xtf=\"0\" Itf=\"0\"\n  Diode:D1 _net4 _netOUT Bv=\"6.3\" Is=\"1e-015\" N=\"1\" M=\"0.5\" Cj0=\"1e-014\" Vj=\"0.7\"\n  Diode:D2 _netIN _net33 Bv=\"6.3\" Is=\"1e-015\" N=\"1\" M=\"0.5\" Cj0=\"1e-014\" Vj=\"0.7\"\n  Diode:D3 _net34 _net29 Bv=\"6.3\" Is=\"1e-015\" N=\"1\" M=\"0.5\" Cj0=\"1e-014\" Vj=\"0.7\"\n  R:R1 _netIN _net6 R=\"310\"\n  R:R2 _netIN _net7 R=\"310\"\n  R:R3 _netIN _net11 R=\"190\"\n  R:R4 _netIN _net17 R=\"82\"\n  R:R5 _netIN _net18 R=\"5.6k\"\n  R:R6 _net4 _net8 R=\"100k\"\n  R:R7 _net8 _net81 R=\"130\"\n  R:R8 _netA10 _net12 R=\"12.4k\"\n  R:R9 _net9 _netOUT R=\"180\"\n  R:R10 _net13 _netOUT R=\"4.1k\"\n  R:R11 _net14 _netOUT R=\"5.8k\"\n  R:R12 _net15 _netOUT R=\"72\"\n  R:R13 _net20 _netOUT R=\"5.1k\"\n  R:R14 _netADJ _net24 R=\"12k\"\n  R:R15 _net24 _net241 R=\"2.4k\"\n  R:R16 _net16 _net25 R=\"6.7k\"\n  R:R17 _net16 _net40 R=\"12k\"\n  R:R18 _net30 _net41 R=\"130\"\n  R:R19 _net16 _net31 R=\"370\"\n  R:R20 _net26 _net27 R=\"13k\"\n  R:R21 _net27 _net40 R=\"400\"\n  R:R22 _netOUT _net41 R=\"160\"\n  R:R23 _net33 _net34 R=\"18k\"\n  R:R24 _net28 _net29 R=\"160\"\n  R:R25 _net28 _net32 R=\"3\"\n  R:R26 _net32 _netOUT R=\"0.1\"\n  C:C1 _net21 _netOUT C=\"30pF\"\n  C:C2 _net21 _netADJ C=\"30pF\"\n  C:C3 _net25 _net26 C=\"5pF\"\n  C:CBS1 _net5 _netOUT C=\"2pF\"\n  C:CBS2 _net35 _netOUT C=\"1pF\"\n  C:CBS3 _net22 _netOUT C=\"1pF\"\n  .Def:End\n  Sub:X1 _ref _netIN _netADJ _netOUT Type=\"LM317_TI\"\n.Def:End\n.Def:Regulators_LM317K_2 _net0 _net2 _net1\nSub:X1 _net0 _net2 _net1 gnd Type=\"lm317_2_cir\"\n.Def:End",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "SpiceOpamp",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "LM358",
+    "netlist": ".SUBCKT SpiceOpamp_LM358 \tgnd 1 2 3 4 5\n*\nC1   11 12 5.544E-12\nC2    6  7 20.00E-12\nDC    5 53 DX\nDE   54  5 DX\nDLP  90 91 DX\nDLN  92 90 DX\nDP    4  3 DX\nEGND 99  0 POLY(2) (3,0) (4,0) 0 .5 .5\nFB    7 99 POLY(5) VB VC VE VLP VLN 0 15.91E6 -20E6 20E6 20E6 -20E6\nGA    6  0 11 12 125.7E-6\nGCM   0  6 10 99 7.067E-9\nIEE   3 10 DC 10.04E-6\nHLIM 90  0 VLIM 1K\nQ1   11  2 13 QX\nQ2   12  1 14 QX\nR2    6  9 100.0E3\nRC1   4 11 7.957E3\nRC2   4 12 7.957E3\nRE1  13 10 2.773E3\nRE2  14 10 2.773E3\nREE  10 99 19.92E6\nRO1   8  5 50\nRO2   7 99 50\nRP    3  4 30.31E3\nVB    9  0 DC 0\nVC 3 53 DC 2.100\nVE   54  4 DC .6\nVLIM  7  8 DC 0\nVLP  91  0 DC 40\nVLN   0 92 DC 40\n.MODEL DX D(IS=800.0E-18)\n.MODEL QX PNP(IS=800.0E-18 BF=250)\n.ENDS",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "Transistors",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "2N3055",
+    "netlist": "<_BJT Q2N3055_ 1 0 0 8 -26 0 0 \"npn\" 0 \"4.66e-12\" 0 \"1\" 0 \"1\" 0 \"0.25\" 0 \"0\" 0 \"100\" 0 \"0\" 0 \"3.339e-11\" 0 \"1.5\" 0 \"5e-09\" 0 \"2\" 0 \"360\" 0 \"2\" 0 \"0.4\" 0 \"0.001\" 0 \"0.04\" 0 \"0\" 0 \"3\" 0 \"5.802e-10\" 0 \"1.2\" 0 \"0.45\" 0 \"2.121e-10\" 0 \"0.75\" 0 \"0.4\" 0 \"1\" 0 \"0\" 0 \"0.75\" 0 \"0\" 0 \"0.5\" 0 \"8e-08\" 0 \"1\" 0 \"0\" 0 \"3\" 0 \"2.55e-06\" 0 \"26.85\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"120\" 0 \"1\" 0 \"3\" 0 \"1.11\" 0 \"26.85\" 0 \"1\" 0>",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "Transistors",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "2N3904",
+    "netlist": "<_BJT Q2N3904_ 1 0 0 8 -26 0 0 \"npn\" 0 \"1.4e-14\" 0 \"1\" 0 \"1\" 0 \"0.025\" 0 \"0\" 0 \"100\" 0 \"0\" 0 \"3e-13\" 0 \"1.5\" 0 \"0\" 0 \"2\" 0 \"300\" 0 \"7.5\" 0 \"0\" 0 \"0\" 0 \"2.4\" 0 \"0\" 0 \"0\" 0 \"4.5e-12\" 0 \"0.75\" 0 \"0.33\" 0 \"3.5e-12\" 0 \"0.75\" 0 \"0.33\" 0 \"1\" 0 \"0\" 0 \"0.75\" 0 \"0\" 0 \"0.5\" 0 \"4e-10\" 0 \"0\" 0 \"0\" 0 \"0\" 0 \"2.1e-08\" 0 \"26.85\" 0 \"9e-16\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"1.5\" 0 \"3\" 0 \"1.11\" 0 \"26.85\" 0 \"1\" 0>",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "Transistors",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "BC547BP",
+    "netlist": "<_BJT BC547BP_ 1 0 0 8 -26 0 0 \"npn\" 0 \"1.8e-14\" 0 \"0.9955\" 0 \"1.005\" 0 \"0.14\" 0 \"0.03\" 0 \"80\" 0 \"12.5\" 0 \"5e-14\" 0 \"1.46\" 0 \"1.72e-13\" 0 \"1.27\" 0 \"400\" 0 \"35.5\" 0 \"0\" 0 \"0\" 0 \"0.25\" 0 \"0.6\" 0 \"0.56\" 0 \"1.3e-11\" 0 \"0.75\" 0 \"0.33\" 0 \"4e-12\" 0 \"0.54\" 0 \"0.33\" 0 \"1\" 0 \"0\" 0 \"0.75\" 0 \"0\" 0 \"0.5\" 0 \"6.4e-10\" 0 \"0\" 0 \"0\" 0 \"0\" 0 \"5.072e-08\" 0 \"26.85\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"1\" 0 \"1\" 0 \"0\" 0 \"0\" 0 \"3\" 0 \"1.11\" 0 \"26.85\" 0 \"1\" 0>",
+    "pin_count": 2
+  },
+  {
+    "encrypted": 0,
+    "language": "ngspice",
+    "library": "VoltageRegulators",
+    "license_id": "LicenseRef-SPICE-AuditPending",
+    "name": "LM317",
+    "netlist": ".Def:VoltageRegulators_LM317 _net0 _net1 _net2\nSub:X1 _net0 _net1 _net2 gnd Type=\"LM317_cir\"\n.Def:End",
+    "pin_count": 2
+  }
+]

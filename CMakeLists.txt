@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(BopCore VERSION 5.5.0 LANGUAGES C CXX)
+project(BopCore VERSION 6.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,6 +10,7 @@ add_executable(BopCore WIN32
     src/arm_asm.cpp
     src/core/catalog.cpp
     src/core/component_db.cpp
+    src/core/db_resolver.cpp
     src/core/pack_manager.cpp
     src/core/lang_handler.cpp
     src/core/compiler_runner.cpp
@@ -36,6 +37,7 @@ add_executable(BopCore WIN32
     src/ui/library_dialog.cpp
     src/ui/sensor_panel.cpp
     src/ui/circuit_panel.cpp
+    src/ui/component_explorer.cpp
     src/ui/project_panel.cpp
     third_party/pugixml/pugixml.cpp
     third_party/miniz/miniz.c

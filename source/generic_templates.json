@@ -1,0 +1,210 @@
+[
+  {
+    "category": "Semiconductors",
+    "default_params_json": "{\"beta_f\": 150.0, \"v_af_v\": 80.0, \"v_ceo_v\": 40.0, \"i_c_max_a\": 0.5, \"pd_max_w\": 0.625, \"tj_max_c\": 150.0}",
+    "description": "Ebers-Moll / Gummel-Poon NPN bipolar transistor with beta, Vce(sat), Early voltage, and thermal limits",
+    "display_name": "Generic NPN BJT",
+    "mna_class": "bjt_npn",
+    "template_id": "GEN:BJT_NPN"
+  },
+  {
+    "category": "Semiconductors",
+    "default_params_json": "{\"beta_f\": 150.0, \"v_af_v\": 80.0, \"v_ceo_v\": 40.0, \"i_c_max_a\": 0.5, \"pd_max_w\": 0.625, \"tj_max_c\": 150.0}",
+    "description": "Ebers-Moll / Gummel-Poon PNP bipolar transistor",
+    "display_name": "Generic PNP BJT",
+    "mna_class": "bjt_pnp",
+    "template_id": "GEN:BJT_PNP"
+  },
+  {
+    "category": "Passives",
+    "default_params_json": "{\"capacitance_f\": 1e-05, \"tolerance_pct\": 10.0, \"esr_ohm\": 0.05, \"esl_h\": 1e-09, \"rated_dc_v\": 25.0, \"ripple_current_a\": 0.5, \"leakage_a\": 1e-07}",
+    "description": "Configurable capacitor with DC bias derating, ESR, ESL, leakage, ripple current, dielectric absorption",
+    "display_name": "Generic Capacitor (Configurable)",
+    "mna_class": "capacitor",
+    "template_id": "GEN:Capacitor"
+  },
+  {
+    "category": "Analog ICs",
+    "default_params_json": "{\"t_pd_ns\": 100.0, \"hysteresis_mv\": 5.0, \"vos_mv\": 2.0, \"open_collector\": true, \"v_supply_max_v\": 36.0}",
+    "description": "Fast comparator with propagation delay, hysteresis, input offset, open-collector/push-pull output",
+    "display_name": "Generic Voltage Comparator",
+    "mna_class": "comparator",
+    "template_id": "GEN:Comparator"
+  },
+  {
+    "category": "Passives",
+    "default_params_json": "{\"f_nom_hz\": 16000000.0, \"c_load_f\": 1.8e-11, \"c0_f\": 5e-12, \"esr_ohm\": 40.0, \"max_drive_uw\": 100.0}",
+    "description": "Butterworth-Van Dyke (BVD) crystal resonator model with drive-level limit",
+    "display_name": "Generic Quartz Crystal",
+    "mna_class": "crystal",
+    "template_id": "GEN:Crystal"
+  },
+  {
+    "category": "Actuators & I/O",
+    "default_params_json": "{\"r_arm_ohm\": 2.0, \"l_arm_h\": 0.001, \"ke_v_per_rad_s\": 0.05, \"kt_nm_per_a\": 0.05, \"inertia_kg_m2\": 1e-05, \"friction_nm_s\": 1e-05}",
+    "description": "Electromechanical DC motor with armature R, L, back-EMF Ke, torque Kt, inertia J, friction B",
+    "display_name": "Generic Brushed DC Motor",
+    "mna_class": "dcmotor",
+    "template_id": "GEN:DcMotor"
+  },
+  {
+    "category": "Semiconductors",
+    "default_params_json": "{\"is_a\": 1e-12, \"n\": 1.6, \"rs_ohm\": 0.1, \"bv_v\": 100.0, \"i_f_max_a\": 1.0, \"tj_max_c\": 150.0}",
+    "description": "Shockley diode model with Vf, Rs, BV, Trr, and thermal junction model",
+    "display_name": "Generic Rectifier / Signal Diode",
+    "mna_class": "diode",
+    "template_id": "GEN:Diode"
+  },
+  {
+    "category": "Protection",
+    "default_params_json": "{\"i_rated_a\": 1.0, \"i2t_a2s\": 1.5, \"breaking_cap_a\": 100.0, \"cold_r_ohm\": 0.08}",
+    "description": "Overcurrent protection fuse with rated current, I2t melting integral, and breaking capacity",
+    "display_name": "Generic Fuse (Configurable)",
+    "mna_class": "fuse",
+    "template_id": "GEN:Fuse"
+  },
+  {
+    "category": "Passives",
+    "default_params_json": "{\"inductance_h\": 0.0001, \"dcr_ohm\": 0.1, \"i_sat_a\": 2.0, \"i_rms_a\": 1.5, \"srf_hz\": 10000000.0}",
+    "description": "Configurable inductor with DCR, saturation current, RMS thermal current, core loss, and SRF",
+    "display_name": "Generic Inductor (Configurable)",
+    "mna_class": "inductor",
+    "template_id": "GEN:Inductor"
+  },
+  {
+    "category": "Semiconductors",
+    "default_params_json": "{\"idss_a\": 0.005, \"vp_v\": -3.0, \"v_ds_max_v\": 25.0}",
+    "description": "Shichman-Hodges N-channel JFET model",
+    "display_name": "Generic N-Channel JFET",
+    "mna_class": "jfet_n",
+    "template_id": "GEN:JFET_N"
+  },
+  {
+    "category": "Power & Sources",
+    "default_params_json": "{\"v_out_v\": 3.3, \"v_dropout_v\": 0.3, \"i_out_max_a\": 1.0, \"i_q_ua\": 500.0, \"v_in_max_v\": 15.0, \"t_shutdown_c\": 150.0}",
+    "description": "Linear / LDO regulator with Vout, dropout, quiescent current, current limit, and thermal shutdown",
+    "display_name": "Generic Voltage Regulator (LDO / Linear)",
+    "mna_class": "regulator",
+    "template_id": "GEN:LDO"
+  },
+  {
+    "category": "Semiconductors",
+    "default_params_json": "{\"vf_typ_v\": 2.1, \"i_f_nom_a\": 0.02, \"i_f_max_a\": 0.03, \"wavelength_nm\": 565.0}",
+    "description": "Light-emitting diode with forward voltage, dominant wavelength, and max current",
+    "display_name": "Generic LED (Configurable)",
+    "mna_class": "led",
+    "template_id": "GEN:LED"
+  },
+  {
+    "category": "Digital Logic",
+    "default_params_json": "{\"gate_type\": \"NAND\", \"inputs\": 2, \"v_dd_v\": 5.0, \"t_pd_ns\": 10.0, \"i_oh_ma\": 4.0, \"i_ol_ma\": 4.0}",
+    "description": "Configurable ideal/parametric logic gate (AND/OR/NOT/NAND/NOR/XOR/XNOR)",
+    "display_name": "Generic Logic Gate",
+    "mna_class": "logic_and",
+    "template_id": "GEN:LogicGate"
+  },
+  {
+    "category": "Semiconductors",
+    "default_params_json": "{\"v_dss_v\": 60.0, \"v_gs_th_v\": 2.5, \"v_gs_max_v\": 20.0, \"r_ds_on_ohm\": 0.025, \"i_d_max_a\": 30.0, \"pd_max_w\": 50.0, \"rth_jc_c_per_w\": 1.5, \"tj_max_c\": 175.0}",
+    "description": "Configurable N-MOSFET with Vds, Vgs(th), Rds(on), Qg, Ciss/Coss, body diode, RthJC/JA, and SOA checks",
+    "display_name": "Generic N-Channel MOSFET (Custom)",
+    "mna_class": "mosfet_n",
+    "template_id": "GEN:MOSFET_N"
+  },
+  {
+    "category": "Semiconductors",
+    "default_params_json": "{\"v_dss_v\": 60.0, \"v_gs_th_v\": -2.5, \"v_gs_max_v\": 20.0, \"r_ds_on_ohm\": 0.045, \"i_d_max_a\": 20.0, \"tj_max_c\": 175.0}",
+    "description": "Configurable P-channel power/signal MOSFET",
+    "display_name": "Generic P-Channel MOSFET (Custom)",
+    "mna_class": "mosfet_p",
+    "template_id": "GEN:MOSFET_P"
+  },
+  {
+    "category": "Analog ICs",
+    "default_params_json": "{\"aol_db\": 100.0, \"gbw_hz\": 1000000.0, \"slew_rate_v_per_us\": 0.5, \"vos_mv\": 2.0, \"ib_na\": 50.0, \"zout_ohm\": 50.0, \"cmrr_db\": 80.0, \"psrr_db\": 80.0, \"v_supply_min_v\": 3.0, \"v_supply_max_v\": 32.0, \"i_out_max_ma\": 20.0}",
+    "description": "Configurable op-amp with Aol, GBW, slew rate, Vos, Ib, Vcm, Vdiff, Vout swing, Iout limit, Zout, CMRR, PSRR, noise, supply limits",
+    "display_name": "Generic Operational Amplifier",
+    "mna_class": "opamp",
+    "template_id": "GEN:OpAmp"
+  },
+  {
+    "category": "Semiconductors",
+    "default_params_json": "{\"ctr_pct\": 100.0, \"vf_led_v\": 1.2, \"v_ceo_v\": 35.0, \"i_f_max_a\": 0.05, \"isolation_vrms\": 5000.0}",
+    "description": "LED-to-phototransistor optical isolator with CTR, Vceo, isolation Vrms",
+    "display_name": "Generic Optocoupler (Custom)",
+    "mna_class": "optocoupler",
+    "template_id": "GEN:Optocoupler"
+  },
+  {
+    "category": "Passives",
+    "default_params_json": "{\"total_resistance_ohm\": 10000.0, \"wiper_pos\": 0.5, \"taper\": \"linear\", \"track_power_w\": 0.25, \"max_wiper_i_a\": 0.05}",
+    "description": "Adjustable 3-terminal resistor with linear/log taper, wiper current limit, and track power",
+    "display_name": "Generic Potentiometer (Configurable)",
+    "mna_class": "potentiometer",
+    "template_id": "GEN:Potentiometer"
+  },
+  {
+    "category": "Actuators & I/O",
+    "default_params_json": "{\"coil_v_nom_v\": 5.0, \"coil_r_ohm\": 70.0, \"contact_r_ohm\": 0.05, \"contact_i_dc_a\": 10.0, \"contact_i_ac_a\": 10.0, \"contact_v_max_v\": 250.0}",
+    "description": "Electromechanical relay with coil resistance/power, pull-in/drop-out V, contact R and ratings",
+    "display_name": "Generic Relay (Custom)",
+    "mna_class": "relay",
+    "template_id": "GEN:Relay"
+  },
+  {
+    "category": "Passives",
+    "default_params_json": "{\"resistance_ohm\": 1000.0, \"tolerance_pct\": 1.0, \"tcr_ppm_per_c\": 100.0, \"power_rating_w\": 0.25, \"v_max_working_v\": 200.0, \"rth_ja_c_per_w\": 200.0, \"c_th_j_per_c\": 0.08}",
+    "description": "Ideal, parametric, or electrothermal resistor with TCR, VCR, power rating, pulse overload, and noise",
+    "display_name": "Generic Resistor (Configurable)",
+    "mna_class": "resistor",
+    "template_id": "GEN:Resistor"
+  },
+  {
+    "category": "Analog ICs",
+    "default_params_json": "{\"v_cc_min_v\": 4.5, \"v_cc_max_v\": 16.0, \"i_out_max_ma\": 200.0}",
+    "description": "Classic astable/monostable 555 timer macromodel",
+    "display_name": "Generic 555 Timer IC",
+    "mna_class": "timer555",
+    "template_id": "GEN:Timer555"
+  },
+  {
+    "category": "Power Grid",
+    "default_params_json": "{\"va_rating\": 10.0, \"v_pri_rms_v\": 230.0, \"v_sec_rms_v\": 12.0, \"f_nom_hz\": 50.0, \"r_pri_ohm\": 2.5, \"r_sec_ohm\": 0.15, \"l_leak_h\": 0.001, \"l_mag_h\": 5.0, \"b_sat_t\": 1.5, \"dielectric_vrms\": 3000.0}",
+    "description": "Two-winding isolation/power transformer with turns ratio, VA rating, leakage/magnetizing L, DCR, Bsat, and insulation class",
+    "display_name": "Generic Transformer (Configurable)",
+    "mna_class": "power_trafo",
+    "template_id": "GEN:Transformer"
+  },
+  {
+    "category": "Passives",
+    "default_params_json": "{\"total_resistance_ohm\": 10000.0, \"turns\": 10, \"wiper_pos\": 0.5, \"track_power_w\": 0.5}",
+    "description": "Multi-turn calibration trimmer resistor",
+    "display_name": "Generic Trimmer Potentiometer",
+    "mna_class": "potentiometer",
+    "template_id": "GEN:Trimmer"
+  },
+  {
+    "category": "Passives",
+    "default_params_json": "{\"c_min_pf\": 10.0, \"c_max_pf\": 100.0, \"breakdown_v\": 30.0, \"max_rf_i_a\": 1.0}",
+    "description": "Voltage- or mechanically-tuned variable capacitor (varactor/trimmer)",
+    "display_name": "Generic Variable Capacitor (Custom)",
+    "mna_class": "capacitor",
+    "template_id": "GEN:VarCap"
+  },
+  {
+    "category": "Protection",
+    "default_params_json": "{\"v_nom_v\": 275.0, \"v_clamp_v\": 710.0, \"i_peak_a\": 4500.0, \"energy_j\": 70.0}",
+    "description": "Voltage-dependent nonlinear surge clamping resistor",
+    "display_name": "Generic Varistor (MOV)",
+    "mna_class": "varistor",
+    "template_id": "GEN:Varistor"
+  },
+  {
+    "category": "Semiconductors",
+    "default_params_json": "{\"vz_v\": 6.83, \"vf_v\": 0.63, \"zzt_ohm\": 4.5, \"pd_max_w\": 0.5, \"tj_max_c\": 120.0}",
+    "description": "Customizable Zener diode with reverse breakdown Vz, dynamic impedance Zzt, forward drop, and thermal limit",
+    "display_name": "Generic Zener Diode (Custom)",
+    "mna_class": "zener",
+    "template_id": "GEN:Zener_Custom"
+  }
+]

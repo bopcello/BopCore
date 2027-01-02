@@ -1,0 +1,49 @@
+name: Database Validation
+
+on:
+  push:
+    paths:
+      - "component_database/chunks/**"
+      - "scripts/db/**"
+      - ".github/workflows/database-validation.yml"
+  pull_request:
+    paths:
+      - "component_database/chunks/**"
+      - "scripts/db/**"
+      - ".github/workflows/database-validation.yml"
+
+jobs:
+  validate-database:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Verify chunk manifest and hashes
+        run: python scripts/db/assemble_database.py --verify
+
+      - name: Reassemble SQLite database to fresh path
+        run: python scripts/db/assemble_database.py --output /tmp/bopcore_ci/components.sqlite
+
+      - name: Run database integrity, foreign-key, and quality gate audit
+        run: |
+          python - <<'EOF'
+          import sqlite3
+          from pathlib import Path
+          import sys
+          sys.path.insert(0, "scripts/db")
+          import prepare_database_release as rel
+          db = Path("/tmp/bopcore_ci/components.sqlite")
+          assert db.exists(), "Reconstructed DB missing"
+          rel.validate_quality_gates(db)
+          print("CI quality gates PASSED.")
+          EOF
+
+      - name: Run chunking & reassembly tests
+        run: python tests/test_db_chunking.py
+

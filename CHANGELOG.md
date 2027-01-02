@@ -3,6 +3,30 @@
 All notable changes to BopCore are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [6.0.0] - 2027-01-02
+
+### Added
+- **Component & Electrothermal Database v2 Architecture (`source/`, `dist/`, `scripts/db/`)**:
+  - Strict SQLite v2 schemas (`PRAGMA user_version = 2`, `STRICT` tables, `PRAGMA foreign_keys = ON`): `source/schema/v2_core.sql`, `source/schema/v2_models.sql`, and `source/schema/v2_mcu.sql`.
+  - Evidence-tiered `fact`/`fact_applies` model (tiers 0–4) with enforced provenance (`document_id` + `page` required for tier ≥ 2, `reviewed_by` required for tier ≥ 3, `assumed_default` locked to tier 0) and a derived `conflict` view.
+  - Text-in-Git source-of-truth pipeline (`source/*.json` exported by `scripts/db/export_v2_sources.py`) and deterministic reproducible builder (`scripts/db/build_v2.py`) producing `dist/core.sqlite`, `dist/models-audit-pending.sqlite`, `dist/mcu.sqlite`, and `dist/manifest.json` with SHA-256 and `logical_content_hash`.
+  - Static model `safe` gate scanning SPICE netlists for `.control`, absolute paths, and `..` traversal before pack inclusion.
+  - **All 1,291 platform boards + 59 OpenPLC boards** restored and exported into both `source/boards.json` / `dist/mcu.sqlite` and `component_database/components.sqlite` (with chunk manifest synced).
+  - C++ single-owner v2 resolver API (`src/core/db_resolver.h/.cpp`): `DbResolver::findVariantByMpn`, `resolve`, `check` (three-state `Ok` / `Violated` / `NotChecked`; tier 0/1 never return `Ok`), `allowedPowerFreeAir`, `allowedPowerHeatsink`, and `steadyJunctionTemp`.
+  - Comprehensive verification suites: `tests/test_db_v2.py` (all 15 CHECK/UNIQUE constraints, conflict view & supersession, model `safe` gate, look-alike isolation, coverage-by-tier report, reproducible rebuild) and `tests/test_db_resolver.cpp`.
+- **DB-Backed MCU & Component Library**:
+  - Added `ComponentDatabase::getAllMcuSpecs()` and wired `McuCatalog::all()` to read directly from the SQLite database so updating the database updates the entire app.
+  - Added the new **Component Library Explorer** (`src/ui/component_explorer.cpp/.h`) with verified variants, electrical/thermal/pinout/SOA/models/sources tabs, and interactive datasheet inspection.
+
+### Fixed
+- **Look-alike package contamination**: Removed prefix `LIKE` matching from `ComponentDatabase::getVariantsForPart` so `1N4148W` never inherits `1N4148` DO-35 ratings and `IRFZ44NS` never inherits `IRFZ44NPbF` TO-220AB ratings.
+- **Unheatsinked free-air power limit**: Capped steady-state over-power threshold in `CircuitSimulator::step` by `(Tj,max − Tamb) / RthJA`, so an unheatsinked IRFZ44N (~2.42 W) flags immediately at 10 W instead of waiting for a 94 W case-referenced rating.
+- **Duplicate family MPNs**: Preserved distinct package-scoped MPNs for `74HC00-SO14` and `74HC00-TSSOP14` in v2 exports.
+
+### Changed
+- Bumped version to `6.0.0` in `VERSION`, `CMakeLists.txt`, and `README.md`.
+- Updated `README.md` with v6.0.0 Library Browser & DB v2 live captures (`v6_library_browser.png`, `v6_component_explorer.png`, `v6_demo.gif`, `v6_demo.mp4`).
+
 ## [5.5.0] - 2026-12-31
 
 ### Added

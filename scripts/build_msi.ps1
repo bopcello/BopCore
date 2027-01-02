@@ -46,13 +46,103 @@ if (Test-Path "windows\drivers") {
     Copy-Item "windows\drivers\*" -Destination "$releaseDir\Drivers" -Recurse -Force
 }
 if (Test-Path "build\toolchains") {
-    Write-Host "Packing toolchains into toolchains.zip for fast MSI installation..."
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $toolchainsZip = (Resolve-Path $releaseDir).Path + "\toolchains.zip"
-    if (Test-Path $toolchainsZip) { Remove-Item $toolchainsZip -Force }
-    [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path "build\toolchains").Path, $toolchainsZip, [System.IO.Compression.CompressionLevel]::NoCompression, $false)
-}
-if (Test-Path "component_database\components.sqlite") {
+    $sevenZr = "build\toolchain_downloads\7zr.exe"
+    if (-not (Test-Path $sevenZr)) {
+        New-Item -ItemType Directory -Force -Path "build\toolchain_downloads" | Out-Null
+        & curl.exe -fsSL "https://www.7-zip.org/a/7zr.exe" -o $sevenZr
+        if ($LASTEXITCODE -ne 0) { throw "Failed to download 7zr.exe" }
+    }
+
+    Write-Host "Staging trimmed toolchains (keeping only compilers/models BopCore uses)..."
+    $payloadStage = "build\payload_stage"
+    if (Test-Path $payloadStage) { Remove-Item $payloadStage -Recurse -Force }
+    $tcStage = "$payloadStage\Toolchains"
+    New-Item -ItemType Directory -Force -Path $tcStage | Out-Null
+
+    # 1. TinyCC (skip docs/examples/32-bit binary)
+    $tccDst = "$tcStage\tcc"
+    New-Item -ItemType Directory -Force -Path $tccDst | Out-Null
+    Copy-Item "build\toolchains\tcc\*" -Destination $tccDst -Recurse -Force
+    Remove-Item "$tccDst\doc", "$tccDst\examples", "$tccDst\i386-win32-tcc.exe" -Recurse -Force -ErrorAction SilentlyContinue
+
+    # 2. Arduino CLI (keep untouched - MinGW strip corrupts Go PE binaries!)
+    New-Item -ItemType Directory -Force -Path "$tcStage\arduino-cli" | Out-Null
+    Copy-Item "build\toolchains\arduino-cli\arduino-cli.exe" -Destination "$tcStage\arduino-cli\arduino-cli.exe" -Force
+
+    # 3. ngspice (required DLLs + spinit + the 5 XSPICE codemodels BopCore loads)
+    $ngSrc = "build\toolchains\ngspice\Spice64_dll"
+    $ngDst = "$tcStage\ngspice\Spice64_dll"
+    New-Item -ItemType Directory -Force -Path "$ngDst\dll-vs", "$ngDst\lib\ngspice", "$ngDst\share\ngspice\scripts" | Out-Null
+    foreach ($fn in @("ngspice.dll", "libomp140.x86_64.dll", "sndfile.dll", "samplerate.dll")) {
+        Copy-Item "$ngSrc\dll-vs\$fn" -Destination "$ngDst\dll-vs\$fn" -Force
+    }
+    foreach ($cm in @("analog.cm", "digital.cm", "xtradev.cm", "xtraevt.cm", "table.cm")) {
+        if (Test-Path "$ngSrc\lib\ngspice\$cm") {
+            Copy-Item "$ngSrc\lib\ngspice\$cm" -Destination "$ngDst\lib\ngspice\$cm" -Force
+        }
+    }
+    if (Test-Path "$ngSrc\share\ngspice\scripts\spinit") {
+        Copy-Item "$ngSrc\share\ngspice\scripts\spinit" -Destination "$ngDst\share\ngspice\scripts\spinit" -Force
+    }
+
+    # 4. SDCC (keep only mcs51, stm8, z80, pdk13, pic14 + required libexec\cc1 + runtime DLLs)
+    $sdccSrc = "build\toolchains\sdcc"
+    $sdccDst = "$tcStage\sdcc"
+    New-Item -ItemType Directory -Force -Path "$sdccDst\bin", "$sdccDst\share\sdcc\include", "$sdccDst\share\sdcc\lib" | Out-Null
+    $keepBin = @(
+        "sdcc.exe", "sdcpp.exe",
+        "sdas8051.exe", "sdasstm8.exe", "sdasz80.exe", "sdaspdk13.exe",
+        "sdld.exe", "sdldstm8.exe", "sdldz80.exe", "sdldpdk.exe",
+        "makebin.exe", "packihx.exe",
+        "libgcc_s_seh-1.dll", "libstdc++-6.dll", "libwinpthread-1.dll", "libintl-8.dll", "zlib1.dll"
+    )
+    foreach ($f in $keepBin) {
+        if (Test-Path "$sdccSrc\bin\$f") {
+            Copy-Item "$sdccSrc\bin\$f" -Destination "$sdccDst\bin\$f" -Force
+            if ($f -like "*.dll" -and (Get-Command strip -ErrorAction SilentlyContinue)) {
+                & strip --strip-debug "$sdccDst\bin\$f" 2>$null
+            }
+        }
+    }
+    if (Test-Path "$sdccSrc\libexec") {
+        Copy-Item "$sdccSrc\libexec" -Destination "$sdccDst\libexec" -Recurse -Force
+    }
+    Get-ChildItem "$sdccSrc\share\sdcc\include" -File | Copy-Item -Destination "$sdccDst\share\sdcc\include" -Force
+    foreach ($d in @("mcs51", "stm8", "z80", "pdk13", "pic14", "asm")) {
+        if (Test-Path "$sdccSrc\share\sdcc\include\$d") {
+            Copy-Item "$sdccSrc\share\sdcc\include\$d" -Destination "$sdccDst\share\sdcc\include\$d" -Recurse -Force
+        }
+    }
+    foreach ($d in @("small", "medium", "large", "huge", "stm8", "z80", "pdk13", "pic14")) {
+        if (Test-Path "$sdccSrc\share\sdcc\lib\$d") {
+            Copy-Item "$sdccSrc\share\sdcc\lib\$d" -Destination "$sdccDst\share\sdcc\lib\$d" -Recurse -Force
+        }
+    }
+
+    # Include components.sqlite inside the solid LZMA2 archive (77.37 MB -> ~5.8 MB!)
+    if (Test-Path "component_database\components.sqlite") {
+        New-Item -ItemType Directory -Force -Path "$payloadStage\component_database" | Out-Null
+        Copy-Item "component_database\components.sqlite" -Destination "$payloadStage\component_database\components.sqlite" -Force
+    }
+
+    Write-Host "Compressing Toolchains + components.sqlite into payload.7z (LZMA2 mx=9 solid)..."
+    $payload7z = (Resolve-Path $releaseDir).Path + "\payload.7z"
+    if (Test-Path $payload7z) { Remove-Item $payload7z -Force }
+    $absSevenZr = (Resolve-Path $sevenZr).Path
+    Push-Location $payloadStage
+    try {
+        $itemsToPack = @("Toolchains")
+        if (Test-Path "component_database") { $itemsToPack += "component_database" }
+        & $absSevenZr a -t7z -m0=lzma2 -mx=9 -ms=on $payload7z @itemsToPack | Out-Null
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $payload7z)) {
+            throw "7zr.exe failed to create payload.7z"
+        }
+    } finally {
+        Pop-Location
+    }
+    Copy-Item $absSevenZr -Destination "$releaseDir\7zr.exe" -Force
+    Write-Host ("payload.7z created: {0:N2} MB" -f ((Get-Item $payload7z).Length / 1MB))
+} elseif (Test-Path "component_database\components.sqlite") {
     New-Item -ItemType Directory -Force -Path "$releaseDir\component_database" | Out-Null
     Copy-Item "component_database\components.sqlite" -Destination "$releaseDir\component_database\components.sqlite" -Force
 }
@@ -97,18 +187,28 @@ Write-Host "Generating custom installer graphics with app logo..."
 Write-Host "Harvesting release files with heat.exe..."
 & "$wixToolsDir\heat.exe" dir "$releaseDir" -cg ReleaseFiles -dr INSTALLFOLDER -scom -sreg -srd -gg -out "build\ReleaseFiles.wxs"
 
-# Filter out static build artifacts (.exp) and installers/zips from harvested XML (preserve toolchain .lib files)
+# Filter out static build artifacts (.exp), installers, and stray zips from harvested XML
+# (preserve toolchain .lib files and our bundled toolchains.zip archive!)
 [xml]$wixXml = Get-Content "build\ReleaseFiles.wxs"
 $ns = New-Object System.Xml.XmlNamespaceManager($wixXml.NameTable)
 $ns.AddNamespace("wix", "http://schemas.microsoft.com/wix/2006/wi")
 $components = $wixXml.SelectNodes("//wix:Component", $ns)
 foreach ($comp in @($components)) {
     $src = $comp.File.Source
-    if ($src -like "*.exp" -or $src -like "*.msi" -or $src -like "*.zip") {
+    if ($src -like "*.exp" -or $src -like "*.msi" -or ($src -like "*.zip" -and $src -notlike "*\toolchains.zip")) {
         $null = $comp.ParentNode.RemoveChild($comp)
     }
 }
 $wixXml.Save("$PWD\build\ReleaseFiles.wxs")
+
+# Sanity check: make sure payload.7z and 7zr.exe are actually included when build\toolchains exists
+if (Test-Path "build\toolchains") {
+    $hasPayload = $wixXml.SelectNodes("//wix:File", $ns) | Where-Object { $_.Source -like "*\payload.7z" }
+    $has7zr = $wixXml.SelectNodes("//wix:File", $ns) | Where-Object { $_.Source -like "*\7zr.exe" }
+    if (-not $hasPayload -or -not $has7zr) {
+        throw "ERROR: payload.7z and/or 7zr.exe was expected in ReleaseFiles.wxs but is missing!"
+    }
+}
 
 Write-Host "Compiling BrowseFolderCA Managed Custom Action..."
 $cscPath = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"

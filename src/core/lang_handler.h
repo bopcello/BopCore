@@ -48,7 +48,8 @@ public:
 
     // Any-language to any-language structural transpiler (C/INO, Python, Rust, Spin, ASM).
     static TranspileResult transpile(const std::string& code, SourceLang from, SourceLang to,
-                                     TargetArch targetArch = TargetArch::Arm);
+                                     TargetArch targetArch = TargetArch::Arm,
+                                     const std::string& mcuId = "");
 
     // Translates any input source directly into executable assembly for the active MCU architecture.
     static TranspileResult prepareForExecution(const std::string& code, SourceLang from,

@@ -4,6 +4,8 @@
 
 #include "catalog.h"
 #include "lang_handler.h"
+#include "pin_database.h"
+#include "pin_router.h"
 
 #include <algorithm>
 #include <cctype>
@@ -163,12 +165,269 @@ bool matchSensorCall(const std::string &expr, uint32_t &outOffset,
   return false;
 }
 
+static std::string stripQuotes(std::string s) {
+  s = trim(s);
+  if (s.size() >= 2 &&
+      ((s.front() == '"' && s.back() == '"') ||
+       (s.front() == '\'' && s.back() == '\''))) {
+    return trim(s.substr(1, s.size() - 2));
+  }
+  return s;
+}
+
+static std::string extractIdentifierBeforeDot(const std::string &line,
+                                              size_t dotPos) {
+  if (dotPos == std::string::npos || dotPos == 0)
+    return "";
+  size_t end = dotPos;
+  while (end > 0 && std::isspace(static_cast<unsigned char>(line[end - 1])))
+    end--;
+  size_t start = end;
+  while (start > 0 &&
+         (std::isalnum(static_cast<unsigned char>(line[start - 1])) ||
+          line[start - 1] == '_')) {
+    start--;
+  }
+  return line.substr(start, end - start);
+}
+
+static std::string extractCallArgs(const std::string &line, size_t lpPos) {
+  if (lpPos == std::string::npos)
+    return "";
+  int depth = 0;
+  for (size_t i = lpPos; i < line.size(); ++i) {
+    if (line[i] == '(')
+      depth++;
+    else if (line[i] == ')') {
+      depth--;
+      if (depth == 0)
+        return line.substr(lpPos + 1, i - lpPos - 1);
+    }
+  }
+  return line.substr(lpPos + 1);
+}
+
+static std::vector<std::string> splitTopLevelArgs(const std::string &args) {
+  std::vector<std::string> out;
+  std::string cur;
+  int depth = 0;
+  for (char c : args) {
+    if (c == '(' || c == '[' || c == '{')
+      depth++;
+    else if (c == ')' || c == ']' || c == '}')
+      depth = std::max(0, depth - 1);
+    if (c == ',' && depth == 0) {
+      std::string t = trim(cur);
+      if (!t.empty())
+        out.push_back(t);
+      cur.clear();
+    } else {
+      cur.push_back(c);
+    }
+  }
+  std::string t = trim(cur);
+  if (!t.empty())
+    out.push_back(t);
+  return out;
+}
+
+static bool resolvePinArg(const std::string &rawTok, const McuDatasheet *ds,
+                          const std::map<std::string, int> &pinVars,
+                          const std::map<std::string, int> &intVars,
+                          int &outPin) {
+  std::string tok = stripQuotes(rawTok);
+  if (tok.empty())
+    return false;
+
+  // Unwrap inline Pin(x, ...) / Output::new(x, ...)
+  std::string low = toLower(tok);
+  size_t pinCall = low.find("pin(");
+  if (pinCall != std::string::npos) {
+    auto inner = splitTopLevelArgs(extractCallArgs(tok, pinCall + 3));
+    if (!inner.empty())
+      return resolvePinArg(inner[0], ds, pinVars, intVars, outPin);
+  }
+
+  // Strip common qualifiers / enum prefixes (p.PA5, pins.gpio7,
+  // peripherals.pins.gpio7, GPIO_NUM_7, GPIO_PIN_5, machine.Pin.OUT)
+  auto itVar = pinVars.find(tok);
+  if (itVar != pinVars.end()) {
+    outPin = std::clamp(itVar->second, 0, 63);
+    return true;
+  }
+  auto itLow = pinVars.find(low);
+  if (itLow != pinVars.end()) {
+    outPin = std::clamp(itLow->second, 0, 63);
+    return true;
+  }
+  auto itInt = intVars.find(tok);
+  if (itInt != intVars.end()) {
+    outPin = std::clamp(itInt->second, 0, 63);
+    return true;
+  }
+  auto itIntLow = intVars.find(low);
+  if (itIntLow != intVars.end()) {
+    outPin = std::clamp(itIntLow->second, 0, 63);
+    return true;
+  }
+
+  // Strip trailing method/builder calls like `pins.gpio7.into_push_pull_output()`
+  size_t intoPos = low.find(".into_");
+  if (intoPos != std::string::npos) {
+    tok = trim(tok.substr(0, intoPos));
+    low = toLower(tok);
+  }
+  // Keep last segment after `::` or `.` (except numeric port.pin like `P0.4`)
+  size_t colons = tok.rfind("::");
+  if (colons != std::string::npos) {
+    tok = trim(tok.substr(colons + 2));
+    low = toLower(tok);
+  }
+  size_t dot = tok.rfind('.');
+  if (dot != std::string::npos && dot > 0) {
+    bool isPortDotPin = (low.size() >= 3 && low[0] == 'p' &&
+                         std::isdigit(static_cast<unsigned char>(low[1])) &&
+                         dot == 2);
+    if (!isPortDotPin) {
+      tok = trim(tok.substr(dot + 1));
+      low = toLower(tok);
+    }
+  }
+  if (low.rfind("gpio_num_", 0) == 0) {
+    tok = tok.substr(9);
+    low = toLower(tok);
+  } else if (low.rfind("gpio_pin_", 0) == 0) {
+    tok = tok.substr(9);
+    low = toLower(tok);
+  } else if (low.rfind("pin_", 0) == 0) {
+    tok = tok.substr(4);
+    low = toLower(tok);
+  }
+
+  // Re-check variable maps after stripping prefixes
+  if ((itVar = pinVars.find(tok)) != pinVars.end()) {
+    outPin = std::clamp(itVar->second, 0, 63);
+    return true;
+  }
+  if ((itInt = intVars.find(tok)) != intVars.end()) {
+    outPin = std::clamp(itInt->second, 0, 63);
+    return true;
+  }
+
+  // Built-in LED alias
+  if (low == "led_builtin" || low == "builtin_led" || low == "led") {
+    if (ds && !ds->mcuId.empty()) {
+      const PinSpec *spec = ds->findPinByName("LED_BUILTIN");
+      if (spec && spec->gpioIndex >= 0) {
+        outPin = std::clamp(spec->gpioIndex, 0, 63);
+        return true;
+      }
+      std::string mid = toLower(ds->mcuId);
+      if (mid.find("rp2040") != std::string::npos ||
+          mid.find("pico") != std::string::npos) {
+        outPin = 25;
+        return true;
+      }
+      if (mid.find("esp32") != std::string::npos) {
+        outPin = 2;
+        return true;
+      }
+      if (mid.find("atmega") != std::string::npos ||
+          mid.find("uno") != std::string::npos ||
+          mid.find("nano") != std::string::npos ||
+          mid.find("avr") != std::string::npos) {
+        outPin = 13;
+        return true;
+      }
+    }
+    outPin = 13;
+    return true;
+  }
+
+  // Plain integer literal (including hex like 0x07)
+  if (isNumber(tok)) {
+    outPin = std::clamp(static_cast<int>(std::strtol(tok.c_str(), nullptr, 0)),
+                        0, 63);
+    return true;
+  }
+
+  // Datasheet-aware pin lookup (handles PA5, PB0, PC13, P0.4, GP7, D7, A0,
+  // GPIO7, etc. for every MCU)
+  if (ds && !ds->mcuId.empty()) {
+    int resolved = PinRouter::resolvePinToken(tok, *ds);
+    if (resolved >= 0) {
+      outPin = std::clamp(resolved, 0, 63);
+      return true;
+    }
+  }
+
+  // Fallback pattern parsing when no datasheet is supplied
+  if (low.rfind("p0.", 0) == 0 && low.size() > 3) {
+    outPin = std::clamp(std::atoi(low.c_str() + 3), 0, 63);
+    return true;
+  }
+  if (low.rfind("p", 0) == 0 && low.size() >= 4 &&
+      std::isdigit(static_cast<unsigned char>(low[1])) && low[2] == '.') {
+    int port = low[1] - '0';
+    int bit = std::atoi(low.c_str() + 3);
+    outPin = std::clamp(port * 8 + bit, 0, 63);
+    return true;
+  }
+  if (low.rfind("gpio", 0) == 0 && low.size() > 4 &&
+      std::isdigit(static_cast<unsigned char>(low[4]))) {
+    outPin = std::clamp(std::atoi(low.c_str() + 4), 0, 63);
+    return true;
+  }
+  if (low.rfind("gp", 0) == 0 && low.size() > 2 &&
+      std::isdigit(static_cast<unsigned char>(low[2]))) {
+    outPin = std::clamp(std::atoi(low.c_str() + 2), 0, 63);
+    return true;
+  }
+  if (low.rfind("d", 0) == 0 && low.size() > 1 &&
+      std::isdigit(static_cast<unsigned char>(low[1]))) {
+    outPin = std::clamp(std::atoi(low.c_str() + 1), 0, 63);
+    return true;
+  }
+  return false;
+}
+
+static int parseGpioLevel(const std::string &valTok) {
+  std::string low = toLower(trim(valTok));
+  if (low.empty())
+    return 1;
+  if (low == "0" || low == "low" || low == "false" || low == "off" ||
+      low.find("pin_reset") != std::string::npos ||
+      low.find("level::low") != std::string::npos) {
+    return 0;
+  }
+  if (low == "1" || low == "high" || low == "true" || low == "on" ||
+      low.find("pin_set") != std::string::npos ||
+      low.find("level::high") != std::string::npos) {
+    return 1;
+  }
+  if (isNumber(low))
+    return std::strtol(low.c_str(), nullptr, 0) != 0 ? 1 : 0;
+  return 1;
+}
+
 std::vector<IrStmt> parseToIr(const std::string &code, SourceLang from,
-                              std::vector<std::string> &notes) {
+                              std::vector<std::string> &notes,
+                              const std::string &mcuId = "") {
   std::vector<IrStmt> ir;
   auto lines = splitLines(code, from);
   std::vector<int> pyIndents;
   std::vector<std::string> braceStack;
+  std::map<std::string, int> pinVars;
+  std::map<std::string, int> intVars;
+  std::map<int, int> pinState;
+
+  McuDatasheet ds;
+  const McuDatasheet *dsPtr = nullptr;
+  if (!mcuId.empty()) {
+    ds = McuPinDatabase::getDatasheet(mcuId);
+    if (!ds.mcuId.empty())
+      dsPtr = &ds;
+  }
 
   // Special case: ASM -> IR extraction so ASM can be translated to
   // C/Python/Rust!
@@ -276,6 +535,20 @@ std::vector<IrStmt> parseToIr(const std::string &code, SourceLang from,
       continue;
     }
 
+    // Capture #define constants (e.g. #define LED_PIN 7 or #define LED PA5)
+    if (line.rfind("#define ", 0) == 0) {
+      std::istringstream dsStream(line.substr(8));
+      std::string name, val;
+      if (dsStream >> name >> val) {
+        int p = -1;
+        if (resolvePinArg(val, dsPtr, pinVars, intVars, p)) {
+          intVars[name] = p;
+          intVars[toLower(name)] = p;
+        }
+      }
+      continue;
+    }
+
     if (line == "{" || line == "};" || line.rfind("#include", 0) == 0 ||
         line.rfind("from ", 0) == 0 || line.rfind("import ", 0) == 0 ||
         line.rfind("use ", 0) == 0 || line.rfind("fn ", 0) == 0 ||
@@ -329,41 +602,77 @@ std::vector<IrStmt> parseToIr(const std::string &code, SourceLang from,
       continue;
     }
 
-    // PWM ("analogWrite(pin, duty)", "pwm(pin, duty)", "PWM(Pin(pin), ...)", "ledcWrite(pin, duty)")
+    // PWM ("analogWrite(pin, duty)", "pwm(pin, duty)", "PWM(Pin(pin), ...)",
+    // "ledcWrite(pin, duty)", "pwm_obj.duty(512)", "pwm_obj.duty_u16(32768)")
     {
       std::string lowLine = toLower(line);
-      if (lowLine.find("analogwrite(") != std::string::npos ||
-          lowLine.find("pwm(") != std::string::npos ||
-          lowLine.find("ledcwrite(") != std::string::npos ||
-          lowLine.find(".duty(") != std::string::npos ||
-          lowLine.find(".duty_u16(") != std::string::npos) {
+      bool isDutyMethod = (lowLine.find(".duty(") != std::string::npos ||
+                           lowLine.find(".duty_u16(") != std::string::npos);
+      bool isPwmCall = (lowLine.find("analogwrite(") != std::string::npos ||
+                        lowLine.find("pwm(") != std::string::npos ||
+                        lowLine.find("ledcwrite(") != std::string::npos ||
+                        lowLine.find("pwm_set_duty(") != std::string::npos ||
+                        isDutyMethod);
+      if (isPwmCall) {
+        // Handle `pwm = PWM(pin)` / `pwm = PWM(Pin(7), freq=1000, duty=512)`
+        size_t eqPos = line.find('=');
+        size_t pwmPos = lowLine.find("pwm(");
+        if (eqPos != std::string::npos && pwmPos != std::string::npos &&
+            eqPos < pwmPos && !isDutyMethod) {
+          std::string lhsVar = trim(line.substr(0, eqPos));
+          auto args = splitTopLevelArgs(extractCallArgs(line, pwmPos + 3));
+          int pinIdx = 0;
+          if (!args.empty() &&
+              resolvePinArg(args[0], dsPtr, pinVars, intVars, pinIdx)) {
+            pinVars[lhsVar] = pinIdx;
+            pinVars[toLower(lhsVar)] = pinIdx;
+          }
+          // If duty=... or duty_u16=... was passed in constructor, emit it
+          for (const auto &a : args) {
+            std::string la = toLower(a);
+            size_t deq = la.find("duty");
+            if (deq != std::string::npos) {
+              size_t e = a.find('=', deq);
+              if (e != std::string::npos) {
+                IrStmt st;
+                st.kind = IrStmt::PwmWrite;
+                st.text = line;
+                st.pinIndex = std::clamp(pinIdx, 0, 63);
+                st.auxVal = std::clamp(
+                    std::atoi(trim(a.substr(e + 1)).c_str()), 0, 65535);
+                ir.push_back(st);
+              }
+            }
+          }
+          continue;
+        }
+
         IrStmt st;
         st.kind = IrStmt::PwmWrite;
         st.text = line;
         int pinIdx = 0;
         int duty = 128;
-        size_t lp = line.find('(');
-        if (lp != std::string::npos) {
-          std::string args = line.substr(lp + 1);
-          size_t comma = args.find(',');
-          std::string pStr = (comma != std::string::npos) ? args.substr(0, comma) : args;
-          for (size_t k = 0; k < pStr.size(); ++k) {
-            if (std::isdigit(static_cast<unsigned char>(pStr[k]))) {
-              pinIdx = std::atoi(pStr.c_str() + k);
-              break;
-            }
-          }
-          if (comma != std::string::npos) {
-            std::string dStr = args.substr(comma + 1);
-            for (size_t k = 0; k < dStr.size(); ++k) {
-              if (std::isdigit(static_cast<unsigned char>(dStr[k]))) {
-                duty = std::atoi(dStr.c_str() + k);
-                break;
-              }
-            }
-          }
+        if (isDutyMethod) {
+          size_t dotPos = lowLine.find(".duty");
+          std::string varName = extractIdentifierBeforeDot(line, dotPos);
+          if (!varName.empty())
+            resolvePinArg(varName, dsPtr, pinVars, intVars, pinIdx);
+          else
+            resolvePinArg(line.substr(0, dotPos), dsPtr, pinVars, intVars,
+                          pinIdx);
+          size_t lp = line.find('(', dotPos);
+          auto args = splitTopLevelArgs(extractCallArgs(line, lp));
+          if (!args.empty())
+            duty = std::atoi(args[0].c_str());
+        } else {
+          size_t lp = line.find('(');
+          auto args = splitTopLevelArgs(extractCallArgs(line, lp));
+          if (!args.empty())
+            resolvePinArg(args[0], dsPtr, pinVars, intVars, pinIdx);
+          if (args.size() >= 2)
+            duty = std::atoi(args[1].c_str());
         }
-        st.pinIndex = std::clamp(pinIdx, 0, 31);
+        st.pinIndex = std::clamp(pinIdx, 0, 63);
         st.auxVal = std::clamp(duty, 0, 65535);
         ir.push_back(st);
         continue;
@@ -434,56 +743,235 @@ std::vector<IrStmt> parseToIr(const std::string &code, SourceLang from,
       continue;
     }
 
-    // GPIO in standard language syntax:
-    // - C / Arduino: digitalWrite(pin, HIGH/LOW), gpio_write(pin, 1/0)
-    // - MicroPython: Pin(pin, Pin.OUT).value(1/0) or var.value(1/0)
-    // - Rust: gpio_write(pin, 1/0) / set_high(pin) / set_low(pin)
-    // - Spin2: pinh(pin) / pinl(pin)
+    // Pin object construction / variable binding across languages:
+    // - MicroPython: pin = Pin(7, Pin.OUT) / led = machine.Pin("GPIO7", Pin.OUT, value=1)
+    // - Rust: let mut led = pins.gpio7.into_push_pull_output()
+    //         let led = Output::new(p.PA5, Level::Low)
+    //         let led = PinDriver::output(peripherals.pins.gpio7)
     {
       std::string lowLine = toLower(line);
-      if (line.find("digitalWrite(") != std::string::npos ||
-          line.find("gpio_write(") != std::string::npos ||
-          line.find(".toggle(") != std::string::npos ||
-          line.find(".value(") != std::string::npos ||
-          line.find("pinh(") != std::string::npos ||
-          line.find("pinl(") != std::string::npos ||
-          line.find("set_high(") != std::string::npos ||
-          line.find("set_low(") != std::string::npos) {
-        IrStmt st;
-        st.kind = IrStmt::GpioWrite;
-        st.text = line;
-        int pinIdx = 0;
-        size_t scanStart = line.find('(');
-        if (scanStart != std::string::npos) {
-          std::string sub = line.substr(scanStart);
-          size_t dot = sub.find('.');
-          std::string numSrc =
-              (dot != std::string::npos && dot < 6) ? sub.substr(dot + 1) : sub;
-          for (size_t k = 0; k < numSrc.size(); ++k) {
-            if (std::isdigit(static_cast<unsigned char>(numSrc[k]))) {
-              pinIdx = std::atoi(numSrc.c_str() + k);
+      size_t eqPos = line.find('=');
+      if (eqPos != std::string::npos &&
+          (eqPos == 0 || (line[eqPos - 1] != '!' && line[eqPos - 1] != '=' &&
+                          line[eqPos - 1] != '<' && line[eqPos - 1] != '>'))) {
+        if (eqPos + 1 < line.size() && line[eqPos + 1] != '=') {
+          std::string lhsRaw = trim(line.substr(0, eqPos));
+          // Strip Rust/C declarations on LHS
+          static const char *declPrefixes[] = {"let mut ", "let ", "const int ",
+                                               "const uint8_t ", "uint8_t ",
+                                               "int ", "const "};
+          for (const char *dp : declPrefixes) {
+            size_t len = std::strlen(dp);
+            if (lhsRaw.rfind(dp, 0) == 0) {
+              lhsRaw = trim(lhsRaw.substr(len));
               break;
             }
           }
+          size_t colonPos = lhsRaw.find(':');
+          if (colonPos != std::string::npos)
+            lhsRaw = trim(lhsRaw.substr(0, colonPos));
+          std::string rhsRaw = trim(line.substr(eqPos + 1));
+          std::string lowRhs = toLower(rhsRaw);
+
+          // MicroPython: Pin(7, Pin.OUT [, value=1]) (not chained with .value(...))
+          size_t pinCtor = lowRhs.find("pin(");
+          if (pinCtor != std::string::npos &&
+              lowRhs.find(".value(") == std::string::npos &&
+              lowRhs.find(".on(") == std::string::npos &&
+              lowRhs.find(".off(") == std::string::npos &&
+              lowRhs.find(".high(") == std::string::npos &&
+              lowRhs.find(".low(") == std::string::npos &&
+              lowRhs.find(".toggle(") == std::string::npos) {
+            auto args =
+                splitTopLevelArgs(extractCallArgs(rhsRaw, pinCtor + 3));
+            int pinIdx = -1;
+            if (!args.empty() &&
+                resolvePinArg(args[0], dsPtr, pinVars, intVars, pinIdx)) {
+              pinVars[lhsRaw] = pinIdx;
+              pinVars[toLower(lhsRaw)] = pinIdx;
+              for (const auto &a : args) {
+                std::string la = toLower(a);
+                if (la.rfind("value=", 0) == 0 || la.rfind("value =", 0) == 0) {
+                  size_t veq = a.find('=');
+                  int lvl = parseGpioLevel(a.substr(veq + 1));
+                  pinState[pinIdx] = lvl;
+                  IrStmt st;
+                  st.kind = IrStmt::GpioWrite;
+                  st.text = line;
+                  st.pinIndex = pinIdx;
+                  st.rhs = lvl ? "1" : "0";
+                  ir.push_back(st);
+                }
+              }
+              continue;
+            }
+          }
+
+          // Rust Output::new / PinDriver::output / pins.gpioX.into_...
+          if (lowRhs.find("into_push_pull_output") != std::string::npos ||
+              lowRhs.find("into_open_drain_output") != std::string::npos ||
+              lowRhs.find("into_output") != std::string::npos ||
+              lowRhs.find("output::new(") != std::string::npos ||
+              lowRhs.find("pindriver::output(") != std::string::npos) {
+            std::string pinTok = rhsRaw;
+            int initLvl = -1;
+            size_t lp = rhsRaw.find('(');
+            if (lp != std::string::npos &&
+                (lowRhs.find("output::new(") != std::string::npos ||
+                 lowRhs.find("pindriver::output(") != std::string::npos)) {
+              auto args = splitTopLevelArgs(extractCallArgs(rhsRaw, lp));
+              if (!args.empty())
+                pinTok = args[0];
+              if (args.size() >= 2)
+                initLvl = parseGpioLevel(args[1]);
+            }
+            int pinIdx = -1;
+            if (resolvePinArg(pinTok, dsPtr, pinVars, intVars, pinIdx)) {
+              pinVars[lhsRaw] = pinIdx;
+              pinVars[toLower(lhsRaw)] = pinIdx;
+              if (initLvl >= 0) {
+                pinState[pinIdx] = initLvl;
+                IrStmt st;
+                st.kind = IrStmt::GpioWrite;
+                st.text = line;
+                st.pinIndex = pinIdx;
+                st.rhs = initLvl ? "1" : "0";
+                ir.push_back(st);
+              }
+              continue;
+            }
+          }
         }
-        // For MicroPython `Pin(pin, Pin.OUT).value(val)`, extract `val` after `.value(`
-        size_t valPos = lowLine.find(".value(");
-        std::string valPart = (valPos != std::string::npos) ? lowLine.substr(valPos) : lowLine;
-        st.pinIndex = std::clamp(pinIdx, 0, 31);
-        st.rhs = (valPart.find("low") != std::string::npos ||
-                  valPart.find("(0") != std::string::npos ||
-                  valPart.find(", 0") != std::string::npos ||
-                  valPart.find(",0") != std::string::npos ||
-                  lowLine.find("pinl(") != std::string::npos ||
-                  lowLine.find("set_low(") != std::string::npos)
-                     ? "0"
-                     : "1";
-        ir.push_back(st);
-        continue;
       }
     }
 
-    if (line.rfind("pinMode(", 0) == 0 || line.rfind("Serial.begin(", 0) == 0)
+    // GPIO in standard language syntax:
+    // - C / Arduino / ESP-IDF / Pico / STM32:
+    //     digitalWrite(pin, HIGH/LOW), digitalToggle(pin),
+    //     gpio_write(pin, 1/0), gpio_set_level(GPIO_NUM_7, 1),
+    //     gpio_put(7, 1), HAL_GPIO_WritePin(GPIOA, GPIO_PIN_5, GPIO_PIN_SET)
+    // - MicroPython:
+    //     Pin(7, Pin.OUT).value(1/0), pin.value(1/0),
+    //     pin.on(), pin.high(), pin.off(), pin.low(), pin.toggle()
+    // - Rust:
+    //     gpio_write(pin, 1/0), led.set_high(), led.set_low(), led.toggle(),
+    //     set_high(pin), set_low(pin)
+    // - Spin2:
+    //     pinh(pin), pinl(pin), pint(pin), pinw(pin, 1/0)
+    {
+      std::string lowLine = toLower(line);
+      bool isValMethod = (lowLine.find(".value(") != std::string::npos);
+      bool isOnMethod = (lowLine.find(".on(") != std::string::npos ||
+                         lowLine.find(".high(") != std::string::npos);
+      bool isOffMethod = (lowLine.find(".off(") != std::string::npos ||
+                          lowLine.find(".low(") != std::string::npos);
+      bool isToggleMethod = (lowLine.find(".toggle(") != std::string::npos ||
+                             lowLine.find("digitaltoggle(") != std::string::npos ||
+                             lowLine.find("pint(") != std::string::npos);
+      bool isSetHighFn = (lowLine.find("set_high(") != std::string::npos ||
+                          lowLine.find("pinh(") != std::string::npos);
+      bool isSetLowFn = (lowLine.find("set_low(") != std::string::npos ||
+                         lowLine.find("pinl(") != std::string::npos);
+      bool isHalWrite = (lowLine.find("hal_gpio_writepin(") != std::string::npos);
+      bool isTwoArgWrite =
+          (lowLine.find("digitalwrite(") != std::string::npos ||
+           lowLine.find("gpio_write(") != std::string::npos ||
+           lowLine.find("gpio_set_level(") != std::string::npos ||
+           lowLine.find("gpio_put(") != std::string::npos ||
+           lowLine.find("pinw(") != std::string::npos || isHalWrite);
+
+      if (isValMethod || isOnMethod || isOffMethod || isToggleMethod ||
+          isSetHighFn || isSetLowFn || isTwoArgWrite) {
+        int pinIdx = 0;
+        int lvl = 1;
+        bool resolved = false;
+
+        if (isValMethod || isOnMethod || isOffMethod ||
+            (lowLine.find(".toggle(") != std::string::npos) ||
+            (lowLine.find(".set_high(") != std::string::npos) ||
+            (lowLine.find(".set_low(") != std::string::npos)) {
+          const char *mTok = isValMethod   ? ".value("
+                             : lowLine.find(".on(") != std::string::npos
+                                 ? ".on("
+                             : lowLine.find(".high(") != std::string::npos
+                                 ? ".high("
+                             : lowLine.find(".off(") != std::string::npos
+                                 ? ".off("
+                             : lowLine.find(".low(") != std::string::npos
+                                 ? ".low("
+                             : lowLine.find(".toggle(") != std::string::npos
+                                 ? ".toggle("
+                             : lowLine.find(".set_high(") != std::string::npos
+                                 ? ".set_high("
+                                 : ".set_low(";
+          size_t dotPos = lowLine.find(mTok);
+          std::string target = trim(line.substr(0, dotPos));
+          resolved = resolvePinArg(target, dsPtr, pinVars, intVars, pinIdx);
+          if (!resolved) {
+            std::string id = extractIdentifierBeforeDot(line, dotPos);
+            resolved = resolvePinArg(id, dsPtr, pinVars, intVars, pinIdx);
+          }
+
+          if (isValMethod) {
+            size_t lp = line.find('(', dotPos);
+            auto args = splitTopLevelArgs(extractCallArgs(line, lp));
+            lvl = args.empty() ? 1 : parseGpioLevel(args[0]);
+          } else if (isOffMethod ||
+                     lowLine.find(".set_low(") != std::string::npos) {
+            lvl = 0;
+          } else if (isOnMethod ||
+                     lowLine.find(".set_high(") != std::string::npos) {
+            lvl = 1;
+          } else if (isToggleMethod) {
+            int prev = pinState.count(pinIdx) ? pinState[pinIdx] : 0;
+            lvl = prev ? 0 : 1;
+          }
+        } else if (isTwoArgWrite) {
+          size_t lp = line.find('(');
+          auto args = splitTopLevelArgs(extractCallArgs(line, lp));
+          if (isHalWrite && args.size() >= 3) {
+            resolved = resolvePinArg(args[1], dsPtr, pinVars, intVars, pinIdx);
+            lvl = parseGpioLevel(args[2]);
+          } else if (args.size() >= 2) {
+            resolved = resolvePinArg(args[0], dsPtr, pinVars, intVars, pinIdx);
+            lvl = parseGpioLevel(args[1]);
+          } else if (args.size() == 1) {
+            resolved = resolvePinArg(args[0], dsPtr, pinVars, intVars, pinIdx);
+          }
+        } else if (isSetHighFn || isSetLowFn || isToggleMethod) {
+          size_t lp = line.find('(');
+          auto args = splitTopLevelArgs(extractCallArgs(line, lp));
+          if (!args.empty())
+            resolved = resolvePinArg(args[0], dsPtr, pinVars, intVars, pinIdx);
+          if (isSetLowFn)
+            lvl = 0;
+          else if (isSetHighFn)
+            lvl = 1;
+          else if (isToggleMethod) {
+            int prev = pinState.count(pinIdx) ? pinState[pinIdx] : 0;
+            lvl = prev ? 0 : 1;
+          }
+        }
+
+        if (resolved) {
+          pinIdx = std::clamp(pinIdx, 0, 63);
+          pinState[pinIdx] = lvl;
+          IrStmt st;
+          st.kind = IrStmt::GpioWrite;
+          st.text = line;
+          st.pinIndex = pinIdx;
+          st.rhs = lvl ? "1" : "0";
+          ir.push_back(st);
+          continue;
+        }
+      }
+    }
+
+    if (line.rfind("pinMode(", 0) == 0 ||
+        line.rfind("gpio_set_direction(", 0) == 0 ||
+        line.rfind("gpio_init(", 0) == 0 ||
+        line.rfind("gpio_set_dir(", 0) == 0 ||
+        line.rfind("Serial.begin(", 0) == 0)
       continue;
 
     if (line.rfind("return", 0) == 0) {
@@ -584,12 +1072,22 @@ std::vector<IrStmt> parseToIr(const std::string &code, SourceLang from,
         st.rhs = trim(rhs.substr(opPos + 1));
         ir.push_back(st);
       } else if (isNumber(rhs)) {
+        int val = static_cast<int>(std::strtol(rhs.c_str(), nullptr, 0));
+        if (val >= 0 && val <= 63) {
+          intVars[dst] = val;
+          intVars[toLower(dst)] = val;
+        }
         IrStmt st;
         st.kind = IrStmt::AssignConst;
         st.dst = dst;
         st.rhs = rhs;
         ir.push_back(st);
       } else if (!dst.empty() && !rhs.empty()) {
+        int p = -1;
+        if (resolvePinArg(rhs, dsPtr, pinVars, intVars, p)) {
+          intVars[dst] = p;
+          intVars[toLower(dst)] = p;
+        }
         IrStmt st;
         st.kind = IrStmt::AssignVar;
         st.dst = dst;
@@ -751,6 +1249,7 @@ std::string emitMcs51Asm(const std::vector<IrStmt> &ir, SourceLang from) {
   };
 
   std::ostringstream ss;
+  uint8_t portMask[4] = {0, 0, 0, 0};
   ss << "; BopCore Transpiler (" << LangHandler::langName(from)
      << " -> Intel 8051 ASM)\r\n"
      << "        ORG     0000H\r\n";
@@ -777,9 +1276,13 @@ std::string emitMcs51Asm(const std::vector<IrStmt> &ir, SourceLang from) {
       int port = (st.pinIndex / 8) & 3;
       int bit = st.pinIndex & 7;
       const char *pnames[] = {"P0", "P1", "P2", "P3"};
-      int val = (st.rhs == "1") ? (1 << bit) : 0;
-      ss << "        MOV     " << pnames[port] << ", #" << val << "    ; GPIO"
-         << st.pinIndex << "\r\n";
+      if (st.rhs == "1")
+        portMask[port] |= static_cast<uint8_t>(1u << bit);
+      else
+        portMask[port] &= static_cast<uint8_t>(~(1u << bit));
+      ss << "        MOV     " << pnames[port] << ", #"
+         << static_cast<int>(portMask[port]) << "    ; GPIO" << st.pinIndex
+         << "\r\n";
     } else if (st.kind == IrStmt::PwmWrite) {
       ss << "        MOV     TH0, #" << (st.auxVal & 0xFF) << "    ; PWM GPIO" << st.pinIndex << "\r\n";
     } else if (st.kind == IrStmt::I2cWrite) {
@@ -814,6 +1317,8 @@ std::string emitAvrAsm(const std::vector<IrStmt> &ir, SourceLang from) {
   };
 
   std::ostringstream ss;
+  uint8_t avrPortMask[3] = {0, 0, 0}; // PORTD, PORTB, PORTC
+  uint8_t avrDdrMask[3] = {0, 0, 0};  // DDRD, DDRB, DDRC
   ss << "; BopCore Transpiler (" << LangHandler::langName(from)
      << " -> AVR8 ASM)\r\n"
      << "        .ORG    0x0000\r\n";
@@ -847,12 +1352,24 @@ std::string emitAvrAsm(const std::vector<IrStmt> &ir, SourceLang from) {
            << "\r\n";
       }
     } else if (st.kind == IrStmt::GpioWrite) {
-      int ioPort = (st.pinIndex < 8) ? 0x0B : (st.pinIndex < 14) ? 0x05 : 0x08;
-      int bit = (st.pinIndex < 8)    ? st.pinIndex
-                : (st.pinIndex < 14) ? (st.pinIndex - 8)
-                                     : (st.pinIndex - 14);
-      int val = (st.rhs == "1") ? (1 << (bit & 7)) : 0;
-      ss << "        LDI     R29, " << val << "\r\n"
+      int grp = (st.pinIndex < 8) ? 0 : (st.pinIndex < 14) ? 1 : 2;
+      int ioPort = (grp == 0) ? 0x0B : (grp == 1) ? 0x05 : 0x08;
+      int ddrPort = (grp == 0) ? 0x0A : (grp == 1) ? 0x04 : 0x07;
+      int bit = (grp == 0)   ? st.pinIndex
+                : (grp == 1) ? (st.pinIndex - 8)
+                             : (st.pinIndex - 14);
+      uint8_t bitMask = static_cast<uint8_t>(1u << (bit & 7));
+      avrDdrMask[grp] |= bitMask;
+      if (st.rhs == "1")
+        avrPortMask[grp] |= bitMask;
+      else
+        avrPortMask[grp] &= static_cast<uint8_t>(~bitMask);
+      ss << "        LDI     R29, " << static_cast<int>(avrDdrMask[grp])
+         << "\r\n"
+         << "        OUT     " << ddrPort << ", R29     ; AVR DDR for GPIO"
+         << st.pinIndex << "\r\n"
+         << "        LDI     R29, " << static_cast<int>(avrPortMask[grp])
+         << "\r\n"
          << "        OUT     " << ioPort << ", R29     ; AVR GPIO"
          << st.pinIndex << "\r\n";
     } else if (st.kind == IrStmt::PwmWrite) {
@@ -952,6 +1469,8 @@ std::string emitRiscVAsm(const std::vector<IrStmt> &ir, SourceLang from) {
   };
 
   std::ostringstream ss;
+  uint32_t rvOutMask = 0;
+  uint32_t rvDirMask = 0;
   ss << "; BopCore Transpiler (" << LangHandler::langName(from)
      << " -> RISC-V RV32IMAC ASM)\r\n"
      << "        .text\r\n";
@@ -984,9 +1503,16 @@ std::string emitRiscVAsm(const std::vector<IrStmt> &ir, SourceLang from) {
            << regFor(st.rhs) << "\r\n";
       }
     } else if (st.kind == IrStmt::GpioWrite) {
-      uint32_t mask = (st.rhs == "1") ? (1u << (st.pinIndex & 31)) : 0u;
-      ss << "        LI      x29, 0xE0028000\r\n        LI      x28, " << mask
-         << "\r\n        SW      x28, 0(x29)\r\n";
+      uint32_t bit = 1u << (st.pinIndex & 31);
+      rvDirMask |= bit;
+      if (st.rhs == "1")
+        rvOutMask |= bit;
+      else
+        rvOutMask &= ~bit;
+      ss << "        LI      x29, 0xE0028008\r\n        LI      x28, " << rvDirMask
+         << "\r\n        SW      x28, 0(x29)    ; DIR\r\n"
+         << "        LI      x29, 0xE0028000\r\n        LI      x28, " << rvOutMask
+         << "\r\n        SW      x28, 0(x29)    ; GPIO" << st.pinIndex << "\r\n";
     } else if (st.kind == IrStmt::PwmWrite) {
       ss << "        LI      x29, 0xE0014000\r\n        LI      x28, " << st.auxVal
          << "\r\n        SW      x28, 0(x29)    ; PWM GPIO" << st.pinIndex << "\r\n";
@@ -1025,6 +1551,7 @@ std::string emitUniversalAsm(const std::vector<IrStmt> &ir, SourceLang from) {
   };
 
   std::ostringstream ss;
+  uint32_t univPortMask = 0;
   ss << "; BopCore Universal Transpiler (" << LangHandler::langName(from)
      << " -> Target ASM)\r\n";
   for (const auto &st : ir) {
@@ -1050,9 +1577,13 @@ std::string emitUniversalAsm(const std::vector<IrStmt> &ir, SourceLang from) {
         ss << "        " << op << "     " << regFor(st.dst) << ", "
            << regFor(st.lhs) << ", " << regFor(st.rhs) << "\r\n";
     } else if (st.kind == IrStmt::GpioWrite) {
-      uint32_t mask = (st.rhs == "1") ? (1u << (st.pinIndex & 31)) : 0u;
-      ss << "        OUT     PORT0, #" << mask << "    ; GPIO" << st.pinIndex
-         << "\r\n";
+      uint32_t bit = 1u << (st.pinIndex & 31);
+      if (st.rhs == "1")
+        univPortMask |= bit;
+      else
+        univPortMask &= ~bit;
+      ss << "        OUT     PORT0, #" << univPortMask << "    ; GPIO"
+         << st.pinIndex << "\r\n";
     } else if (st.kind == IrStmt::PwmWrite) {
       ss << "        OUT     PWM0, #" << st.auxVal << "    ; PWM GPIO" << st.pinIndex << "\r\n";
     } else if (st.kind == IrStmt::I2cWrite) {
@@ -1337,7 +1868,8 @@ const char *LangHandler::archName(TargetArch arch) {
 }
 
 TranspileResult LangHandler::transpile(const std::string &code, SourceLang from,
-                                       SourceLang to, TargetArch targetArch) {
+                                       SourceLang to, TargetArch targetArch,
+                                       const std::string &mcuId) {
   TranspileResult res;
   res.fromLang = from;
   res.toLang = to;
@@ -1348,7 +1880,7 @@ TranspileResult LangHandler::transpile(const std::string &code, SourceLang from,
     return res;
   }
 
-  auto ir = parseToIr(code, from, res.notes);
+  auto ir = parseToIr(code, from, res.notes, mcuId);
   switch (to) {
   case SourceLang::Asm:
     if (targetArch == TargetArch::Mcs51)
@@ -1406,7 +1938,7 @@ TranspileResult LangHandler::prepareForExecution(const std::string &code,
     r.code = code;
     return r;
   }
-  return transpile(code, from, SourceLang::Asm, arch);
+  return transpile(code, from, SourceLang::Asm, arch, mcuId);
 }
 
 std::vector<ToolchainStatus> LangHandler::detectToolchains() {

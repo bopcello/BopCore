@@ -21,6 +21,37 @@
 
 ---
 
+## 📦 Component Database Setup & Contributor Workflow
+
+BopCore's active simulation database (`component_database/components.sqlite`) contains **only simulation-ready, verified components** (schema `v2.2.0`, 2.29 MB — 37 core generic simulation models, 26 backed generic templates, 36 datasheet-verified exact MPN/package variants, and 41 verified physical catalog entries). To keep the repository GitHub-compatible, the SQLite file is ignored by Git and distributed as deterministic raw binary chunks with SHA-256 verification in `component_database/chunks/`.
+
+### Initial setup (Windows, macOS, Linux)
+
+```bash
+# Reconstruct and verify component_database/components.sqlite from chunks
+python scripts/db/assemble_database.py
+
+# Verify chunks and existing database without rewriting
+python scripts/db/assemble_database.py --verify
+
+# Reconstruct to a custom output path
+python scripts/db/assemble_database.py --output path/to/components.sqlite
+```
+
+`build.bat` automatically runs `python scripts/db/assemble_database.py --if-missing` before compiling `BopCore.exe` when `component_database/components.sqlite` is absent.
+
+### Updating & releasing database changes
+
+Make changes through versioned migration or ingestion scripts (never hand-edit the binary SQLite file), then run:
+
+```bash
+python scripts/db/prepare_database_release.py
+```
+
+This runs quality gates (SQLite integrity, foreign keys, zero unverified catalog entries, variant provenance), splits into raw binary chunks (`<= 90,000,000` bytes each), updates `component_database/chunks/manifest.json`, reassembles to a temporary file, and verifies byte-for-byte SHA-256 identity. See [SIMULATION_READINESS_PRUNING_REPORT.md](docs/SIMULATION_READINESS_PRUNING_REPORT.md) for full before/after pruning details.
+
+---
+
 ## 🎬 Live Circuit & Multi-MCU Co-Simulation
 
 <div align="center">
@@ -32,7 +63,7 @@
 
 ## ✨ What Makes BopCore Unique
 
-Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB X), standalone schematic/SPICE tools (KiCad, LTspice, PSpice), or logic-only sandboxes (Logisim). **BopCore v5.5.0** unites firmware, analog/power/digital circuits, thermal physics, live **Debug Mode**, and real PC hardware inside one native Win32 + DirectX 11 desktop workspace:
+Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB X), standalone schematic/SPICE tools (KiCad, LTspice, PSpice), or logic-only sandboxes (Logisim). **BopCore v6.0.0** unites firmware, analog/power/digital circuits, thermal physics, live **Debug Mode**, a **DB-driven v2 Component & Board Library** (1,291+ boards, 124 MCUs, 36 verified variants with evidence tiers), and real PC hardware inside one native Win32 + DirectX 11 desktop workspace:
 
 - **Debug Mode (`Ctrl+Shift+D`) — Zero-Cost When Off** — Tabbed **`Registers` | `Trace` | `Explorer`** pane backed by `DebugController` (`IDebugHook` fast path detached when OFF):
   - **Live Register Trace** with change-only history during both single-step and `Run`, register filter, `Clear`, and `Copy CSV`.
@@ -55,6 +86,23 @@ Most embedded tools force you to choose between vendor-locked IDEs (Keil, MPLAB 
 - **Host Hardware Bridging & Virtual Sensor Studio (`Ctrl+Shift+S`)** — Bridge emulated MCU peripherals directly to your PC's **Microphone (ADC)**, **Speakers (DAC)**, **Webcam (CSI Luma)**, **Wi-Fi (Sandboxed WinSock2)**, **Bluetooth/BLE**, **Keyboard**, and **USB / COM Ports**, or inject live **Temperature, Humidity, IR/NEC, ToF, 3-Axis IMU, Lux, Pressure, and Potentiometer** waveforms.
 - **Offline User Manual (`F1`), Persistent Views & Expanded Help** — Bundled offline HTML User Manual (`docs/USER_MANUAL.html`), **View** dropdown with Registry-backed Save/Restore/Reset layouts, expanded **About** catalog statistics, and flicker-free atomic window/splitter resizing.
 - **USB & Serial Driver Hub (`Ctrl+Shift+U`)** — Hot-plug USB VID:PID detection (`FTDI`, `CP210x`, `CH340/341`, `ST-Link`, `RP2040`, `ESP32`, `Arduino`, `J-Link`, `Microchip`) with bundled Microsoft-signed inbox `WinUSB.sys` INF template and PowerShell driver helper.
+
+---
+
+## 🗄️ Database v2 & Library Browser (v6.0.0)
+
+<div align="center">
+  <img src="docs/assets/v6_demo.gif" alt="BopCore v6.0.0 Database v2 & Library Browser Demo" width="88%" />
+  <p><em>Live capture of BopCore v6.0.0: full IDE workspace, DB-backed MCU Library (124 MCUs loaded directly from SQLite), and Circuit Studio with <code>Library Explorer (Ctrl+K)</code>.</em></p>
+</div>
+
+<p align="center">
+  <img src="docs/assets/v6_ide_main.png" alt="BopCore v6.0.0 Main Workspace" width="54%" />
+  <img src="docs/assets/v6_library_browser.png" alt="BopCore v6.0.0 DB-Backed MCU Library" width="44%" />
+</p>
+
+- **Single Source of Truth**: Updating `source/` and rebuilding (`scripts/db/build_v2.py`) updates the whole app — `core.sqlite`, `models-audit-pending.sqlite`, `mcu.sqlite` (with all **1,291 platform boards** + **59 OpenPLC boards**), and `manifest.json` with deterministic `logical_content_hash`.
+- **Evidence-Tiered Facts**: `STRICT` SQLite schema (`PRAGMA user_version = 2`), derived `conflict` view, static SPICE `safe` gate, exact-MPN look-alike isolation (`1N4148W` ≠ `1N4148`, `IRFZ44NS` ≠ `IRFZ44NPbF`), and three-state `DbResolver::check` (`Ok` / `Violated` / `NotChecked`).
 
 ---
 
@@ -167,7 +215,7 @@ All sensors and host hardware bridges are mapped into **BopBridge MMIO (`0xE0100
 
 ## 📦 Installation (Recommended)
 
-1. Download **`BopCore_v5.5.0_Setup.msi`** (or the latest installer) from the [Releases page](https://github.com/bopcello/BopCore/releases/latest).
+1. Download **`BopCore_v6.0.0_Setup.msi`** (or the latest installer) from the [Releases page](https://github.com/bopcello/BopCore/releases/latest).
 2. Run the MSI installer — select any folder using the DPI-aware Windows Explorer picker (updates the displayed path immediately).
 3. Choose **Start Menu** / **Desktop** shortcuts and click **Install**.
 4. Bundled portable toolchains (`Toolchains\`: TinyCC, SDCC, Arduino CLI, `ngspice` + XSPICE), USB sensor driver helpers (`Drivers\`: `bopcore_winusb.inf` + `install_usb_drivers.ps1`), and `.bopproj` file association are automatically configured alongside `BopCore.exe`.

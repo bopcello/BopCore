@@ -1,0 +1,5558 @@
+[
+  {
+    "conditions": {},
+    "locator": "Maximum Ratings",
+    "max_value": 1000.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "v_rrm",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N4007:88503",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 1000.0,
+    "variant_keys": [
+      "1N4007-DO41-VISHAY"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 75.0,
+      "test_conditions": "0.375 in (9.5 mm) lead length"
+    },
+    "locator": "Maximum Ratings",
+    "max_value": 1.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "i_f_av",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N4007:88503",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 1.0,
+    "variant_keys": [
+      "1N4007-DO41-VISHAY"
+    ]
+  },
+  {
+    "conditions": {
+      "pulse_duration_s": 0.0083,
+      "test_conditions": "8.3 ms single half-sine wave"
+    },
+    "locator": "Maximum Ratings",
+    "max_value": 30.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "i_fsm",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N4007:88503",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 30.0,
+    "variant_keys": [
+      "1N4007-DO41-VISHAY"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "IF = 1.0 A"
+    },
+    "locator": "Electrical Characteristics",
+    "max_value": 1.1,
+    "method": "manual",
+    "min_value": null,
+    "page": 2,
+    "quantity_id": "vf",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N4007:88503",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 1.1,
+    "variant_keys": [
+      "1N4007-DO41-VISHAY"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Maximum Ratings",
+    "max_value": 150.0,
+    "method": "manual",
+    "min_value": -50.0,
+    "page": 1,
+    "quantity_id": "t_j_max",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N4007:88503",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 150.0,
+    "variant_keys": [
+      "1N4007-DO41-VISHAY"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "PCB mount, 0.375 in (9.5 mm) lead length"
+    },
+    "locator": "Thermal Characteristics",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 2,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N4007:88503",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 50.0,
+    "variant_keys": [
+      "1N4007-DO41-VISHAY"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "Tamb = 25 \u00b0C unless otherwise specified"
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "v_rrm",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N4148:REV1.6",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 100.0,
+    "variant_keys": [
+      "1N4148-DO35"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "Tamb = 25 \u00b0C unless otherwise specified"
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "vr",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N4148:REV1.6",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 75.0,
+    "variant_keys": [
+      "1N4148-DO35"
+    ]
+  },
+  {
+    "conditions": {
+      "pulse_duration_s": 1e-06,
+      "t_ambient_c": 25.0,
+      "test_conditions": "tp = 1 \u00b5s"
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "i_fsm",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N4148:REV1.6",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 2.0,
+    "variant_keys": [
+      "1N4148-DO35"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "Tamb = 25 \u00b0C unless otherwise specified"
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "ifrm",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N4148:REV1.6",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.5,
+    "variant_keys": [
+      "1N4148-DO35"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "Tamb = 25 \u00b0C unless otherwise specified"
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "if_cont",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N4148:REV1.6",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.3,
+    "variant_keys": [
+      "1N4148-DO35"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "VR = 0"
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "i_f_av",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N4148:REV1.6",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.15,
+    "variant_keys": [
+      "1N4148-DO35"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "t_lead_c": 45.0,
+      "test_conditions": "Lead length l = 4 mm; lead temperature TL = 45 \u00b0C"
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "p_diss",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N4148:REV1.6",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.44,
+    "variant_keys": [
+      "1N4148-DO35"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "t_lead_c": 25.0,
+      "test_conditions": "Lead length l = 4 mm; lead temperature TL \u2264 25 \u00b0C"
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "p_diss",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N4148:REV1.6",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.5,
+    "variant_keys": [
+      "1N4148-DO35"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "Lead length l = 4 mm; TL held constant"
+    },
+    "locator": "Thermal Characteristics",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N4148:REV1.6",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 350.0,
+    "variant_keys": [
+      "1N4148-DO35"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Thermal Characteristics",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "t_j_max",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N4148:REV1.6",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 175.0,
+    "variant_keys": [
+      "1N4148-DO35"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Thermal Characteristics",
+    "max_value": 150.0,
+    "method": "manual",
+    "min_value": -65.0,
+    "page": 1,
+    "quantity_id": "tstg",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N4148:REV1.6",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "1N4148-DO35"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "v_rrm",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N5817_1N5819:88525",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 40.0,
+    "variant_keys": [
+      "1N5819-DO41-VISHAY"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "vrms",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N5817_1N5819:88525",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 28.0,
+    "variant_keys": [
+      "1N5819-DO41-VISHAY"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "vdc_block",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N5817_1N5819:88525",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 40.0,
+    "variant_keys": [
+      "1N5819-DO41-VISHAY"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "vrsm",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N5817_1N5819:88525",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 48.0,
+    "variant_keys": [
+      "1N5819-DO41-VISHAY"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "t_lead_c": 90.0,
+      "test_conditions": "0.375 in (9.5 mm) lead length; lead temperature TL = 90 \u00b0C"
+    },
+    "locator": "Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "i_f_av",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N5817_1N5819:88525",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 1.0,
+    "variant_keys": [
+      "1N5819-DO41-VISHAY"
+    ]
+  },
+  {
+    "conditions": {
+      "pulse_duration_s": 0.0083,
+      "t_ambient_c": 25.0,
+      "test_conditions": "8.3 ms single half-sine wave, superimposed on rated load"
+    },
+    "locator": "Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "i_fsm",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N5817_1N5819:88525",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 25.0,
+    "variant_keys": [
+      "1N5819-DO41-VISHAY"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Maximum Ratings",
+    "max_value": 125.0,
+    "method": "manual",
+    "min_value": -65.0,
+    "page": 1,
+    "quantity_id": "t_stg",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N5817_1N5819:88525",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "1N5819-DO41-VISHAY"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "Vertical PCB mounted; 0.375 in (9.5 mm) lead length; 1.5 in x 1.5 in (38 mm x 38 mm) copper pads"
+    },
+    "locator": "Thermal Characteristics",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 2,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N5817_1N5819:88525",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 50.0,
+    "variant_keys": [
+      "1N5819-DO41-VISHAY"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "Vertical PCB mounted; 0.375 in (9.5 mm) lead length; 1.5 in x 1.5 in (38 mm x 38 mm) copper pads"
+    },
+    "locator": "Thermal Characteristics",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 2,
+    "quantity_id": "rth_jl",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:VISHAY:1N5817_1N5819:88525",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 15.0,
+    "variant_keys": [
+      "1N5819-DO41-VISHAY"
+    ]
+  },
+  {
+    "conditions": {
+      "t_case_c": 25.0,
+      "test_conditions": "Base open"
+    },
+    "locator": "Maximum Ratings",
+    "max_value": 60.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "v_ceo",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:2N3055:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 60.0,
+    "variant_keys": [
+      "2N3055-TO204AA-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_case_c": 25.0,
+      "test_conditions": "Emitter open"
+    },
+    "locator": "Maximum Ratings",
+    "max_value": 100.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "v_cbo",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:2N3055:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 100.0,
+    "variant_keys": [
+      "2N3055-TO204AA-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_case_c": 25.0
+    },
+    "locator": "Maximum Ratings",
+    "max_value": 15.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "i_c",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:2N3055:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 15.0,
+    "variant_keys": [
+      "2N3055-TO204AA-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_case_c": 25.0,
+      "test_conditions": "Tc = 25 C, derate 0.657 W/C"
+    },
+    "locator": "Maximum Ratings",
+    "max_value": 115.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "p_diss",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:2N3055:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 115.0,
+    "variant_keys": [
+      "2N3055-TO204AA-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Thermal Characteristics",
+    "max_value": 1.52,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "r_theta_jc",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:2N3055:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 1.52,
+    "variant_keys": [
+      "2N3055-TO204AA-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Maximum Ratings",
+    "max_value": 200.0,
+    "method": "manual",
+    "min_value": -65.0,
+    "page": 1,
+    "quantity_id": "t_j_max",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:2N3055:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 200.0,
+    "variant_keys": [
+      "2N3055-TO204AA-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "TA = 25 \u00b0C"
+    },
+    "locator": "Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "v_ceo",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:2N3904:REV3",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 40.0,
+    "variant_keys": [
+      "2N3904-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "TA = 25 \u00b0C"
+    },
+    "locator": "Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "v_cbo",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:2N3904:REV3",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 60.0,
+    "variant_keys": [
+      "2N3904-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "TA = 25 \u00b0C"
+    },
+    "locator": "Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "v_ebo",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:2N3904:REV3",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 6.0,
+    "variant_keys": [
+      "2N3904-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "Steady-state maximum rating; TA = 25 \u00b0C"
+    },
+    "locator": "Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "i_c",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:2N3904:REV3",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.2,
+    "variant_keys": [
+      "2N3904-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Maximum Ratings",
+    "max_value": 150.0,
+    "method": "manual",
+    "min_value": -55.0,
+    "page": 1,
+    "quantity_id": "t_j_range",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:2N3904:REV3",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "2N3904-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Maximum Ratings",
+    "max_value": 150.0,
+    "method": "manual",
+    "min_value": -55.0,
+    "page": 1,
+    "quantity_id": "t_stg",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:2N3904:REV3",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "2N3904-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "TA = 25 \u00b0C"
+    },
+    "locator": "Thermal Characteristics",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "p_diss",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:2N3904:REV3",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.625,
+    "variant_keys": [
+      "2N3904-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "Derate above TA = 25 \u00b0C"
+    },
+    "locator": "Thermal Characteristics",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "p_derate",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:2N3904:REV3",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.005,
+    "variant_keys": [
+      "2N3904-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Thermal Characteristics",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "r_theta_jc",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:2N3904:REV3",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 83.3,
+    "variant_keys": [
+      "2N3904-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Thermal Characteristics",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:2N3904:REV3",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 200.0,
+    "variant_keys": [
+      "2N3904-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": 7.0,
+    "method": "manual",
+    "min_value": -0.5,
+    "page": 3,
+    "quantity_id": "v_cc",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "74HC00-SO14"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": 7.0,
+    "method": "manual",
+    "min_value": -0.5,
+    "page": 3,
+    "quantity_id": "v_in",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "74HC00-SO14"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "Absolute maximum; VO between -0.5 V and VCC + 0.5 V"
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 3,
+    "quantity_id": "i_out",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.025,
+    "variant_keys": [
+      "74HC00-SO14"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 3,
+    "quantity_id": "icc_cont_abs",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.05,
+    "variant_keys": [
+      "74HC00-SO14"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 3,
+    "quantity_id": "ignd_cont_abs",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": -0.05,
+    "variant_keys": [
+      "74HC00-SO14"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": 150.0,
+    "method": "manual",
+    "min_value": -40.0,
+    "page": 3,
+    "quantity_id": "t_j_abs_range",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "74HC00-SO14"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": 150.0,
+    "method": "manual",
+    "min_value": -65.0,
+    "page": 3,
+    "quantity_id": "t_stg",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "74HC00-SO14"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 3,
+    "quantity_id": "p_diss",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.5,
+    "variant_keys": [
+      "74HC00-SO14"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Recommended Operating Conditions",
+    "max_value": 6.0,
+    "method": "manual",
+    "min_value": 2.0,
+    "page": 3,
+    "quantity_id": "v_cc_rec",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "74HC00-SO14"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Recommended Operating Conditions",
+    "max_value": 125.0,
+    "method": "manual",
+    "min_value": -40.0,
+    "page": 3,
+    "quantity_id": "t_ambient_rec",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "74HC00-SO14"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "VCC = 4.5 V; feature statement says sinks or sources 4 mA"
+    },
+    "locator": "Features",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "ioh_feature",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.004,
+    "variant_keys": [
+      "74HC00-SO14"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": 7.0,
+    "method": "manual",
+    "min_value": -0.5,
+    "page": 3,
+    "quantity_id": "v_cc",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "74HC00-TSSOP14"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": 7.0,
+    "method": "manual",
+    "min_value": -0.5,
+    "page": 3,
+    "quantity_id": "v_in",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "74HC00-TSSOP14"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "Absolute maximum; VO between -0.5 V and VCC + 0.5 V"
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 3,
+    "quantity_id": "i_out",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.025,
+    "variant_keys": [
+      "74HC00-TSSOP14"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 3,
+    "quantity_id": "icc_cont_abs",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.05,
+    "variant_keys": [
+      "74HC00-TSSOP14"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 3,
+    "quantity_id": "ignd_cont_abs",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": -0.05,
+    "variant_keys": [
+      "74HC00-TSSOP14"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": 150.0,
+    "method": "manual",
+    "min_value": -40.0,
+    "page": 3,
+    "quantity_id": "t_j_abs_range",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "74HC00-TSSOP14"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": 150.0,
+    "method": "manual",
+    "min_value": -65.0,
+    "page": 3,
+    "quantity_id": "t_stg",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "74HC00-TSSOP14"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 3,
+    "quantity_id": "p_diss",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.5,
+    "variant_keys": [
+      "74HC00-TSSOP14"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Recommended Operating Conditions",
+    "max_value": 6.0,
+    "method": "manual",
+    "min_value": 2.0,
+    "page": 3,
+    "quantity_id": "v_cc_rec",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "74HC00-TSSOP14"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Recommended Operating Conditions",
+    "max_value": 125.0,
+    "method": "manual",
+    "min_value": -40.0,
+    "page": 3,
+    "quantity_id": "t_ambient_rec",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "74HC00-TSSOP14"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "VCC = 4.5 V; feature statement says sinks or sources 4 mA"
+    },
+    "locator": "Features",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "ioh_feature",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.004,
+    "variant_keys": [
+      "74HC00-TSSOP14"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Absolute Maximum Ratings",
+    "max_value": 15.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 2,
+    "quantity_id": "v_in",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:AMS:AMS1117:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 15.0,
+    "variant_keys": [
+      "AMS1117-3.3-SOT223"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Features",
+    "max_value": 1.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "i_out",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:AMS:AMS1117:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 1.0,
+    "variant_keys": [
+      "AMS1117-3.3-SOT223"
+    ]
+  },
+  {
+    "conditions": {
+      "t_junction_c": 25.0,
+      "test_conditions": "IOUT = 1.0 A"
+    },
+    "locator": "Electrical Characteristics",
+    "max_value": 1.3,
+    "method": "manual",
+    "min_value": null,
+    "page": 2,
+    "quantity_id": "v_dropout",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:AMS:AMS1117:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 1.3,
+    "variant_keys": [
+      "AMS1117-3.3-SOT223"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "SOT-223 minimum copper footprint"
+    },
+    "locator": "Thermal Resistance",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 2,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:AMS:AMS1117:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 90.0,
+    "variant_keys": [
+      "AMS1117-3.3-SOT223"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "SOT-223 tab"
+    },
+    "locator": "Thermal Resistance",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 2,
+    "quantity_id": "r_theta_jc",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:AMS:AMS1117:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 15.0,
+    "variant_keys": [
+      "AMS1117-3.3-SOT223"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Operating Range",
+    "max_value": 125.0,
+    "method": "manual",
+    "min_value": -40.0,
+    "page": 2,
+    "quantity_id": "t_j_max",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:AMS:AMS1117:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 125.0,
+    "variant_keys": [
+      "AMS1117-3.3-SOT223"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Features / Operating voltage",
+    "max_value": 5.5,
+    "method": "manual",
+    "min_value": 2.7,
+    "page": 1,
+    "quantity_id": "vdd_operating_range",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:MICROCHIP:ATMEGA328P:AUTO7810D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "ATMEGA328P-AUTO-TQFP32"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Features / Temperature range",
+    "max_value": 125.0,
+    "method": "manual",
+    "min_value": -40.0,
+    "page": 1,
+    "quantity_id": "t_ambient",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:MICROCHIP:ATMEGA328P:AUTO7810D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "ATMEGA328P-AUTO-TQFP32"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "VDD = 2.7 to 5.5 V; automotive temperature range"
+    },
+    "locator": "Speed grade",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "fclk_max_lowvdd",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:MICROCHIP:ATMEGA328P:AUTO7810D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 8.0,
+    "variant_keys": [
+      "ATMEGA328P-AUTO-TQFP32"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "VDD = 4.5 to 5.5 V; automotive temperature range"
+    },
+    "locator": "Speed grade",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "fclk_max_highvdd",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:MICROCHIP:ATMEGA328P:AUTO7810D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 16.0,
+    "variant_keys": [
+      "ATMEGA328P-AUTO-TQFP32"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "V = 3 V; f = 4 MHz"
+    },
+    "locator": "Low power consumption",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "idd_active_typ",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:MICROCHIP:ATMEGA328P:AUTO7810D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.0015,
+    "variant_keys": [
+      "ATMEGA328P-AUTO-TQFP32"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "V = 3 V"
+    },
+    "locator": "Low power consumption",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "idd_powerdown_typ",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:MICROCHIP:ATMEGA328P:AUTO7810D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 1e-06,
+    "variant_keys": [
+      "ATMEGA328P-AUTO-TQFP32"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "v_cbo",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:BC546_BC550:REV6",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 50.0,
+    "variant_keys": [
+      "BC547B-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "v_ceo",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:BC546_BC550:REV6",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 45.0,
+    "variant_keys": [
+      "BC547B-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "v_ebo",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:BC546_BC550:REV6",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 6.0,
+    "variant_keys": [
+      "BC547B-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "ic_dc_abs",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:BC546_BC550:REV6",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.1,
+    "variant_keys": [
+      "BC547B-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "pc_abs",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:BC546_BC550:REV6",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.5,
+    "variant_keys": [
+      "BC547B-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "t_j_max",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:BC546_BC550:REV6",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 150.0,
+    "variant_keys": [
+      "BC547B-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Absolute Maximum Ratings",
+    "max_value": 150.0,
+    "method": "manual",
+    "min_value": -65.0,
+    "page": 1,
+    "quantity_id": "t_stg",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:BC546_BC550:REV6",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "BC547B-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "25 \u00b0C \u2264 Tj \u2264 175 \u00b0C"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 2,
+    "quantity_id": "vds_max",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:NEXPERIA:BUK9M24-60E:DS_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 60.0,
+    "variant_keys": [
+      "BUK9M24-60E-LFPAK33"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Tj \u2264 175 \u00b0C"
+    },
+    "locator": null,
+    "max_value": 10.0,
+    "method": "manual",
+    "min_value": -10.0,
+    "page": 2,
+    "quantity_id": "vgs_dc_range",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:NEXPERIA:BUK9M24-60E:DS_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "BUK9M24-60E-LFPAK33"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Pulsed; Tj \u2264 175 \u00b0C; datasheet footnotes [1][2]; no numeric pulse width specified"
+    },
+    "locator": null,
+    "max_value": 15.0,
+    "method": "manual",
+    "min_value": -15.0,
+    "page": 2,
+    "quantity_id": "vgs_pulse_range",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:NEXPERIA:BUK9M24-60E:DS_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "BUK9M24-60E-LFPAK33"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Tmb = 25 \u00b0C; Fig. 1"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 2,
+    "quantity_id": "ptot_max",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:NEXPERIA:BUK9M24-60E:DS_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 55.0,
+    "variant_keys": [
+      "BUK9M24-60E-LFPAK33"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "VGS = 5 V; Tmb = 25 \u00b0C; Fig. 2"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 2,
+    "quantity_id": "id_25c",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:NEXPERIA:BUK9M24-60E:DS_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 32.0,
+    "variant_keys": [
+      "BUK9M24-60E-LFPAK33"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "VGS = 5 V; Tmb = 100 \u00b0C; Fig. 2"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 2,
+    "quantity_id": "id_100c",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:NEXPERIA:BUK9M24-60E:DS_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 22.4,
+    "variant_keys": [
+      "BUK9M24-60E-LFPAK33"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Pulsed; tp \u2264 10 \u00b5s; Tmb = 25 \u00b0C; Fig. 3"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 2,
+    "quantity_id": "idm_pulse",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:NEXPERIA:BUK9M24-60E:DS_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 127.0,
+    "variant_keys": [
+      "BUK9M24-60E-LFPAK33"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Tmb = 25 \u00b0C"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 3,
+    "quantity_id": "is_25c",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:NEXPERIA:BUK9M24-60E:DS_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 32.0,
+    "variant_keys": [
+      "BUK9M24-60E-LFPAK33"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Pulsed; tp \u2264 10 \u00b5s; Tmb = 25 \u00b0C"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 3,
+    "quantity_id": "ism_pulse",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:NEXPERIA:BUK9M24-60E:DS_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 127.0,
+    "variant_keys": [
+      "BUK9M24-60E-LFPAK33"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": null,
+    "max_value": 175.0,
+    "method": "manual",
+    "min_value": -55.0,
+    "page": 3,
+    "quantity_id": "t_j_range",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:NEXPERIA:BUK9M24-60E:DS_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "BUK9M24-60E-LFPAK33"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Rth(j-mb), Fig. 5"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "rth_j_mb_typ",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:NEXPERIA:BUK9M24-60E:DS_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 2.46,
+    "variant_keys": [
+      "BUK9M24-60E-LFPAK33"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Rth(j-mb), Fig. 5"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "rth_j_mb_max",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:NEXPERIA:BUK9M24-60E:DS_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 2.75,
+    "variant_keys": [
+      "BUK9M24-60E-LFPAK33"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": 3.6,
+    "method": "manual",
+    "min_value": -0.3,
+    "page": 26,
+    "quantity_id": "vdd33_abs_range",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ESPRESSIF:ESP32-WROOM-32:V3.8",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "ESP32-WROOM-32-MODULE-38P"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.2 Recommended Operating Conditions",
+    "max_value": 3.6,
+    "method": "manual",
+    "min_value": 3.0,
+    "page": 26,
+    "quantity_id": "vdd33_recommended_range",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:ESPRESSIF:ESP32-WROOM-32:V3.8",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "ESP32-WROOM-32-MODULE-38P"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.2 Recommended Operating Conditions",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 26,
+    "quantity_id": "vdd33_typ",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:ESPRESSIF:ESP32-WROOM-32:V3.8",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 3.3,
+    "variant_keys": [
+      "ESP32-WROOM-32-MODULE-38P"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.2 Recommended Operating Conditions",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 26,
+    "quantity_id": "ivdd_external_supply_capacity_min",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:ESPRESSIF:ESP32-WROOM-32:V3.8",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.5,
+    "variant_keys": [
+      "ESP32-WROOM-32-MODULE-38P"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 26,
+    "quantity_id": "iout_cumulative_abs",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ESPRESSIF:ESP32-WROOM-32:V3.8",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 1.1,
+    "variant_keys": [
+      "ESP32-WROOM-32-MODULE-38P"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.2 Recommended Operating Conditions",
+    "max_value": 85.0,
+    "method": "manual",
+    "min_value": -40.0,
+    "page": 26,
+    "quantity_id": "t_ambient",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:ESPRESSIF:ESP32-WROOM-32:V3.8",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "ESP32-WROOM-32-MODULE-38P"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": 105.0,
+    "method": "manual",
+    "min_value": -40.0,
+    "page": 26,
+    "quantity_id": "t_stg",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:ESPRESSIF:ESP32-WROOM-32:V3.8",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "ESP32-WROOM-32-MODULE-38P"
+    ]
+  },
+  {
+    "conditions": {
+      "t_junction_c": 25.0,
+      "test_conditions": "VGS = 0 V, ID = 250 uA"
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": 100.0,
+    "page": 1,
+    "quantity_id": "v_ds",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRF540NPBF:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 100.0,
+    "variant_keys": [
+      "IRF540NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {
+      "t_case_c": 25.0,
+      "test_conditions": "VGS = 10 V"
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": 33.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "i_d",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRF540NPBF:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 33.0,
+    "variant_keys": [
+      "IRF540NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {
+      "t_case_c": 100.0,
+      "test_conditions": "VGS = 10 V"
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": 23.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "i_d",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRF540NPBF:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 23.0,
+    "variant_keys": [
+      "IRF540NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {
+      "t_junction_c": 25.0,
+      "test_conditions": "VGS = 10 V, ID = 16 A, pulsed"
+    },
+    "locator": "Static Electrical",
+    "max_value": 0.044,
+    "method": "manual",
+    "min_value": null,
+    "page": 2,
+    "quantity_id": "r_ds_on",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRF540NPBF:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.044,
+    "variant_keys": [
+      "IRF540NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {
+      "t_case_c": 25.0,
+      "test_conditions": "Tc = 25 C, linear derating 0.87 W/C"
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": 130.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "p_diss",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRF540NPBF:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 130.0,
+    "variant_keys": [
+      "IRF540NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Thermal Resistance",
+    "max_value": 1.15,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "r_theta_jc",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRF540NPBF:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 1.15,
+    "variant_keys": [
+      "IRF540NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Free air, no heatsink"
+    },
+    "locator": "Thermal Resistance",
+    "max_value": 62.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRF540NPBF:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 62.0,
+    "variant_keys": [
+      "IRF540NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Absolute Maximum Ratings",
+    "max_value": 175.0,
+    "method": "manual",
+    "min_value": -55.0,
+    "page": 1,
+    "quantity_id": "t_j_max",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRF540NPBF:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 175.0,
+    "variant_keys": [
+      "IRF540NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "VGS = 0 V; ID = 250 \u00b5A"
+    },
+    "locator": "Electrical Characteristics",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "v_ds",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRFZ44NPBF:REV2.1_2026",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 55.0,
+    "variant_keys": [
+      "IRFZ44NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {
+      "t_junction_c": 25.0,
+      "test_conditions": "VGS = 10 V; ID = 25 A; TJ = 25 \u00b0C"
+    },
+    "locator": "Electrical Characteristics",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "r_ds_on",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRFZ44NPBF:REV2.1_2026",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.0175,
+    "variant_keys": [
+      "IRFZ44NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {
+      "t_case_c": 25.0,
+      "test_conditions": "VGS = 10 V; TC = 25 \u00b0C"
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "id_cont_tc25",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRFZ44NPBF:REV2.1_2026",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 49.0,
+    "variant_keys": [
+      "IRFZ44NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {
+      "t_case_c": 100.0,
+      "test_conditions": "VGS = 10 V; TC = 100 \u00b0C"
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "id_cont_tc100",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRFZ44NPBF:REV2.1_2026",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 35.0,
+    "variant_keys": [
+      "IRFZ44NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Pulsed-current absolute maximum; datasheet table does not state a single pulse duration for this entry"
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "id_pulsed",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRFZ44NPBF:REV2.1_2026",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 160.0,
+    "variant_keys": [
+      "IRFZ44NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {
+      "t_case_c": 25.0,
+      "test_conditions": "TC = 25 \u00b0C"
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "p_diss",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRFZ44NPBF:REV2.1_2026",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 94.0,
+    "variant_keys": [
+      "IRFZ44NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {
+      "t_case_c": 25.0,
+      "test_conditions": "Above the stated TC reference"
+    },
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "p_derate",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRFZ44NPBF:REV2.1_2026",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.63,
+    "variant_keys": [
+      "IRFZ44NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Absolute Maximum Ratings",
+    "max_value": 20.0,
+    "method": "manual",
+    "min_value": -20.0,
+    "page": 1,
+    "quantity_id": "vgs_range",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRFZ44NPBF:REV2.1_2026",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "IRFZ44NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "i_ar",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRFZ44NPBF:REV2.1_2026",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 25.0,
+    "variant_keys": [
+      "IRFZ44NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "e_ar",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRFZ44NPBF:REV2.1_2026",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.0094,
+    "variant_keys": [
+      "IRFZ44NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Absolute Maximum Ratings",
+    "max_value": 175.0,
+    "method": "manual",
+    "min_value": -55.0,
+    "page": 1,
+    "quantity_id": "t_stg",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRFZ44NPBF:REV2.1_2026",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "IRFZ44NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Flat, greased surface"
+    },
+    "locator": "Thermal Resistance",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "rth_cs",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRFZ44NPBF:REV2.1_2026",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.5,
+    "variant_keys": [
+      "IRFZ44NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TO-220AB"
+    },
+    "locator": "Thermal Resistance",
+    "max_value": 1.5,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "r_theta_jc",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRFZ44NPBF:REV2.1_2026",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 1.5,
+    "variant_keys": [
+      "IRFZ44NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Free air, no heatsink"
+    },
+    "locator": "Thermal Resistance",
+    "max_value": 62.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:INFINEON:IRFZ44NPBF:REV2.1_2026",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 62.0,
+    "variant_keys": [
+      "IRFZ44NPBF-TO220AB"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Absolute Maximum Ratings",
+    "max_value": 35.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "v_in",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ST:L7805CV:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 35.0,
+    "variant_keys": [
+      "L7805CV-TO220-ST"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Internally limited"
+    },
+    "locator": "Electrical Characteristics",
+    "max_value": 1.5,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "i_out",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:ST:L7805CV:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 1.5,
+    "variant_keys": [
+      "L7805CV-TO220-ST"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TO-220"
+    },
+    "locator": "Thermal Data",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jc",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:ST:L7805CV:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 5.0,
+    "variant_keys": [
+      "L7805CV-TO220-ST"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TO-220, no heatsink"
+    },
+    "locator": "Thermal Data",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:ST:L7805CV:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 50.0,
+    "variant_keys": [
+      "L7805CV-TO220-ST"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Standard C grade"
+    },
+    "locator": "Operating Range",
+    "max_value": 125.0,
+    "method": "manual",
+    "min_value": 0.0,
+    "page": 4,
+    "quantity_id": "t_j_max",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:ST:L7805CV:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 125.0,
+    "variant_keys": [
+      "L7805CV-TO220-ST"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Absolute Maximum Ratings",
+    "max_value": 40.0,
+    "method": "manual",
+    "min_value": 3.0,
+    "page": 4,
+    "quantity_id": "vi_vo_diff_max",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM317:SLVS044Z",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 40.0,
+    "variant_keys": [
+      "LM317T-KCS-TO220-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Recommended Operating",
+    "max_value": 1.5,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "i_out",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM317:SLVS044Z",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 1.5,
+    "variant_keys": [
+      "LM317T-KCS-TO220-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Absolute Maximum Ratings",
+    "max_value": 150.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "t_j_max",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM317:SLVS044Z",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 150.0,
+    "variant_keys": [
+      "LM317T-KCS-TO220-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "KCS TO-220 JEDEC"
+    },
+    "locator": "Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM317:SLVS044Z",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 23.5,
+    "variant_keys": [
+      "LM317T-KCS-TO220-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "KCS TO-220"
+    },
+    "locator": "Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jc_top",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM317:SLVS044Z",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 15.9,
+    "variant_keys": [
+      "LM317T-KCS-TO220-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "KCS TO-220 mounting tab"
+    },
+    "locator": "Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "rth_jc_bot",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM317:SLVS044Z",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.1,
+    "variant_keys": [
+      "LM317T-KCS-TO220-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code DGK; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 181.4,
+    "variant_keys": [
+      "LM358DGKR-VSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code DGK; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jc_top",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 69.4,
+    "variant_keys": [
+      "LM358DGKR-VSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code DGK; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 102.9,
+    "variant_keys": [
+      "LM358DGKR-VSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code DGK; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jt",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 11.8,
+    "variant_keys": [
+      "LM358DGKR-VSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code DGK; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 101.2,
+    "variant_keys": [
+      "LM358DGKR-VSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code D; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 124.7,
+    "variant_keys": [
+      "LM358DR-SOIC8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code D; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jc_top",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 66.9,
+    "variant_keys": [
+      "LM358DR-SOIC8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code D; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 67.9,
+    "variant_keys": [
+      "LM358DR-SOIC8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code D; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jt",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 19.2,
+    "variant_keys": [
+      "LM358DR-SOIC8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code D; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 67.2,
+    "variant_keys": [
+      "LM358DR-SOIC8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "vs_abs_max",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 32.0,
+    "variant_keys": [
+      "LM358P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": 32.0,
+    "method": "manual",
+    "min_value": -32.0,
+    "page": 4,
+    "quantity_id": "vid_abs_range",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "LM358P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": 32.0,
+    "method": "manual",
+    "min_value": -0.3,
+    "page": 4,
+    "quantity_id": "v_in",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "LM358P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": 70.0,
+    "method": "manual",
+    "min_value": 0.0,
+    "page": 4,
+    "quantity_id": "ta_abs_range",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "LM358P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "t_j_max",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 150.0,
+    "variant_keys": [
+      "LM358P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": 150.0,
+    "method": "manual",
+    "min_value": -65.0,
+    "page": 4,
+    "quantity_id": "t_stg",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "LM358P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.3 Recommended Operating Conditions",
+    "max_value": 30.0,
+    "method": "manual",
+    "min_value": 3.0,
+    "page": 5,
+    "quantity_id": "vs_recommended_range",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "LM358P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.3 Recommended Operating Conditions",
+    "max_value": 70.0,
+    "method": "manual",
+    "min_value": 0.0,
+    "page": 5,
+    "quantity_id": "t_ambient_rec",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "LM358P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; P package, 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 80.9,
+    "variant_keys": [
+      "LM358P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; P package, 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jc_top",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 70.4,
+    "variant_keys": [
+      "LM358P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; P package, 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 57.4,
+    "variant_keys": [
+      "LM358P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; P package, 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jt",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 40.0,
+    "variant_keys": [
+      "LM358P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; P package, 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 56.9,
+    "variant_keys": [
+      "LM358P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code PS; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 116.9,
+    "variant_keys": [
+      "LM358PSR-SO8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code PS; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jc_top",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 62.5,
+    "variant_keys": [
+      "LM358PSR-SO8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code PS; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 68.6,
+    "variant_keys": [
+      "LM358PSR-SO8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code PS; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jt",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 21.9,
+    "variant_keys": [
+      "LM358PSR-SO8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code PS; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 67.6,
+    "variant_keys": [
+      "LM358PSR-SO8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code PW; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 171.7,
+    "variant_keys": [
+      "LM358PWR-TSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code PW; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jc_top",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 68.8,
+    "variant_keys": [
+      "LM358PWR-TSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code PW; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 99.2,
+    "variant_keys": [
+      "LM358PWR-TSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code PW; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jt",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 11.5,
+    "variant_keys": [
+      "LM358PWR-TSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI package thermal metric; package code PW; see Table 5.4; not a universal junction-to-ambient constant"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 97.9,
+    "variant_keys": [
+      "LM358PWR-TSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Package-specific absolute maximum rating; SOIC-8"
+    },
+    "locator": "6.1 Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "p_diss",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 1.18,
+    "variant_keys": [
+      "LM555CM-SOIC8"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Basis for derating above 25 \u00b0C"
+    },
+    "locator": "6.1 footnote 3",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "tj_max_derating_basis",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 150.0,
+    "variant_keys": [
+      "LM555CM-SOIC8"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "8-pin SOIC-8 package; board/test conditions per TI thermal metric guidance"
+    },
+    "locator": "6.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 170.0,
+    "variant_keys": [
+      "LM555CM-SOIC8"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "6.3 Recommended Operating Conditions",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "v_cc_rec",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 18.0,
+    "variant_keys": [
+      "LM555CM-SOIC8"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "6.3 Recommended Operating Conditions",
+    "max_value": 70.0,
+    "method": "manual",
+    "min_value": 0.0,
+    "page": 4,
+    "quantity_id": "t_ambient",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "LM555CM-SOIC8"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "6.3 Recommended Operating Conditions",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "t_j_rec_max",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 70.0,
+    "variant_keys": [
+      "LM555CM-SOIC8"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "6.1 Absolute Maximum Ratings",
+    "max_value": 150.0,
+    "method": "manual",
+    "min_value": -65.0,
+    "page": 4,
+    "quantity_id": "t_stg",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "LM555CM-SOIC8"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Package-specific absolute maximum rating; VSSOP"
+    },
+    "locator": "6.1 Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "p_diss",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.613,
+    "variant_keys": [
+      "LM555CMM-VSSOP8"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Basis for derating above 25 \u00b0C"
+    },
+    "locator": "6.1 footnote 3",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "tj_max_derating_basis",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 150.0,
+    "variant_keys": [
+      "LM555CMM-VSSOP8"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "8-pin VSSOP package; board/test conditions per TI thermal metric guidance"
+    },
+    "locator": "6.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 204.0,
+    "variant_keys": [
+      "LM555CMM-VSSOP8"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "6.3 Recommended Operating Conditions",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "v_cc_rec",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 18.0,
+    "variant_keys": [
+      "LM555CMM-VSSOP8"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "6.3 Recommended Operating Conditions",
+    "max_value": 70.0,
+    "method": "manual",
+    "min_value": 0.0,
+    "page": 4,
+    "quantity_id": "t_ambient",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "LM555CMM-VSSOP8"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "6.3 Recommended Operating Conditions",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "t_j_rec_max",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 70.0,
+    "variant_keys": [
+      "LM555CMM-VSSOP8"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "6.1 Absolute Maximum Ratings",
+    "max_value": 150.0,
+    "method": "manual",
+    "min_value": -65.0,
+    "page": 4,
+    "quantity_id": "t_stg",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "LM555CMM-VSSOP8"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Package-specific absolute maximum rating; PDIP"
+    },
+    "locator": "6.1 Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "p_diss",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 1.18,
+    "variant_keys": [
+      "LM555CN-PDIP8"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Basis for derating above 25 \u00b0C"
+    },
+    "locator": "6.1 footnote 3",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "tj_max_derating_basis",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 150.0,
+    "variant_keys": [
+      "LM555CN-PDIP8"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "8-pin PDIP package; board/test conditions per TI thermal metric guidance"
+    },
+    "locator": "6.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 106.0,
+    "variant_keys": [
+      "LM555CN-PDIP8"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "6.3 Recommended Operating Conditions",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "v_cc_rec",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 18.0,
+    "variant_keys": [
+      "LM555CN-PDIP8"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "6.3 Recommended Operating Conditions",
+    "max_value": 70.0,
+    "method": "manual",
+    "min_value": 0.0,
+    "page": 4,
+    "quantity_id": "t_ambient",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "LM555CN-PDIP8"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "6.3 Recommended Operating Conditions",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "t_j_rec_max",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 70.0,
+    "variant_keys": [
+      "LM555CN-PDIP8"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "6.1 Absolute Maximum Ratings",
+    "max_value": 150.0,
+    "method": "manual",
+    "min_value": -65.0,
+    "page": 4,
+    "quantity_id": "t_stg",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "LM555CN-PDIP8"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "v_cc",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 18.0,
+    "variant_keys": [
+      "NE555P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "i_out_source",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.225,
+    "variant_keys": [
+      "NE555P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "i_out_sink",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.225,
+    "variant_keys": [
+      "NE555P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "t_j_max",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 150.0,
+    "variant_keys": [
+      "NE555P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": 150.0,
+    "method": "manual",
+    "min_value": -65.0,
+    "page": 4,
+    "quantity_id": "t_stg",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "NE555P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.3 Recommended Operating Conditions",
+    "max_value": 16.0,
+    "method": "manual",
+    "min_value": 4.5,
+    "page": 4,
+    "quantity_id": "v_cc_rec",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "NE555P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.3 Recommended Operating Conditions",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "i_out_rec",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.2,
+    "variant_keys": [
+      "NE555P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.3 Recommended Operating Conditions",
+    "max_value": 70.0,
+    "method": "manual",
+    "min_value": 0.0,
+    "page": 4,
+    "quantity_id": "t_ambient_rec",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "NE555P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; P (PDIP-8); 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 98.5,
+    "variant_keys": [
+      "NE555P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; P (PDIP-8); 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jc_top",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 77.8,
+    "variant_keys": [
+      "NE555P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; P (PDIP-8); 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 61.0,
+    "variant_keys": [
+      "NE555P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; P (PDIP-8); 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jt",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 43.9,
+    "variant_keys": [
+      "NE555P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; P (PDIP-8); 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 60.3,
+    "variant_keys": [
+      "NE555P-PDIP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "v_cc",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 18.0,
+    "variant_keys": [
+      "NE555PSR-SO8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "i_out_source",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.225,
+    "variant_keys": [
+      "NE555PSR-SO8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "i_out_sink",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.225,
+    "variant_keys": [
+      "NE555PSR-SO8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "t_j_max",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 150.0,
+    "variant_keys": [
+      "NE555PSR-SO8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": 150.0,
+    "method": "manual",
+    "min_value": -65.0,
+    "page": 4,
+    "quantity_id": "t_stg",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "NE555PSR-SO8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.3 Recommended Operating Conditions",
+    "max_value": 16.0,
+    "method": "manual",
+    "min_value": 4.5,
+    "page": 4,
+    "quantity_id": "v_cc_rec",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "NE555PSR-SO8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.3 Recommended Operating Conditions",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "i_out_rec",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.2,
+    "variant_keys": [
+      "NE555PSR-SO8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.3 Recommended Operating Conditions",
+    "max_value": 70.0,
+    "method": "manual",
+    "min_value": 0.0,
+    "page": 4,
+    "quantity_id": "t_ambient_rec",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "NE555PSR-SO8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; PS (SO-8); 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 124.5,
+    "variant_keys": [
+      "NE555PSR-SO8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; PS (SO-8); 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jc_top",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 61.2,
+    "variant_keys": [
+      "NE555PSR-SO8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; PS (SO-8); 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 79.3,
+    "variant_keys": [
+      "NE555PSR-SO8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; PS (SO-8); 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jt",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 16.5,
+    "variant_keys": [
+      "NE555PSR-SO8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; PS (SO-8); 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 77.8,
+    "variant_keys": [
+      "NE555PSR-SO8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "v_cc",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 18.0,
+    "variant_keys": [
+      "NE555PWR-TSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "i_out_source",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.225,
+    "variant_keys": [
+      "NE555PWR-TSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "i_out_sink",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.225,
+    "variant_keys": [
+      "NE555PWR-TSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "t_j_max",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 150.0,
+    "variant_keys": [
+      "NE555PWR-TSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.1 Absolute Maximum Ratings",
+    "max_value": 150.0,
+    "method": "manual",
+    "min_value": -65.0,
+    "page": 4,
+    "quantity_id": "t_stg",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "NE555PWR-TSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.3 Recommended Operating Conditions",
+    "max_value": 16.0,
+    "method": "manual",
+    "min_value": 4.5,
+    "page": 4,
+    "quantity_id": "v_cc_rec",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "NE555PWR-TSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.3 Recommended Operating Conditions",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 4,
+    "quantity_id": "i_out_rec",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.2,
+    "variant_keys": [
+      "NE555PWR-TSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "5.3 Recommended Operating Conditions",
+    "max_value": 70.0,
+    "method": "manual",
+    "min_value": 0.0,
+    "page": 4,
+    "quantity_id": "t_ambient_rec",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "NE555PWR-TSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; PW (TSSOP-8); 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 164.2,
+    "variant_keys": [
+      "NE555PWR-TSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; PW (TSSOP-8); 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jc_top",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 70.5,
+    "variant_keys": [
+      "NE555PWR-TSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; PW (TSSOP-8); 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 104.8,
+    "variant_keys": [
+      "NE555PWR-TSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; PW (TSSOP-8); 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jt",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 8.2,
+    "variant_keys": [
+      "NE555PWR-TSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI thermal information table; PW (TSSOP-8); 8 pins"
+    },
+    "locator": "5.4 Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 103.1,
+    "variant_keys": [
+      "NE555PWR-TSSOP8-TI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "vces_max",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:NGTG35N65FL2WG:REV1_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 650.0,
+    "variant_keys": [
+      "NGTG35N65FL2WG-TO247"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TC = 25 \u00b0C"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "ic_tc25",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:NGTG35N65FL2WG:REV1_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 70.0,
+    "variant_keys": [
+      "NGTG35N65FL2WG-TO247"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TC = 100 \u00b0C"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "ic_tc100",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:NGTG35N65FL2WG:REV1_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 35.0,
+    "variant_keys": [
+      "NGTG35N65FL2WG-TO247"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Pulse duration limited by Tjmax; datasheet does not specify a numerical pulse duration"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "icm_pulsed",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:NGTG35N65FL2WG:REV1_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 120.0,
+    "variant_keys": [
+      "NGTG35N65FL2WG-TO247"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": null,
+    "max_value": 20.0,
+    "method": "manual",
+    "min_value": -20.0,
+    "page": 1,
+    "quantity_id": "vge_dc_range",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:NGTG35N65FL2WG:REV1_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "NGTG35N65FL2WG-TO247"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "tpulse = 5 \u00b5s; D < 0.10"
+    },
+    "locator": null,
+    "max_value": 30.0,
+    "method": "manual",
+    "min_value": -30.0,
+    "page": 1,
+    "quantity_id": "vge_transient_range",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:NGTG35N65FL2WG:REV1_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "NGTG35N65FL2WG-TO247"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TC = 25 \u00b0C"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "pd_tc25",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:NGTG35N65FL2WG:REV1_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 300.0,
+    "variant_keys": [
+      "NGTG35N65FL2WG-TO247"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TC = 100 \u00b0C"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "pd_tc100",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:NGTG35N65FL2WG:REV1_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 150.0,
+    "variant_keys": [
+      "NGTG35N65FL2WG-TO247"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": null,
+    "max_value": 175.0,
+    "method": "manual",
+    "min_value": -55.0,
+    "page": 1,
+    "quantity_id": "t_j_range",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:NGTG35N65FL2WG:REV1_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": null,
+    "variant_keys": [
+      "NGTG35N65FL2WG-TO247"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 2,
+    "quantity_id": "r_theta_jc",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:NGTG35N65FL2WG:REV1_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.5,
+    "variant_keys": [
+      "NGTG35N65FL2WG-TO247"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 2,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:NGTG35N65FL2WG:REV1_2016",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 40.0,
+    "variant_keys": [
+      "NGTG35N65FL2WG-TO247"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Maximum Ratings",
+    "max_value": 40.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "v_ceo",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:PN2222A:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 40.0,
+    "variant_keys": [
+      "PN2222A-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Maximum Ratings",
+    "max_value": 75.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "v_cbo",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:PN2222A:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 75.0,
+    "variant_keys": [
+      "PN2222A-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Maximum Ratings",
+    "max_value": 6.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "v_ebo",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:PN2222A:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 6.0,
+    "variant_keys": [
+      "PN2222A-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0
+    },
+    "locator": "Maximum Ratings",
+    "max_value": 0.6,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "i_c",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:PN2222A:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.6,
+    "variant_keys": [
+      "PN2222A-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "Ta = 25 C, derate 5.0 mW/C"
+    },
+    "locator": "Maximum Ratings",
+    "max_value": 0.625,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "p_diss",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:PN2222A:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 0.625,
+    "variant_keys": [
+      "PN2222A-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Thermal Characteristics",
+    "max_value": 200.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:PN2222A:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 200.0,
+    "variant_keys": [
+      "PN2222A-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Thermal Characteristics",
+    "max_value": 83.3,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "r_theta_jc",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:PN2222A:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 83.3,
+    "variant_keys": [
+      "PN2222A-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Maximum Ratings",
+    "max_value": 150.0,
+    "method": "manual",
+    "min_value": -55.0,
+    "page": 1,
+    "quantity_id": "t_j_max",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:PN2222A:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 150.0,
+    "variant_keys": [
+      "PN2222A-TO92-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code D; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jc_top",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 89.0,
+    "variant_keys": [
+      "SN74HC00D-SOIC14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code D; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 89.5,
+    "variant_keys": [
+      "SN74HC00D-SOIC14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code D; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jt",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 45.5,
+    "variant_keys": [
+      "SN74HC00D-SOIC14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code D; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 89.1,
+    "variant_keys": [
+      "SN74HC00D-SOIC14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "SOIC-14 (D)"
+    },
+    "locator": "Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 86.0,
+    "variant_keys": [
+      "SN74HC00D-SOIC14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code DB; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jc_top",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 60.3,
+    "variant_keys": [
+      "SN74HC00DB-SSOP14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code DB; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 55.7,
+    "variant_keys": [
+      "SN74HC00DB-SSOP14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code DB; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jt",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 25.0,
+    "variant_keys": [
+      "SN74HC00DB-SSOP14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code DB; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 55.2,
+    "variant_keys": [
+      "SN74HC00DB-SSOP14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "SSOP-14 (DB)"
+    },
+    "locator": "Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 96.0,
+    "variant_keys": [
+      "SN74HC00DB-SSOP14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code N; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jc_top",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 45.1,
+    "variant_keys": [
+      "SN74HC00N-PDIP14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code N; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 37.3,
+    "variant_keys": [
+      "SN74HC00N-PDIP14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code N; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jt",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 30.3,
+    "variant_keys": [
+      "SN74HC00N-PDIP14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code N; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 37.2,
+    "variant_keys": [
+      "SN74HC00N-PDIP14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "PDIP-14 (N)"
+    },
+    "locator": "Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 80.0,
+    "variant_keys": [
+      "SN74HC00N-PDIP14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code NS; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jc_top",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 48.8,
+    "variant_keys": [
+      "SN74HC00NS-SO14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code NS; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 49.8,
+    "variant_keys": [
+      "SN74HC00NS-SO14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code NS; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jt",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 18.4,
+    "variant_keys": [
+      "SN74HC00NS-SO14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code NS; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 49.5,
+    "variant_keys": [
+      "SN74HC00NS-SO14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "SOP-14 (NS)"
+    },
+    "locator": "Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 76.0,
+    "variant_keys": [
+      "SN74HC00NS-SO14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code PW; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jc_top",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 79.4,
+    "variant_keys": [
+      "SN74HC00PW-TSSOP14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code PW; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 94.7,
+    "variant_keys": [
+      "SN74HC00PW-TSSOP14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code PW; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jt",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 25.2,
+    "variant_keys": [
+      "SN74HC00PW-TSSOP14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TI SN74HC00 package thermal metric; package code PW; Table 6.4"
+    },
+    "locator": null,
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "psi_jb",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 94.1,
+    "variant_keys": [
+      "SN74HC00PW-TSSOP14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "TSSOP-14 (PW)"
+    },
+    "locator": "Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 113.0,
+    "variant_keys": [
+      "SN74HC00PW-TSSOP14-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_junction_c": 25.0,
+      "test_conditions": "IC = 100 mA"
+    },
+    "locator": "Maximum Ratings",
+    "max_value": 60.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "v_ceo",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:TIP120:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 60.0,
+    "variant_keys": [
+      "TIP120-TO220AB-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_case_c": 25.0,
+      "test_conditions": "DC"
+    },
+    "locator": "Maximum Ratings",
+    "max_value": 5.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "i_c",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:TIP120:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 5.0,
+    "variant_keys": [
+      "TIP120-TO220AB-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_case_c": 25.0,
+      "test_conditions": "Pulsed"
+    },
+    "locator": "Maximum Ratings",
+    "max_value": 8.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "ic_peak",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:TIP120:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 8.0,
+    "variant_keys": [
+      "TIP120-TO220AB-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_case_c": 25.0,
+      "test_conditions": "Tc = 25 C"
+    },
+    "locator": "Maximum Ratings",
+    "max_value": 65.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "p_diss",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:TIP120:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 65.0,
+    "variant_keys": [
+      "TIP120-TO220AB-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "Ta = 25 C, free air"
+    },
+    "locator": "Maximum Ratings",
+    "max_value": 2.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "p_diss",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:TIP120:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 2.0,
+    "variant_keys": [
+      "TIP120-TO220AB-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Thermal Characteristics",
+    "max_value": 1.92,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "r_theta_jc",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:TIP120:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 1.92,
+    "variant_keys": [
+      "TIP120-TO220AB-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "Free air"
+    },
+    "locator": "Thermal Characteristics",
+    "max_value": 62.5,
+    "method": "manual",
+    "min_value": null,
+    "page": 1,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:TIP120:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 62.5,
+    "variant_keys": [
+      "TIP120-TO220AB-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {},
+    "locator": "Maximum Ratings",
+    "max_value": 150.0,
+    "method": "manual",
+    "min_value": -65.0,
+    "page": 1,
+    "quantity_id": "t_j_max",
+    "rating_class": "abs_max",
+    "reviewed_by": null,
+    "source_key": "DOC:ONSEMI:TIP120:DS",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 150.0,
+    "variant_keys": [
+      "TIP120-TO220AB-ONSEMI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "\u00b13.5V to \u00b118V"
+    },
+    "locator": "Recommended Operating",
+    "max_value": 36.0,
+    "method": "manual",
+    "min_value": 7.0,
+    "page": 5,
+    "quantity_id": "vcc_range",
+    "rating_class": "recommended",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:TL072:SLOS080",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 36.0,
+    "variant_keys": [
+      "TL072CDR-SOIC8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "Classic TL072"
+    },
+    "locator": "Electrical Characteristics",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 6,
+    "quantity_id": "gbw",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:TL072:SLOS080",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 3000000.0,
+    "variant_keys": [
+      "TL072CDR-SOIC8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "Classic TL072"
+    },
+    "locator": "Electrical Characteristics",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 6,
+    "quantity_id": "slew_rate",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:TL072:SLOS080",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 13.0,
+    "variant_keys": [
+      "TL072CDR-SOIC8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "t_ambient_c": 25.0,
+      "test_conditions": "Classic TL072"
+    },
+    "locator": "Electrical Characteristics",
+    "max_value": 10.0,
+    "method": "manual",
+    "min_value": null,
+    "page": 6,
+    "quantity_id": "vos",
+    "rating_class": "electrical",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:TL072:SLOS080",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 3.0,
+    "variant_keys": [
+      "TL072CDR-SOIC8-TI"
+    ]
+  },
+  {
+    "conditions": {
+      "test_conditions": "SOIC-8 (D), JEDEC multi-layer"
+    },
+    "locator": "Thermal Information",
+    "max_value": null,
+    "method": "manual",
+    "min_value": null,
+    "page": 5,
+    "quantity_id": "r_theta_ja",
+    "rating_class": "thermal",
+    "reviewed_by": null,
+    "source_key": "DOC:TI:TL072:SLOS080",
+    "status": "published",
+    "tier": 2,
+    "typ_value": 129.3,
+    "variant_keys": [
+      "TL072CDR-SOIC8-TI"
+    ]
+  }
+]

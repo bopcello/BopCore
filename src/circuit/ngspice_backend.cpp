@@ -52,6 +52,8 @@ NgspiceBackend::NgspiceBackend() = default;
 NgspiceBackend::~NgspiceBackend() {
   if (hDll_) {
     if (initialized_ && fnCommand_) {
+      initialized_ = false;
+      hasValidNetlist_ = false;
       reinterpret_cast<FnCmd>(fnCommand_)(const_cast<char *>("quit"));
     }
     FreeLibrary(reinterpret_cast<HMODULE>(hDll_));
@@ -109,10 +111,35 @@ int NgspiceBackend::cbSendChar(char *msg, int, void *user) {
 int NgspiceBackend::cbSendStat(char *, int, void *) { return 0; }
 int NgspiceBackend::cbExit(int, bool, bool, int, void *) { return 0; }
 
+bool hasSpiceDeviceLines(const std::vector<std::string> &lines) {
+  for (const auto &ln : lines) {
+    size_t i = 0;
+    while (i < ln.size() && std::isspace(static_cast<unsigned char>(ln[i])))
+      ++i;
+    if (i >= ln.size())
+      continue;
+    char ch = ln[i];
+    if (ch == '*' || ch == '.' || ch == '+')
+      continue;
+    return true;
+  }
+  return false;
+}
+
+bool isValidSpiceName(const std::string &s) {
+  if (s.empty())
+    return false;
+  for (unsigned char c : s) {
+    if (!std::isalnum(c) && c != '_' && c != '.')
+      return false;
+  }
+  return true;
+}
+
 int NgspiceBackend::cbSendData(void *vecsPtr, int, int, void *user) {
   auto *self = static_cast<NgspiceBackend *>(user);
   auto *vecs = static_cast<pvecvaluesall>(vecsPtr);
-  if (!self || !vecs)
+  if (!self || !vecs || !vecs->vecsa || vecs->veccount <= 0)
     return 0;
   for (int i = 0; i < vecs->veccount; ++i) {
     pvecvalues v = vecs->vecsa[i];
@@ -216,8 +243,8 @@ bool NgspiceBackend::loadNetlist(const std::string &spiceText) {
   logBuf_.clear();
   latestNodes_.clear();
   simTime_ = 0.0;
-
-  reinterpret_cast<FnCmd>(fnCommand_)(const_cast<char *>("destroy all"));
+  hasValidNetlist_ = false;
+  lastLoadedNetlist_ = spiceText;
 
   std::vector<std::string> lines;
   std::istringstream ss(spiceText);
@@ -228,8 +255,15 @@ bool NgspiceBackend::loadNetlist(const std::string &spiceText) {
     if (!ln.empty())
       lines.push_back(ln);
   }
-  if (lines.empty())
+  // Never pass an empty or model-only circuit to ngspice.dll:
+  // ngSpice_Circ returns 0 on it, and a subsequent "op" access-violates inside
+  // ngspice.dll.
+  if (lines.empty() || !hasSpiceDeviceLines(lines)) {
+    logBuf_ = "No circuit elements to simulate in ngspice.";
     return false;
+  }
+
+  reinterpret_cast<FnCmd>(fnCommand_)(const_cast<char *>("destroy all"));
 
   std::vector<char *> ptrs;
   ptrs.reserve(lines.size() + 1);
@@ -239,7 +273,7 @@ bool NgspiceBackend::loadNetlist(const std::string &spiceText) {
 
   int rc = reinterpret_cast<FnCirc>(fnCirc_)(ptrs.data());
   if (rc == 0) {
-    lastLoadedNetlist_ = spiceText;
+    hasValidNetlist_ = true;
     return true;
   }
   return false;
@@ -247,13 +281,21 @@ bool NgspiceBackend::loadNetlist(const std::string &spiceText) {
 
 bool NgspiceBackend::ensureNetlistLoaded(const std::string &spiceText) {
   if (initialized_ && spiceText == lastLoadedNetlist_)
-    return true;
+    return hasValidNetlist_;
   return loadNetlist(spiceText);
 }
 
 bool NgspiceBackend::runCommand(const std::string &cmd) {
   if (!init() || !fnCommand_)
     return false;
+  std::string low = toLowerNg(cmd);
+  if (!hasValidNetlist_ &&
+      (low.rfind("op", 0) == 0 || low.rfind("tran", 0) == 0 ||
+       low.rfind("ac", 0) == 0 || low.rfind("dc", 0) == 0 ||
+       low.rfind("run", 0) == 0)) {
+    logBuf_ = "Load a valid circuit netlist before running analysis.";
+    return false;
+  }
   std::string mutableCmd = cmd;
   int rc = reinterpret_cast<FnCmd>(fnCommand_)(&mutableCmd[0]);
   return rc == 0;
@@ -262,8 +304,10 @@ bool NgspiceBackend::runCommand(const std::string &cmd) {
 void NgspiceBackend::setSourceVoltage(const std::string &sourceName,
                                       double volts) {
   std::string key = toLowerNg(sourceName);
+  if (!isValidSpiceName(key))
+    return;
   extSources_[key] = volts;
-  if (initialized_ && fnCommand_) {
+  if (initialized_ && hasValidNetlist_ && fnCommand_) {
     char cmd[128]{};
     std::snprintf(cmd, sizeof(cmd), "alter %s = %.4f", key.c_str(), volts);
     reinterpret_cast<FnCmd>(fnCommand_)(cmd);
@@ -273,7 +317,7 @@ void NgspiceBackend::setSourceVoltage(const std::string &sourceName,
 bool NgspiceBackend::solveStep(
     double dtSeconds,
     std::unordered_map<std::string, double> &outNodeVoltages) {
-  if (!initialized_ || !fnCommand_)
+  if (!initialized_ || !hasValidNetlist_ || !fnCommand_)
     return false;
   latestNodes_.clear();
   simTime_ += std::max(1e-6, dtSeconds);
@@ -300,14 +344,14 @@ bool NgspiceBackend::runTransient(
     std::unordered_map<std::string, std::vector<double>> &outVecs) {
   outTime.clear();
   outVecs.clear();
-  if (!initialized_ || !fnCommand_ || !fnGetVec_)
+  if (!initialized_ || !hasValidNetlist_ || !fnCommand_ || !fnGetVec_)
     return false;
   if (tStop <= 0.0 || tStep <= 0.0 || tStart < 0.0 || tStart >= tStop)
     return false;
 
   char cmd[256]{};
-  std::snprintf(cmd, sizeof(cmd), "tran %.12g %.12g %.12g %.12g",
-                tStep, tStop, tStart, tStep);
+  std::snprintf(cmd, sizeof(cmd), "tran %.12g %.12g %.12g %.12g", tStep, tStop,
+                tStart, tStep);
   int rc = reinterpret_cast<FnCmd>(fnCommand_)(cmd);
   if (rc != 0)
     return false;

@@ -1,0 +1,390 @@
+{
+  "e_ar": {
+    "meaning": "Repetitive avalanche energy",
+    "unit": "J"
+  },
+  "fclk_max_highvdd": {
+    "meaning": "Maximum clock frequency",
+    "unit": "MHz"
+  },
+  "fclk_max_lowvdd": {
+    "meaning": "Maximum clock frequency",
+    "unit": "MHz"
+  },
+  "gbw": {
+    "meaning": "Gain-Bandwidth Product",
+    "unit": "Hz"
+  },
+  "i_ar": {
+    "meaning": "Avalanche current",
+    "unit": "A"
+  },
+  "i_c": {
+    "meaning": "Continuous collector current",
+    "unit": "A"
+  },
+  "i_d": {
+    "meaning": "Drain current",
+    "unit": "A"
+  },
+  "i_f_av": {
+    "meaning": "Average forward rectified current",
+    "unit": "A"
+  },
+  "i_fsm": {
+    "meaning": "Non-repetitive peak forward surge current",
+    "unit": "A"
+  },
+  "i_out": {
+    "meaning": "Continuous output current",
+    "unit": "A"
+  },
+  "i_out_rec": {
+    "meaning": "Recommended output current",
+    "unit": "A"
+  },
+  "i_out_sink": {
+    "meaning": "Output sink current",
+    "unit": "A"
+  },
+  "i_out_source": {
+    "meaning": "Output source current",
+    "unit": "A"
+  },
+  "ic_dc_abs": {
+    "meaning": "Collector current, DC",
+    "unit": "A"
+  },
+  "ic_peak": {
+    "meaning": "Peak Collector Current",
+    "unit": "A"
+  },
+  "ic_tc100": {
+    "meaning": "Collector current at case temperature 100 \u00b0C",
+    "unit": "A"
+  },
+  "ic_tc25": {
+    "meaning": "Collector current at case temperature 25 \u00b0C",
+    "unit": "A"
+  },
+  "icc_cont_abs": {
+    "meaning": "Continuous current through VCC",
+    "unit": "A"
+  },
+  "icm_pulsed": {
+    "meaning": "Pulsed collector current",
+    "unit": "A"
+  },
+  "id_100c": {
+    "meaning": "Continuous drain current",
+    "unit": "A"
+  },
+  "id_25c": {
+    "meaning": "Continuous drain current",
+    "unit": "A"
+  },
+  "id_cont_tc100": {
+    "meaning": "Continuous drain current",
+    "unit": "A"
+  },
+  "id_cont_tc25": {
+    "meaning": "Continuous drain current",
+    "unit": "A"
+  },
+  "id_pulsed": {
+    "meaning": "Pulsed drain current",
+    "unit": "A"
+  },
+  "idd_active_typ": {
+    "meaning": "Active-mode supply current",
+    "unit": "A"
+  },
+  "idd_powerdown_typ": {
+    "meaning": "Power-down-mode supply current",
+    "unit": "A"
+  },
+  "idm_pulse": {
+    "meaning": "Peak drain current",
+    "unit": "A"
+  },
+  "if_cont": {
+    "meaning": "Forward continuous current",
+    "unit": "A"
+  },
+  "ifrm": {
+    "meaning": "Repetitive peak forward current",
+    "unit": "A"
+  },
+  "ignd_cont_abs": {
+    "meaning": "Continuous current through GND",
+    "unit": "A"
+  },
+  "ioh_feature": {
+    "meaning": "Source current at stated logic performance",
+    "unit": "A"
+  },
+  "iout_cumulative_abs": {
+    "meaning": "Cumulative IO output current absolute maximum",
+    "unit": "A"
+  },
+  "is_25c": {
+    "meaning": "Source current (body diode)",
+    "unit": "A"
+  },
+  "ism_pulse": {
+    "meaning": "Peak source current (body diode)",
+    "unit": "A"
+  },
+  "ivdd_external_supply_capacity_min": {
+    "meaning": "Minimum current capability recommended for external supply",
+    "unit": "A"
+  },
+  "p_derate": {
+    "meaning": "Linear power derating factor",
+    "unit": "W/K"
+  },
+  "p_diss": {
+    "meaning": "Power dissipation",
+    "unit": "W"
+  },
+  "pc_abs": {
+    "meaning": "Collector power dissipation",
+    "unit": "W"
+  },
+  "pd_tc100": {
+    "meaning": "Power dissipation at case temperature 100 \u00b0C",
+    "unit": "W"
+  },
+  "pd_tc25": {
+    "meaning": "Power dissipation at case temperature 25 \u00b0C",
+    "unit": "W"
+  },
+  "psi_jb": {
+    "meaning": "Junction-to-board characterization parameter",
+    "unit": "K/W"
+  },
+  "psi_jt": {
+    "meaning": "Junction-to-top characterization parameter",
+    "unit": "K/W"
+  },
+  "ptot_max": {
+    "meaning": "Total power dissipation",
+    "unit": "W"
+  },
+  "r_ds_on": {
+    "meaning": "Drain-source on-state resistance",
+    "unit": "Ohm"
+  },
+  "r_theta_ja": {
+    "meaning": "Thermal resistance, junction to ambient",
+    "unit": "K/W"
+  },
+  "r_theta_jb": {
+    "meaning": "Thermal resistance, junction to board",
+    "unit": "K/W"
+  },
+  "r_theta_jc": {
+    "meaning": "Thermal resistance, junction to case",
+    "unit": "K/W"
+  },
+  "r_theta_jc_top": {
+    "meaning": "Thermal resistance, junction to case (top)",
+    "unit": "K/W"
+  },
+  "rth_cs": {
+    "meaning": "Case-to-sink thermal resistance",
+    "unit": "\u00b0C/W"
+  },
+  "rth_j_mb_max": {
+    "meaning": "Junction-to-mounting-base thermal resistance (maximum)",
+    "unit": "K/W"
+  },
+  "rth_j_mb_typ": {
+    "meaning": "Junction-to-mounting-base thermal resistance (typical)",
+    "unit": "K/W"
+  },
+  "rth_jc_bot": {
+    "meaning": "Junction-to-Case (Bottom) Thermal Resistance",
+    "unit": "\u00b0C/W"
+  },
+  "rth_jl": {
+    "meaning": "Junction-to-lead thermal resistance",
+    "unit": "\u00b0C/W"
+  },
+  "slew_rate": {
+    "meaning": "Slew Rate",
+    "unit": "V/\u00b5s"
+  },
+  "t_ambient": {
+    "meaning": "Ambient temperature",
+    "unit": "C"
+  },
+  "t_ambient_rec": {
+    "meaning": "Recommended ambient temperature range",
+    "unit": "C"
+  },
+  "t_j_abs_range": {
+    "meaning": "Absolute maximum junction temperature range",
+    "unit": "C"
+  },
+  "t_j_max": {
+    "meaning": "Maximum junction temperature",
+    "unit": "C"
+  },
+  "t_j_range": {
+    "meaning": "Operating junction temperature range",
+    "unit": "C"
+  },
+  "t_j_rec_max": {
+    "meaning": "Recommended maximum junction temperature",
+    "unit": "C"
+  },
+  "t_stg": {
+    "meaning": "Storage / junction temperature range",
+    "unit": "C"
+  },
+  "ta_abs_range": {
+    "meaning": "Operating ambient temperature absolute maximum range",
+    "unit": "\u00b0C"
+  },
+  "time": {
+    "meaning": "Time / pulse duration",
+    "unit": "s"
+  },
+  "tj_max_derating_basis": {
+    "meaning": "Maximum junction temperature used for power derating",
+    "unit": "\u00b0C"
+  },
+  "tstg": {
+    "meaning": "Storage temperature range",
+    "unit": "\u00b0C"
+  },
+  "v_cbo": {
+    "meaning": "Collector-base voltage (open emitter)",
+    "unit": "V"
+  },
+  "v_cc": {
+    "meaning": "Supply voltage range",
+    "unit": "V"
+  },
+  "v_cc_rec": {
+    "meaning": "Recommended supply voltage range",
+    "unit": "V"
+  },
+  "v_ceo": {
+    "meaning": "Collector-emitter voltage (open base)",
+    "unit": "V"
+  },
+  "v_dropout": {
+    "meaning": "Dropout Voltage",
+    "unit": "V"
+  },
+  "v_ds": {
+    "meaning": "Drain-source voltage",
+    "unit": "V"
+  },
+  "v_ebo": {
+    "meaning": "Emitter-base voltage (open collector)",
+    "unit": "V"
+  },
+  "v_in": {
+    "meaning": "Input voltage range",
+    "unit": "V"
+  },
+  "v_rrm": {
+    "meaning": "Peak repetitive reverse voltage",
+    "unit": "V"
+  },
+  "vcc_range": {
+    "meaning": "Total Supply Voltage",
+    "unit": "V"
+  },
+  "vces_max": {
+    "meaning": "Collector-emitter voltage",
+    "unit": "V"
+  },
+  "vdc_block": {
+    "meaning": "Maximum DC blocking voltage",
+    "unit": "V"
+  },
+  "vdd33_abs_range": {
+    "meaning": "Module supply pin absolute maximum voltage range",
+    "unit": "V"
+  },
+  "vdd33_recommended_range": {
+    "meaning": "Recommended module supply voltage range",
+    "unit": "V"
+  },
+  "vdd33_typ": {
+    "meaning": "Typical module supply voltage",
+    "unit": "V"
+  },
+  "vdd_operating_range": {
+    "meaning": "Operating supply voltage range",
+    "unit": "V"
+  },
+  "vds_max": {
+    "meaning": "Drain-source voltage maximum",
+    "unit": "V"
+  },
+  "vf": {
+    "meaning": "Instantaneous Forward Voltage",
+    "unit": "V"
+  },
+  "vge_dc_range": {
+    "meaning": "Gate-emitter voltage DC range",
+    "unit": "V"
+  },
+  "vge_transient_range": {
+    "meaning": "Gate-emitter transient voltage range",
+    "unit": "V"
+  },
+  "vgs_dc_range": {
+    "meaning": "Gate-source DC voltage range",
+    "unit": "V"
+  },
+  "vgs_pulse_range": {
+    "meaning": "Gate-source pulsed voltage range",
+    "unit": "V"
+  },
+  "vgs_range": {
+    "meaning": "Gate-to-source voltage range",
+    "unit": "V"
+  },
+  "vi_vo_diff_max": {
+    "meaning": "Input-to-Output Differential Voltage",
+    "unit": "V"
+  },
+  "vid_abs_range": {
+    "meaning": "Differential input voltage absolute maximum range",
+    "unit": "V"
+  },
+  "vos": {
+    "meaning": "Input Offset Voltage",
+    "unit": "mV"
+  },
+  "vr": {
+    "meaning": "Reverse voltage",
+    "unit": "V"
+  },
+  "vrms": {
+    "meaning": "Maximum RMS voltage",
+    "unit": "V"
+  },
+  "vrsm": {
+    "meaning": "Maximum non-repetitive peak reverse voltage",
+    "unit": "V"
+  },
+  "vs_abs_max": {
+    "meaning": "Supply voltage absolute maximum (total differential span)",
+    "unit": "V"
+  },
+  "vs_recommended_range": {
+    "meaning": "Recommended total supply voltage range",
+    "unit": "V"
+  },
+  "z_theta": {
+    "meaning": "Transient thermal impedance",
+    "unit": "K/W"
+  }
+}

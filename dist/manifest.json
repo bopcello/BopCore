@@ -1,0 +1,53 @@
+{
+  "spec": "BopCore_Component_DB_Spec_v2",
+  "version": "2.0.0",
+  "schema_version": 2,
+  "built_at": "2027-01-02T08:31:49Z",
+  "expires_at": "2027-04-02T08:31:49Z",
+  "logical_content_hash": "280538e96d2a426367e8ac9d57c53f37f226df29d5989eabf12704a58aa4ab8d",
+  "revoked_fact_ids": [],
+  "revoked_model_ids": [],
+  "packs": [
+    {
+      "file": "core.sqlite",
+      "sha256": "70baa14bee62e84c9918f16cdc15ee34e48ab30fe12950c2aa57352936e3e858",
+      "logical_hash": "ac32940250fb3f97050d8f14f78d09710890746419be9f00b0d40ceafcc199d5",
+      "license_id": "LicenseRef-BopCore-FactMetadata",
+      "size_bytes": 274432,
+      "counts": {
+        "variants": 36,
+        "facts": 285,
+        "conflicts": 0
+      },
+      "coverage_rows": 95
+    },
+    {
+      "file": "models-audit-pending.sqlite",
+      "sha256": "ec8b376f10e783c28ea449dcec13ee100b298ba3e647e473a699a28ba71574c2",
+      "logical_hash": "9d3ec43bd1751a1f7fbd66b55c138314fcfad951ed6ba84879f5bded5d144eaf",
+      "license_id": "LicenseRef-SPICE-AuditPending",
+      "size_bytes": 69632,
+      "counts": {
+        "models": 23,
+        "safe_pass": 23,
+        "safe_fail": 0
+      }
+    },
+    {
+      "file": "mcu.sqlite",
+      "sha256": "53caeb58022799ccd3b8477228448ab67d17f3c11076b4cf9642b6a87be350a4",
+      "logical_hash": "1eb3dd9cb587f55156dcd19127d1b5e7f707394e9dd0eb779f819882fdde9b8b",
+      "license_id": "LicenseRef-MCU-VendorDocs",
+      "size_bytes": 1019904,
+      "counts": {
+        "specs": 124,
+        "registers": 1862,
+        "memory_map": 266,
+        "interrupts": 260,
+        "startup_code": 124,
+        "boards": 1291,
+        "openplc_boards": 59
+      }
+    }
+  ]
+}

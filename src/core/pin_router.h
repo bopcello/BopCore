@@ -28,6 +28,13 @@ public:
                                                            const CircuitSimulator& sim,
                                                            const std::vector<PinBinding>& bindings);
 
+    // Automatically adds any MCU pins (and required I2C/SPI bus pins) referenced in code
+    // that are not yet present in the active circuit. Returns the labels of added pins.
+    static std::vector<std::string> autoAddMissingPins(const std::string& code,
+                                                       const McuDatasheet& ds,
+                                                       CircuitSimulator& sim,
+                                                       const std::vector<PinBinding>& bindings);
+
     static std::string formatAnalysisSummary(const std::vector<PinUsageReport>& reports);
 
     // Bidirectional co-simulation tick:

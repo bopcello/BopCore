@@ -1,0 +1,194 @@
+[
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "Rev. current",
+    "sha256": "20bd58cfe9e8ac9ec82ef5da4b726227a71a760091170f3f42fc6cb15f588a95",
+    "source_key": "DOC:AMS:AMS1117:DS",
+    "url": "http://www.advanced-monolithic.com/pdf/ds1117.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "3-2",
+    "sha256": "cea56ce6fc6806bafae24de56dc22b6851435aacf32efa70e9127324984f5dbc",
+    "source_key": "DOC:DIODES:74HC00:DS35319R3-2",
+    "url": "https://www.diodes.com/datasheet/download/74HC00.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "3.8",
+    "sha256": "c2095d60a25ce53580359ea2081be416fbd80e76f4c536afa478f17925fab829",
+    "source_key": "DOC:ESPRESSIF:ESP32-WROOM-32:V3.8",
+    "url": "https://documentation.espressif.com/esp32_wroom-32_datasheet_en.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "Rev. current",
+    "sha256": "6d6311707eed8a935b57dce6e6ef506575b88f63aea21c85c87b4249390d24be",
+    "source_key": "DOC:INFINEON:IRF540NPBF:DS",
+    "url": "https://www.infineon.com/dgdl/Infineon-IRF540N-DataSheet-v01_01-EN.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "2.1",
+    "sha256": "45f2d38f1cb7a190c1010af10f53a452c59f66cb8b96da989453030dbfd7065c",
+    "source_key": "DOC:INFINEON:IRFZ44NPBF:REV2.1_2026",
+    "url": "https://www.infineon.com/assets/row/public/documents/24/49/infineon-irfz44n-datasheet-en.pdf?fileid=5546d462533600a40153563b3a9f220d"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "D",
+    "sha256": "bbcd5b58e8df319cf706babf8377ba6efdcdfc1785ea6ccef70447d837f69e3e",
+    "source_key": "DOC:MICROCHIP:ATMEGA328P:AUTO7810D",
+    "url": "https://www.microchip.com/content/dam/mchp/documents/MCU08/ProductDocuments/DataSheets/Atmel-7810-Automotive-Microcontrollers-ATmega328P_Datasheet.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "Product data sheet",
+    "sha256": "3e24fcfce218d9358af3614b506d86af4cf64e057bf79dfaf92a2d8124b0684f",
+    "source_key": "DOC:NEXPERIA:BUK9M24-60E:DS_2016",
+    "url": "https://assets.nexperia.com/documents/data-sheet/BUK9M24-60E.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": null,
+    "sha256": "10e2179ef03bd9406fdbfa9a3e815c2a0089945a6f29bb610c9162e359d7fd87",
+    "source_key": "DOC:NEXPERIA:BUK9M24-60E:RC_FOSTER_2016",
+    "url": "https://assets.nexperia.com/documents/thermal-design/BUK9M24-60E_RC_Thermal_Model.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "Rev. current",
+    "sha256": "7f78c73c1cf4b21bb8e6b432b043f11d53e850b691755109200cffb219c873a7",
+    "source_key": "DOC:ONSEMI:2N3055:DS",
+    "url": "https://www.onsemi.com/pdf/datasheet/2n3055-d.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "3",
+    "sha256": "35c6804c76bad09d987e9220f4f877d43fa7e500a081b94273480ca0d1a1c041",
+    "source_key": "DOC:ONSEMI:2N3904:REV3",
+    "url": "https://www.onsemi.com/download/data-sheet/pdf/2n3904-d.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "6",
+    "sha256": "455d2c7039fd2c4d109145062fd91ac4d6624b3945ffa98d0411cef7189fb938",
+    "source_key": "DOC:ONSEMI:BC546_BC550:REV6",
+    "url": "https://www.onsemi.com/download/data-sheet/pdf/bc550-d.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "Rev. 1",
+    "sha256": "a7120975d61d7bb928302e1b206ab3f6bc91e96a93050de95a7d42fdf022abc0",
+    "source_key": "DOC:ONSEMI:NGTG35N65FL2WG:REV1_2016",
+    "url": "https://www.onsemi.com/download/data-sheet/pdf/ngtg35n65fl2w-d.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "Rev. current",
+    "sha256": "2ec396b100fb0e897e3c4617663d41012454ea3d16e0802baeb58c6cb8b19bce",
+    "source_key": "DOC:ONSEMI:PN2222A:DS",
+    "url": "https://www.onsemi.com/pdf/datasheet/pn2222a-d.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "Rev. current",
+    "sha256": "c57968ee3c5809f467c98b4c1cbb25db2c7e96519f88d5ebda4617ed8fd30874",
+    "source_key": "DOC:ONSEMI:TIP120:DS",
+    "url": "https://www.onsemi.com/pdf/datasheet/tip120-d.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "Rev. 36",
+    "sha256": "126a993092682a0a96eb3b3ec46546772f211f05096a81989fc5adb260590e3e",
+    "source_key": "DOC:ST:L7805CV:DS",
+    "url": "https://www.st.com/resource/en/datasheet/l78.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "Rev. Z",
+    "sha256": "5059426ee07e93260be048da06bc25e3b181ccccc641e8b8929bca27af54e7b4",
+    "source_key": "DOC:TI:LM317:SLVS044Z",
+    "url": "https://www.ti.com/lit/ds/symlink/lm317.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "AB",
+    "sha256": "c4206ee180737d7a5430db58b614b6aedaafc73414dd85f37a7249b84d78e634",
+    "source_key": "DOC:TI:LM358:SLOS068AB",
+    "url": "https://www.ti.com/lit/ds/symlink/lm358.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "D",
+    "sha256": "ca69d01ecaa98c0b6fd7a20345c73f7fee99f4b8f99178af74540536149436f3",
+    "source_key": "DOC:TI:LM555:SNAS548D",
+    "url": "https://www.ti.com/lit/ds/symlink/lm555.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "K",
+    "sha256": "20539e498916229a076f54464a73b1c8d7aca258a979a3b87f7332cf25cb923e",
+    "source_key": "DOC:TI:NE555:SLFS022K",
+    "url": "https://www.ti.com/lit/ds/symlink/ne555.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "H",
+    "sha256": "8e67c75ea87cb03729b7c3054af1aa16781760425e19dbcac6741b43b8440f60",
+    "source_key": "DOC:TI:SN74HC00:SCLS181H",
+    "url": "https://www.ti.com/lit/ds/symlink/sn74hc00.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "Rev. current",
+    "sha256": "9631ebc567926729f276137614beea991dbd29214bbecfa31a9d297e2ee1339b",
+    "source_key": "DOC:TI:TL072:SLOS080",
+    "url": "https://www.ti.com/lit/ds/symlink/tl072.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "Rev. current",
+    "sha256": "6a27ecae8b37cda95b7793f95aebb7d287978d07d4b5f3b06ff6ff8e482c2346",
+    "source_key": "DOC:VISHAY:1N4007:88503",
+    "url": "https://www.vishay.com/docs/88503/1n4001.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": "1.6",
+    "sha256": "9aa5f088e794f709ad53e4d2710ec49725c17120186cf554bb9c45064c0aec98",
+    "source_key": "DOC:VISHAY:1N4148:REV1.6",
+    "url": "https://www.vishay.com/docs/81857/1n4148.pdf"
+  },
+  {
+    "kind": "datasheet",
+    "license_id": "LicenseRef-Vendor-Datasheet-LinkOnly",
+    "revision": null,
+    "sha256": "4f238b336037d91a33cc7c57d70543fe815db3e395ce6b87fb56d6debbd2e724",
+    "source_key": "DOC:VISHAY:1N5817_1N5819:88525",
+    "url": "https://www.vishay.com/docs/88525/1n5817.pdf"
+  }
+]

@@ -1,0 +1,94 @@
+[
+  {
+    "conditions": {
+      "test_conditions": "Manufacturer SPICE thermal Foster network; published thermal resistance from junction to mounting base; model bottom node labelled tamb"
+    },
+    "source_key": "DOC:NEXPERIA:BUK9M24-60E:RC_FOSTER_2016",
+    "stages": [
+      {
+        "c_j_per_k": 1.598e-05,
+        "r_k_per_w": 0.00393,
+        "stage": 1
+      },
+      {
+        "c_j_per_k": 0.0001754,
+        "r_k_per_w": 0.006913,
+        "stage": 2
+      },
+      {
+        "c_j_per_k": 0.00013,
+        "r_k_per_w": 0.04368,
+        "stage": 3
+      },
+      {
+        "c_j_per_k": 0.008034,
+        "r_k_per_w": 0.01751,
+        "stage": 4
+      },
+      {
+        "c_j_per_k": 0.0008275,
+        "r_k_per_w": 1.045,
+        "stage": 5
+      },
+      {
+        "c_j_per_k": 0.00671,
+        "r_k_per_w": 1.26,
+        "stage": 6
+      },
+      {
+        "c_j_per_k": 0.07777,
+        "r_k_per_w": 0.3643,
+        "stage": 7
+      },
+      {
+        "c_j_per_k": 86.2,
+        "r_k_per_w": 0.003262,
+        "stage": 8
+      }
+    ],
+    "to_node": "case",
+    "topology": "foster",
+    "variant_key": "BUK9M24-60E-LFPAK33"
+  },
+  {
+    "conditions": {
+      "test_conditions": "Foster junction-to-case RC network from Fig. 18; single-pulse ZthJC response"
+    },
+    "source_key": "DOC:ONSEMI:NGTG35N65FL2WG:REV1_2016",
+    "stages": [
+      {
+        "c_j_per_k": 0.024922118380062308,
+        "r_k_per_w": 0.0642,
+        "stage": 1
+      },
+      {
+        "c_j_per_k": 0.08552631578947369,
+        "r_k_per_w": 0.0608,
+        "stage": 2
+      },
+      {
+        "c_j_per_k": 0.388560157790927,
+        "r_k_per_w": 0.0507,
+        "stage": 3
+      },
+      {
+        "c_j_per_k": 0.10844079718640093,
+        "r_k_per_w": 0.1706,
+        "stage": 4
+      },
+      {
+        "c_j_per_k": 0.4943741209563995,
+        "r_k_per_w": 0.1422,
+        "stage": 5
+      },
+      {
+        "c_j_per_k": 356.1808510638298,
+        "r_k_per_w": 0.0094,
+        "stage": 6
+      }
+    ],
+    "to_node": "case",
+    "topology": "foster",
+    "variant_key": "NGTG35N65FL2WG-TO247"
+  }
+]

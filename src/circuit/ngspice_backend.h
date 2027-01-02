@@ -50,6 +50,7 @@ private:
     void* hDll_ = nullptr;
     bool loaded_ = false;
     bool initialized_ = false;
+    bool hasValidNetlist_ = false;
     std::string dllPath_;
     std::string logBuf_;
     std::string lastLoadedNetlist_;

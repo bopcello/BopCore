@@ -33,3 +33,11 @@ AI_AGENT_MANUAL.md
 
 # Local launch assets
 docs/assets/launch/
+
+# Reconstructed SQLite DB & external acquisition staging (chunks + manifest are tracked)
+component_database/components.sqlite
+component_database/components.sqlite-wal
+component_database/components.sqlite-shm
+component_database/backups/
+component_database/external_sources/
+

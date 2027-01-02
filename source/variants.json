@@ -1,0 +1,470 @@
+[
+  {
+    "aliases": [
+      "1N4007",
+      "1N4007DO41VISHAY"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Vishay General Semiconductor",
+    "mpn": "1N4007-E3/54",
+    "mpn_norm": "1N4007E354",
+    "package": "DO-41",
+    "series": "1N4007",
+    "variant_key": "1N4007-DO41-VISHAY"
+  },
+  {
+    "aliases": [
+      "1N4148",
+      "1N4148DO35"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Vishay Semiconductors",
+    "mpn": "1N4148-TAP",
+    "mpn_norm": "1N4148TAP",
+    "package": "DO-35 (DO-204AH)",
+    "series": "1N4148",
+    "variant_key": "1N4148-DO35"
+  },
+  {
+    "aliases": [
+      "1N5819",
+      "1N5819DO41VISHAY"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Vishay General Semiconductor",
+    "mpn": "1N5819-E3/54",
+    "mpn_norm": "1N5819E354",
+    "package": "DO-41 (DO-204AL)",
+    "series": "1N5819",
+    "variant_key": "1N5819-DO41-VISHAY"
+  },
+  {
+    "aliases": [
+      "2N3055",
+      "2N3055TO204AAONSEMI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "onsemi",
+    "mpn": "2N3055G",
+    "mpn_norm": "2N3055G",
+    "package": "TO-204AA",
+    "series": "2N3055",
+    "variant_key": "2N3055-TO204AA-ONSEMI"
+  },
+  {
+    "aliases": [
+      "2N3904",
+      "2N3904TO92ONSEMI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "onsemi",
+    "mpn": "2N3904",
+    "mpn_norm": "2N3904",
+    "package": "TO-92 (Case 135AN/135AR)",
+    "series": "2N3904",
+    "variant_key": "2N3904-TO92-ONSEMI"
+  },
+  {
+    "aliases": [
+      "74HC00",
+      "74HC00SO14"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Diodes Incorporated",
+    "mpn": "74HC00-SO14",
+    "mpn_norm": "74HC00SO14",
+    "package": "SO-14",
+    "series": "74HC00",
+    "variant_key": "74HC00-SO14"
+  },
+  {
+    "aliases": [
+      "74HC00",
+      "74HC00TSSOP14"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Diodes Incorporated",
+    "mpn": "74HC00-TSSOP14",
+    "mpn_norm": "74HC00TSSOP14",
+    "package": "TSSOP-14",
+    "series": "74HC00",
+    "variant_key": "74HC00-TSSOP14"
+  },
+  {
+    "aliases": [
+      "AMS111733",
+      "AMS111733SOT223"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Advanced Monolithic Systems",
+    "mpn": "AMS1117-3.3",
+    "mpn_norm": "AMS111733",
+    "package": "SOT-223",
+    "series": "AMS1117-3.3",
+    "variant_key": "AMS1117-3.3-SOT223"
+  },
+  {
+    "aliases": [
+      "ATMEGA328P",
+      "ATMEGA328PAUTOTQFP32"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Microchip Technology",
+    "mpn": "ATMEGA328P-AUTO-TQFP32",
+    "mpn_norm": "ATMEGA328PAUTOTQFP32",
+    "package": "TQFP-32",
+    "series": "ATmega328P",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "aliases": [
+      "BC547B",
+      "BC547BTO92ONSEMI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "onsemi",
+    "mpn": "BC547BBU",
+    "mpn_norm": "BC547BBU",
+    "package": "TO-92-3 (Case 135AN)",
+    "series": "BC547B",
+    "variant_key": "BC547B-TO92-ONSEMI"
+  },
+  {
+    "aliases": [
+      "BUK9M2460E",
+      "BUK9M2460ELFPAK33"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Nexperia",
+    "mpn": "BUK9M24-60E",
+    "mpn_norm": "BUK9M2460E",
+    "package": "LFPAK33 (SOT1210), 8-lead",
+    "series": "BUK9M24-60E",
+    "variant_key": "BUK9M24-60E-LFPAK33"
+  },
+  {
+    "aliases": [
+      "ESP32WROOM32",
+      "ESP32WROOM32MODULE38P"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Espressif Systems",
+    "mpn": "ESP32-WROOM-32 module",
+    "mpn_norm": "ESP32WROOM32MODULE",
+    "package": "Shielded module, 38 castellated pins + central exposed pad",
+    "series": "ESP32-WROOM-32",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "aliases": [
+      "IRF540N",
+      "IRF540NPBFTO220AB"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Infineon Technologies",
+    "mpn": "IRF540NPbF",
+    "mpn_norm": "IRF540NPBF",
+    "package": "TO-220AB",
+    "series": "IRF540N",
+    "variant_key": "IRF540NPBF-TO220AB"
+  },
+  {
+    "aliases": [
+      "IRFZ44NPBF",
+      "IRFZ44NPBFTO220AB"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Infineon Technologies",
+    "mpn": "IRFZ44NPbF",
+    "mpn_norm": "IRFZ44NPBF",
+    "package": "TO-220AB",
+    "series": "IRFZ44NPbF",
+    "variant_key": "IRFZ44NPBF-TO220AB"
+  },
+  {
+    "aliases": [
+      "L7805CV",
+      "L7805CVTO220ST"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "STMicroelectronics",
+    "mpn": "L7805CV",
+    "mpn_norm": "L7805CV",
+    "package": "TO-220",
+    "series": "L7805CV",
+    "variant_key": "L7805CV-TO220-ST"
+  },
+  {
+    "aliases": [
+      "LM317",
+      "LM317TKCSTO220TI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Texas Instruments",
+    "mpn": "LM317T/NOPB",
+    "mpn_norm": "LM317TNOPB",
+    "package": "TO-220",
+    "series": "LM317",
+    "variant_key": "LM317T-KCS-TO220-TI"
+  },
+  {
+    "aliases": [
+      "LM358",
+      "LM358DGKRVSSOP8TI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Texas Instruments",
+    "mpn": "LM358DGKR",
+    "mpn_norm": "LM358DGKR",
+    "package": "VSSOP-8 (DGK package)",
+    "series": "LM358",
+    "variant_key": "LM358DGKR-VSSOP8-TI"
+  },
+  {
+    "aliases": [
+      "LM358",
+      "LM358DRSOIC8TI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Texas Instruments",
+    "mpn": "LM358DR",
+    "mpn_norm": "LM358DR",
+    "package": "SOIC-8 (D package)",
+    "series": "LM358",
+    "variant_key": "LM358DR-SOIC8-TI"
+  },
+  {
+    "aliases": [
+      "LM358",
+      "LM358PPDIP8TI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Texas Instruments",
+    "mpn": "LM358P",
+    "mpn_norm": "LM358P",
+    "package": "PDIP-8 (P package)",
+    "series": "LM358",
+    "variant_key": "LM358P-PDIP8-TI"
+  },
+  {
+    "aliases": [
+      "LM358",
+      "LM358PSRSO8TI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Texas Instruments",
+    "mpn": "LM358PSR",
+    "mpn_norm": "LM358PSR",
+    "package": "SO-8 (PS package)",
+    "series": "LM358",
+    "variant_key": "LM358PSR-SO8-TI"
+  },
+  {
+    "aliases": [
+      "LM358",
+      "LM358PWRTSSOP8TI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Texas Instruments",
+    "mpn": "LM358PWR",
+    "mpn_norm": "LM358PWR",
+    "package": "TSSOP-8 (PW package)",
+    "series": "LM358",
+    "variant_key": "LM358PWR-TSSOP8-TI"
+  },
+  {
+    "aliases": [
+      "LM555",
+      "LM555CMSOIC8"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Texas Instruments",
+    "mpn": "LM555CM",
+    "mpn_norm": "LM555CM",
+    "package": "SOIC-8",
+    "series": "LM555",
+    "variant_key": "LM555CM-SOIC8"
+  },
+  {
+    "aliases": [
+      "LM555",
+      "LM555CMMVSSOP8"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Texas Instruments",
+    "mpn": "LM555CMM",
+    "mpn_norm": "LM555CMM",
+    "package": "VSSOP-8",
+    "series": "LM555",
+    "variant_key": "LM555CMM-VSSOP8"
+  },
+  {
+    "aliases": [
+      "LM555",
+      "LM555CNPDIP8"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Texas Instruments",
+    "mpn": "LM555CN",
+    "mpn_norm": "LM555CN",
+    "package": "PDIP-8",
+    "series": "LM555",
+    "variant_key": "LM555CN-PDIP8"
+  },
+  {
+    "aliases": [
+      "NE555",
+      "NE555PPDIP8TI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Texas Instruments",
+    "mpn": "NE555P",
+    "mpn_norm": "NE555P",
+    "package": "PDIP-8 (P package)",
+    "series": "NE555",
+    "variant_key": "NE555P-PDIP8-TI"
+  },
+  {
+    "aliases": [
+      "NE555",
+      "NE555PSRSO8TI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Texas Instruments",
+    "mpn": "NE555PSR",
+    "mpn_norm": "NE555PSR",
+    "package": "SO-8 (PS package)",
+    "series": "NE555",
+    "variant_key": "NE555PSR-SO8-TI"
+  },
+  {
+    "aliases": [
+      "NE555",
+      "NE555PWRTSSOP8TI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Texas Instruments",
+    "mpn": "NE555PWR",
+    "mpn_norm": "NE555PWR",
+    "package": "TSSOP-8 (PW package)",
+    "series": "NE555",
+    "variant_key": "NE555PWR-TSSOP8-TI"
+  },
+  {
+    "aliases": [
+      "NGTG35N65FL2WG",
+      "NGTG35N65FL2WGTO247"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "onsemi",
+    "mpn": "NGTG35N65FL2WG",
+    "mpn_norm": "NGTG35N65FL2WG",
+    "package": "TO-247 (CASE 340L, STYLE 4)",
+    "series": "NGTG35N65FL2WG",
+    "variant_key": "NGTG35N65FL2WG-TO247"
+  },
+  {
+    "aliases": [
+      "PN2222A",
+      "PN2222ATO92ONSEMI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "onsemi",
+    "mpn": "PN2222A",
+    "mpn_norm": "PN2222A",
+    "package": "TO-92",
+    "series": "PN2222A",
+    "variant_key": "PN2222A-TO92-ONSEMI"
+  },
+  {
+    "aliases": [
+      "SN74HC00",
+      "SN74HC00DSOIC14TI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Texas Instruments",
+    "mpn": "SN74HC00D",
+    "mpn_norm": "SN74HC00D",
+    "package": "SOIC-14 (D package)",
+    "series": "SN74HC00",
+    "variant_key": "SN74HC00D-SOIC14-TI"
+  },
+  {
+    "aliases": [
+      "SN74HC00",
+      "SN74HC00DBSSOP14TI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Texas Instruments",
+    "mpn": "SN74HC00DB",
+    "mpn_norm": "SN74HC00DB",
+    "package": "SSOP-14 (DB package)",
+    "series": "SN74HC00",
+    "variant_key": "SN74HC00DB-SSOP14-TI"
+  },
+  {
+    "aliases": [
+      "SN74HC00",
+      "SN74HC00NPDIP14TI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Texas Instruments",
+    "mpn": "SN74HC00N",
+    "mpn_norm": "SN74HC00N",
+    "package": "PDIP-14 (N package)",
+    "series": "SN74HC00",
+    "variant_key": "SN74HC00N-PDIP14-TI"
+  },
+  {
+    "aliases": [
+      "SN74HC00",
+      "SN74HC00NSSO14TI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Texas Instruments",
+    "mpn": "SN74HC00NS",
+    "mpn_norm": "SN74HC00NS",
+    "package": "SO-14 (NS package)",
+    "series": "SN74HC00",
+    "variant_key": "SN74HC00NS-SO14-TI"
+  },
+  {
+    "aliases": [
+      "SN74HC00",
+      "SN74HC00PWTSSOP14TI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Texas Instruments",
+    "mpn": "SN74HC00PW",
+    "mpn_norm": "SN74HC00PW",
+    "package": "TSSOP-14 (PW package)",
+    "series": "SN74HC00",
+    "variant_key": "SN74HC00PW-TSSOP14-TI"
+  },
+  {
+    "aliases": [
+      "TIP120",
+      "TIP120TO220ABONSEMI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "onsemi",
+    "mpn": "TIP120G",
+    "mpn_norm": "TIP120G",
+    "package": "TO-220AB",
+    "series": "TIP120",
+    "variant_key": "TIP120-TO220AB-ONSEMI"
+  },
+  {
+    "aliases": [
+      "TL072",
+      "TL072CDRSOIC8TI"
+    ],
+    "lifecycle": "active",
+    "manufacturer": "Texas Instruments",
+    "mpn": "TL072CDR",
+    "mpn_norm": "TL072CDR",
+    "package": "SOIC-8",
+    "series": "TL072",
+    "variant_key": "TL072CDR-SOIC8-TI"
+  }
+]

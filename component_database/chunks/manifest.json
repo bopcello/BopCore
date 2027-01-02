@@ -1,0 +1,19 @@
+{
+  "database_filename": "components.sqlite",
+  "schema_version": "2.2.0",
+  "required_migration_version": "2.2.0",
+  "generation_id": "bopcore-db-v2.2.0-20270102T083149Z",
+  "created_at": "2027-01-02T08:31:49.290621+00:00",
+  "original_size_bytes": 2658304,
+  "max_chunk_size_bytes": 90000000,
+  "chunk_count": 1,
+  "full_sha256": "662f3156935f3ddd1fa42df008d0b0301121452ec1f437285d08832b57ca5553",
+  "chunks": [
+    {
+      "index": 0,
+      "filename": "components.sqlite.part000",
+      "size_bytes": 2658304,
+      "sha256": "662f3156935f3ddd1fa42df008d0b0301121452ec1f437285d08832b57ca5553"
+    }
+  ]
+}

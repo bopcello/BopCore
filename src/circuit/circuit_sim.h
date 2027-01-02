@@ -276,6 +276,7 @@ private:
   std::vector<CircuitWire> wires_;
   std::vector<McuNodeSpec> mcuNodes_;
   std::vector<double> nodeVoltages_;
+  std::unordered_map<int, double> lastVSourceCurrents_;
   std::vector<ScopeSample> scope_;
   std::vector<SimFault> faults_;
 

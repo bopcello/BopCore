@@ -1,0 +1,1838 @@
+[
+  {
+    "electrical": "passive",
+    "name": "CATHODE",
+    "number": "1",
+    "variant_key": "1N4007-DO41-VISHAY"
+  },
+  {
+    "electrical": "passive",
+    "name": "ANODE",
+    "number": "2",
+    "variant_key": "1N4007-DO41-VISHAY"
+  },
+  {
+    "electrical": "input",
+    "name": "B",
+    "number": "1",
+    "variant_key": "2N3055-TO204AA-ONSEMI"
+  },
+  {
+    "electrical": "passive",
+    "name": "E",
+    "number": "2",
+    "variant_key": "2N3055-TO204AA-ONSEMI"
+  },
+  {
+    "electrical": "passive",
+    "name": "C",
+    "number": "CASE",
+    "variant_key": "2N3055-TO204AA-ONSEMI"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "E",
+    "number": "1",
+    "variant_key": "2N3904-TO92-ONSEMI"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "B",
+    "number": "2",
+    "variant_key": "2N3904-TO92-ONSEMI"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "C",
+    "number": "3",
+    "variant_key": "2N3904-TO92-ONSEMI"
+  },
+  {
+    "electrical": "input",
+    "name": "1A",
+    "number": "1",
+    "variant_key": "74HC00-SO14"
+  },
+  {
+    "electrical": "input",
+    "name": "3B",
+    "number": "10",
+    "variant_key": "74HC00-SO14"
+  },
+  {
+    "electrical": "output",
+    "name": "4Y",
+    "number": "11",
+    "variant_key": "74HC00-SO14"
+  },
+  {
+    "electrical": "input",
+    "name": "4A",
+    "number": "12",
+    "variant_key": "74HC00-SO14"
+  },
+  {
+    "electrical": "input",
+    "name": "4B",
+    "number": "13",
+    "variant_key": "74HC00-SO14"
+  },
+  {
+    "electrical": "power",
+    "name": "VCC",
+    "number": "14",
+    "variant_key": "74HC00-SO14"
+  },
+  {
+    "electrical": "input",
+    "name": "1B",
+    "number": "2",
+    "variant_key": "74HC00-SO14"
+  },
+  {
+    "electrical": "output",
+    "name": "1Y",
+    "number": "3",
+    "variant_key": "74HC00-SO14"
+  },
+  {
+    "electrical": "input",
+    "name": "2A",
+    "number": "4",
+    "variant_key": "74HC00-SO14"
+  },
+  {
+    "electrical": "input",
+    "name": "2B",
+    "number": "5",
+    "variant_key": "74HC00-SO14"
+  },
+  {
+    "electrical": "output",
+    "name": "2Y",
+    "number": "6",
+    "variant_key": "74HC00-SO14"
+  },
+  {
+    "electrical": "power",
+    "name": "GND",
+    "number": "7",
+    "variant_key": "74HC00-SO14"
+  },
+  {
+    "electrical": "output",
+    "name": "3Y",
+    "number": "8",
+    "variant_key": "74HC00-SO14"
+  },
+  {
+    "electrical": "input",
+    "name": "3A",
+    "number": "9",
+    "variant_key": "74HC00-SO14"
+  },
+  {
+    "electrical": "input",
+    "name": "1A",
+    "number": "1",
+    "variant_key": "74HC00-TSSOP14"
+  },
+  {
+    "electrical": "input",
+    "name": "3B",
+    "number": "10",
+    "variant_key": "74HC00-TSSOP14"
+  },
+  {
+    "electrical": "output",
+    "name": "4Y",
+    "number": "11",
+    "variant_key": "74HC00-TSSOP14"
+  },
+  {
+    "electrical": "input",
+    "name": "4A",
+    "number": "12",
+    "variant_key": "74HC00-TSSOP14"
+  },
+  {
+    "electrical": "input",
+    "name": "4B",
+    "number": "13",
+    "variant_key": "74HC00-TSSOP14"
+  },
+  {
+    "electrical": "power",
+    "name": "VCC",
+    "number": "14",
+    "variant_key": "74HC00-TSSOP14"
+  },
+  {
+    "electrical": "input",
+    "name": "1B",
+    "number": "2",
+    "variant_key": "74HC00-TSSOP14"
+  },
+  {
+    "electrical": "output",
+    "name": "1Y",
+    "number": "3",
+    "variant_key": "74HC00-TSSOP14"
+  },
+  {
+    "electrical": "input",
+    "name": "2A",
+    "number": "4",
+    "variant_key": "74HC00-TSSOP14"
+  },
+  {
+    "electrical": "input",
+    "name": "2B",
+    "number": "5",
+    "variant_key": "74HC00-TSSOP14"
+  },
+  {
+    "electrical": "output",
+    "name": "2Y",
+    "number": "6",
+    "variant_key": "74HC00-TSSOP14"
+  },
+  {
+    "electrical": "power",
+    "name": "GND",
+    "number": "7",
+    "variant_key": "74HC00-TSSOP14"
+  },
+  {
+    "electrical": "output",
+    "name": "3Y",
+    "number": "8",
+    "variant_key": "74HC00-TSSOP14"
+  },
+  {
+    "electrical": "input",
+    "name": "3A",
+    "number": "9",
+    "variant_key": "74HC00-TSSOP14"
+  },
+  {
+    "electrical": "power_in",
+    "name": "GND",
+    "number": "1",
+    "variant_key": "AMS1117-3.3-SOT223"
+  },
+  {
+    "electrical": "power_out",
+    "name": "VOUT",
+    "number": "2",
+    "variant_key": "AMS1117-3.3-SOT223"
+  },
+  {
+    "electrical": "power_in",
+    "name": "VIN",
+    "number": "3",
+    "variant_key": "AMS1117-3.3-SOT223"
+  },
+  {
+    "electrical": "power_out",
+    "name": "TAB",
+    "number": "4",
+    "variant_key": "AMS1117-3.3-SOT223"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PD3",
+    "number": "1",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PD6",
+    "number": "10",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PD7",
+    "number": "11",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PB0",
+    "number": "12",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PB1",
+    "number": "13",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PB2",
+    "number": "14",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PB3",
+    "number": "15",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PB4",
+    "number": "16",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PB5",
+    "number": "17",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "AVCC",
+    "number": "18",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "ADC6",
+    "number": "19",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PD4",
+    "number": "2",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "AREF",
+    "number": "20",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "GND",
+    "number": "21",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "ADC7",
+    "number": "22",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PC0",
+    "number": "23",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PC1",
+    "number": "24",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PC2",
+    "number": "25",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PC3",
+    "number": "26",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PC4",
+    "number": "27",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PC5",
+    "number": "28",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PC6/RESET",
+    "number": "29",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "GND",
+    "number": "3",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PD0",
+    "number": "30",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PD1",
+    "number": "31",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PD2",
+    "number": "32",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "VCC",
+    "number": "4",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "GND",
+    "number": "5",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "VCC",
+    "number": "6",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PB6",
+    "number": "7",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PB7",
+    "number": "8",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "PD5",
+    "number": "9",
+    "variant_key": "ATMEGA328P-AUTO-TQFP32"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "C",
+    "number": "1",
+    "variant_key": "BC547B-TO92-ONSEMI"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "B",
+    "number": "2",
+    "variant_key": "BC547B-TO92-ONSEMI"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "E",
+    "number": "3",
+    "variant_key": "BC547B-TO92-ONSEMI"
+  },
+  {
+    "electrical": "power_terminal",
+    "name": "S",
+    "number": "1",
+    "variant_key": "BUK9M24-60E-LFPAK33"
+  },
+  {
+    "electrical": "power_terminal",
+    "name": "S",
+    "number": "2",
+    "variant_key": "BUK9M24-60E-LFPAK33"
+  },
+  {
+    "electrical": "power_terminal",
+    "name": "S",
+    "number": "3",
+    "variant_key": "BUK9M24-60E-LFPAK33"
+  },
+  {
+    "electrical": "control_input",
+    "name": "G",
+    "number": "4",
+    "variant_key": "BUK9M24-60E-LFPAK33"
+  },
+  {
+    "electrical": "power_terminal",
+    "name": "D",
+    "number": "mb",
+    "variant_key": "BUK9M24-60E-LFPAK33"
+  },
+  {
+    "electrical": "power",
+    "name": "GND",
+    "number": "1",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO25",
+    "number": "10",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO26",
+    "number": "11",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO27",
+    "number": "12",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO14",
+    "number": "13",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO12",
+    "number": "14",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "power",
+    "name": "GND",
+    "number": "15",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO13",
+    "number": "16",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "SD2",
+    "number": "17",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "SD3",
+    "number": "18",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "CMD",
+    "number": "19",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "power",
+    "name": "3V3",
+    "number": "2",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "CLK",
+    "number": "20",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "SD0",
+    "number": "21",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "SD1",
+    "number": "22",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO15",
+    "number": "23",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO2",
+    "number": "24",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO0",
+    "number": "25",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO4",
+    "number": "26",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO16",
+    "number": "27",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO17",
+    "number": "28",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO5",
+    "number": "29",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "EN",
+    "number": "3",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO18",
+    "number": "30",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO19",
+    "number": "31",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "no_connect",
+    "name": "NC",
+    "number": "32",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO21",
+    "number": "33",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "RXD0",
+    "number": "34",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "TXD0",
+    "number": "35",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO22",
+    "number": "36",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO23",
+    "number": "37",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "power",
+    "name": "GND",
+    "number": "38",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "power",
+    "name": "GND",
+    "number": "39",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "SENSOR_VP",
+    "number": "4",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "SENSOR_VN",
+    "number": "5",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO34",
+    "number": "6",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO35",
+    "number": "7",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO32",
+    "number": "8",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "IO33",
+    "number": "9",
+    "variant_key": "ESP32-WROOM-32-MODULE-38P"
+  },
+  {
+    "electrical": "input",
+    "name": "G",
+    "number": "1",
+    "variant_key": "IRF540NPBF-TO220AB"
+  },
+  {
+    "electrical": "passive",
+    "name": "D",
+    "number": "2",
+    "variant_key": "IRF540NPBF-TO220AB"
+  },
+  {
+    "electrical": "passive",
+    "name": "S",
+    "number": "3",
+    "variant_key": "IRF540NPBF-TO220AB"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "G",
+    "number": "1",
+    "variant_key": "IRFZ44NPBF-TO220AB"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "D",
+    "number": "2",
+    "variant_key": "IRFZ44NPBF-TO220AB"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "S",
+    "number": "3",
+    "variant_key": "IRFZ44NPBF-TO220AB"
+  },
+  {
+    "electrical": "power_in",
+    "name": "INPUT",
+    "number": "1",
+    "variant_key": "L7805CV-TO220-ST"
+  },
+  {
+    "electrical": "power_in",
+    "name": "GROUND",
+    "number": "2",
+    "variant_key": "L7805CV-TO220-ST"
+  },
+  {
+    "electrical": "power_out",
+    "name": "OUTPUT",
+    "number": "3",
+    "variant_key": "L7805CV-TO220-ST"
+  },
+  {
+    "electrical": "input",
+    "name": "ADJ",
+    "number": "1",
+    "variant_key": "LM317T-KCS-TO220-TI"
+  },
+  {
+    "electrical": "power_out",
+    "name": "OUT",
+    "number": "2",
+    "variant_key": "LM317T-KCS-TO220-TI"
+  },
+  {
+    "electrical": "power_in",
+    "name": "IN",
+    "number": "3",
+    "variant_key": "LM317T-KCS-TO220-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "OUT1",
+    "number": "1",
+    "variant_key": "LM358DGKR-VSSOP8-TI"
+  },
+  {
+    "electrical": "analog_input",
+    "name": "IN1-",
+    "number": "2",
+    "variant_key": "LM358DGKR-VSSOP8-TI"
+  },
+  {
+    "electrical": "analog_input",
+    "name": "IN1+",
+    "number": "3",
+    "variant_key": "LM358DGKR-VSSOP8-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "V-",
+    "number": "4",
+    "variant_key": "LM358DGKR-VSSOP8-TI"
+  },
+  {
+    "electrical": "analog_input",
+    "name": "IN2+",
+    "number": "5",
+    "variant_key": "LM358DGKR-VSSOP8-TI"
+  },
+  {
+    "electrical": "analog_input",
+    "name": "IN2-",
+    "number": "6",
+    "variant_key": "LM358DGKR-VSSOP8-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "OUT2",
+    "number": "7",
+    "variant_key": "LM358DGKR-VSSOP8-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "V+",
+    "number": "8",
+    "variant_key": "LM358DGKR-VSSOP8-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "OUT1",
+    "number": "1",
+    "variant_key": "LM358DR-SOIC8-TI"
+  },
+  {
+    "electrical": "analog_input",
+    "name": "IN1-",
+    "number": "2",
+    "variant_key": "LM358DR-SOIC8-TI"
+  },
+  {
+    "electrical": "analog_input",
+    "name": "IN1+",
+    "number": "3",
+    "variant_key": "LM358DR-SOIC8-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "V-",
+    "number": "4",
+    "variant_key": "LM358DR-SOIC8-TI"
+  },
+  {
+    "electrical": "analog_input",
+    "name": "IN2+",
+    "number": "5",
+    "variant_key": "LM358DR-SOIC8-TI"
+  },
+  {
+    "electrical": "analog_input",
+    "name": "IN2-",
+    "number": "6",
+    "variant_key": "LM358DR-SOIC8-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "OUT2",
+    "number": "7",
+    "variant_key": "LM358DR-SOIC8-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "V+",
+    "number": "8",
+    "variant_key": "LM358DR-SOIC8-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "OUT1",
+    "number": "1",
+    "variant_key": "LM358P-PDIP8-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "IN1-",
+    "number": "2",
+    "variant_key": "LM358P-PDIP8-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "IN1+",
+    "number": "3",
+    "variant_key": "LM358P-PDIP8-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "V-",
+    "number": "4",
+    "variant_key": "LM358P-PDIP8-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "IN2+",
+    "number": "5",
+    "variant_key": "LM358P-PDIP8-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "IN2-",
+    "number": "6",
+    "variant_key": "LM358P-PDIP8-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "OUT2",
+    "number": "7",
+    "variant_key": "LM358P-PDIP8-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "V+",
+    "number": "8",
+    "variant_key": "LM358P-PDIP8-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "OUT1",
+    "number": "1",
+    "variant_key": "LM358PSR-SO8-TI"
+  },
+  {
+    "electrical": "analog_input",
+    "name": "IN1-",
+    "number": "2",
+    "variant_key": "LM358PSR-SO8-TI"
+  },
+  {
+    "electrical": "analog_input",
+    "name": "IN1+",
+    "number": "3",
+    "variant_key": "LM358PSR-SO8-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "V-",
+    "number": "4",
+    "variant_key": "LM358PSR-SO8-TI"
+  },
+  {
+    "electrical": "analog_input",
+    "name": "IN2+",
+    "number": "5",
+    "variant_key": "LM358PSR-SO8-TI"
+  },
+  {
+    "electrical": "analog_input",
+    "name": "IN2-",
+    "number": "6",
+    "variant_key": "LM358PSR-SO8-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "OUT2",
+    "number": "7",
+    "variant_key": "LM358PSR-SO8-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "V+",
+    "number": "8",
+    "variant_key": "LM358PSR-SO8-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "OUT1",
+    "number": "1",
+    "variant_key": "LM358PWR-TSSOP8-TI"
+  },
+  {
+    "electrical": "analog_input",
+    "name": "IN1-",
+    "number": "2",
+    "variant_key": "LM358PWR-TSSOP8-TI"
+  },
+  {
+    "electrical": "analog_input",
+    "name": "IN1+",
+    "number": "3",
+    "variant_key": "LM358PWR-TSSOP8-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "V-",
+    "number": "4",
+    "variant_key": "LM358PWR-TSSOP8-TI"
+  },
+  {
+    "electrical": "analog_input",
+    "name": "IN2+",
+    "number": "5",
+    "variant_key": "LM358PWR-TSSOP8-TI"
+  },
+  {
+    "electrical": "analog_input",
+    "name": "IN2-",
+    "number": "6",
+    "variant_key": "LM358PWR-TSSOP8-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "OUT2",
+    "number": "7",
+    "variant_key": "LM358PWR-TSSOP8-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "V+",
+    "number": "8",
+    "variant_key": "LM358PWR-TSSOP8-TI"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "GND",
+    "number": "1",
+    "variant_key": "LM555CM-SOIC8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "TRIGGER",
+    "number": "2",
+    "variant_key": "LM555CM-SOIC8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "OUTPUT",
+    "number": "3",
+    "variant_key": "LM555CM-SOIC8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "RESET",
+    "number": "4",
+    "variant_key": "LM555CM-SOIC8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "CONTROL VOLTAGE",
+    "number": "5",
+    "variant_key": "LM555CM-SOIC8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "THRESHOLD",
+    "number": "6",
+    "variant_key": "LM555CM-SOIC8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "DISCHARGE",
+    "number": "7",
+    "variant_key": "LM555CM-SOIC8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "VCC",
+    "number": "8",
+    "variant_key": "LM555CM-SOIC8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "GND",
+    "number": "1",
+    "variant_key": "LM555CMM-VSSOP8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "TRIGGER",
+    "number": "2",
+    "variant_key": "LM555CMM-VSSOP8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "OUTPUT",
+    "number": "3",
+    "variant_key": "LM555CMM-VSSOP8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "RESET",
+    "number": "4",
+    "variant_key": "LM555CMM-VSSOP8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "CONTROL VOLTAGE",
+    "number": "5",
+    "variant_key": "LM555CMM-VSSOP8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "THRESHOLD",
+    "number": "6",
+    "variant_key": "LM555CMM-VSSOP8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "DISCHARGE",
+    "number": "7",
+    "variant_key": "LM555CMM-VSSOP8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "VCC",
+    "number": "8",
+    "variant_key": "LM555CMM-VSSOP8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "GND",
+    "number": "1",
+    "variant_key": "LM555CN-PDIP8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "TRIGGER",
+    "number": "2",
+    "variant_key": "LM555CN-PDIP8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "OUTPUT",
+    "number": "3",
+    "variant_key": "LM555CN-PDIP8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "RESET",
+    "number": "4",
+    "variant_key": "LM555CN-PDIP8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "CONTROL VOLTAGE",
+    "number": "5",
+    "variant_key": "LM555CN-PDIP8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "THRESHOLD",
+    "number": "6",
+    "variant_key": "LM555CN-PDIP8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "DISCHARGE",
+    "number": "7",
+    "variant_key": "LM555CN-PDIP8"
+  },
+  {
+    "electrical": "unspecified",
+    "name": "VCC",
+    "number": "8",
+    "variant_key": "LM555CN-PDIP8"
+  },
+  {
+    "electrical": "power",
+    "name": "GND",
+    "number": "1",
+    "variant_key": "NE555P-PDIP8-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "TRIG",
+    "number": "2",
+    "variant_key": "NE555P-PDIP8-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "OUT",
+    "number": "3",
+    "variant_key": "NE555P-PDIP8-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "RESET",
+    "number": "4",
+    "variant_key": "NE555P-PDIP8-TI"
+  },
+  {
+    "electrical": "input_output",
+    "name": "CONT",
+    "number": "5",
+    "variant_key": "NE555P-PDIP8-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "THRES",
+    "number": "6",
+    "variant_key": "NE555P-PDIP8-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "DISCH",
+    "number": "7",
+    "variant_key": "NE555P-PDIP8-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "VCC",
+    "number": "8",
+    "variant_key": "NE555P-PDIP8-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "GND",
+    "number": "1",
+    "variant_key": "NE555PSR-SO8-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "TRIG",
+    "number": "2",
+    "variant_key": "NE555PSR-SO8-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "OUT",
+    "number": "3",
+    "variant_key": "NE555PSR-SO8-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "RESET",
+    "number": "4",
+    "variant_key": "NE555PSR-SO8-TI"
+  },
+  {
+    "electrical": "input_output",
+    "name": "CONT",
+    "number": "5",
+    "variant_key": "NE555PSR-SO8-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "THRES",
+    "number": "6",
+    "variant_key": "NE555PSR-SO8-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "DISCH",
+    "number": "7",
+    "variant_key": "NE555PSR-SO8-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "VCC",
+    "number": "8",
+    "variant_key": "NE555PSR-SO8-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "GND",
+    "number": "1",
+    "variant_key": "NE555PWR-TSSOP8-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "TRIG",
+    "number": "2",
+    "variant_key": "NE555PWR-TSSOP8-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "OUT",
+    "number": "3",
+    "variant_key": "NE555PWR-TSSOP8-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "RESET",
+    "number": "4",
+    "variant_key": "NE555PWR-TSSOP8-TI"
+  },
+  {
+    "electrical": "input_output",
+    "name": "CONT",
+    "number": "5",
+    "variant_key": "NE555PWR-TSSOP8-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "THRES",
+    "number": "6",
+    "variant_key": "NE555PWR-TSSOP8-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "DISCH",
+    "number": "7",
+    "variant_key": "NE555PWR-TSSOP8-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "VCC",
+    "number": "8",
+    "variant_key": "NE555PWR-TSSOP8-TI"
+  },
+  {
+    "electrical": "power_terminal",
+    "name": "C",
+    "number": "C",
+    "variant_key": "NGTG35N65FL2WG-TO247"
+  },
+  {
+    "electrical": "power_terminal",
+    "name": "E",
+    "number": "E",
+    "variant_key": "NGTG35N65FL2WG-TO247"
+  },
+  {
+    "electrical": "control_input",
+    "name": "G",
+    "number": "G",
+    "variant_key": "NGTG35N65FL2WG-TO247"
+  },
+  {
+    "electrical": "passive",
+    "name": "E",
+    "number": "1",
+    "variant_key": "PN2222A-TO92-ONSEMI"
+  },
+  {
+    "electrical": "input",
+    "name": "B",
+    "number": "2",
+    "variant_key": "PN2222A-TO92-ONSEMI"
+  },
+  {
+    "electrical": "passive",
+    "name": "C",
+    "number": "3",
+    "variant_key": "PN2222A-TO92-ONSEMI"
+  },
+  {
+    "electrical": "input",
+    "name": "1A",
+    "number": "1",
+    "variant_key": "SN74HC00D-SOIC14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "3B",
+    "number": "10",
+    "variant_key": "SN74HC00D-SOIC14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "4Y",
+    "number": "11",
+    "variant_key": "SN74HC00D-SOIC14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "4A",
+    "number": "12",
+    "variant_key": "SN74HC00D-SOIC14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "4B",
+    "number": "13",
+    "variant_key": "SN74HC00D-SOIC14-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "VCC",
+    "number": "14",
+    "variant_key": "SN74HC00D-SOIC14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "1B",
+    "number": "2",
+    "variant_key": "SN74HC00D-SOIC14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "1Y",
+    "number": "3",
+    "variant_key": "SN74HC00D-SOIC14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "2A",
+    "number": "4",
+    "variant_key": "SN74HC00D-SOIC14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "2B",
+    "number": "5",
+    "variant_key": "SN74HC00D-SOIC14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "2Y",
+    "number": "6",
+    "variant_key": "SN74HC00D-SOIC14-TI"
+  },
+  {
+    "electrical": "power_return",
+    "name": "GND",
+    "number": "7",
+    "variant_key": "SN74HC00D-SOIC14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "3Y",
+    "number": "8",
+    "variant_key": "SN74HC00D-SOIC14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "3A",
+    "number": "9",
+    "variant_key": "SN74HC00D-SOIC14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "1A",
+    "number": "1",
+    "variant_key": "SN74HC00DB-SSOP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "3B",
+    "number": "10",
+    "variant_key": "SN74HC00DB-SSOP14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "4Y",
+    "number": "11",
+    "variant_key": "SN74HC00DB-SSOP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "4A",
+    "number": "12",
+    "variant_key": "SN74HC00DB-SSOP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "4B",
+    "number": "13",
+    "variant_key": "SN74HC00DB-SSOP14-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "VCC",
+    "number": "14",
+    "variant_key": "SN74HC00DB-SSOP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "1B",
+    "number": "2",
+    "variant_key": "SN74HC00DB-SSOP14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "1Y",
+    "number": "3",
+    "variant_key": "SN74HC00DB-SSOP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "2A",
+    "number": "4",
+    "variant_key": "SN74HC00DB-SSOP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "2B",
+    "number": "5",
+    "variant_key": "SN74HC00DB-SSOP14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "2Y",
+    "number": "6",
+    "variant_key": "SN74HC00DB-SSOP14-TI"
+  },
+  {
+    "electrical": "power_return",
+    "name": "GND",
+    "number": "7",
+    "variant_key": "SN74HC00DB-SSOP14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "3Y",
+    "number": "8",
+    "variant_key": "SN74HC00DB-SSOP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "3A",
+    "number": "9",
+    "variant_key": "SN74HC00DB-SSOP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "1A",
+    "number": "1",
+    "variant_key": "SN74HC00N-PDIP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "3B",
+    "number": "10",
+    "variant_key": "SN74HC00N-PDIP14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "4Y",
+    "number": "11",
+    "variant_key": "SN74HC00N-PDIP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "4A",
+    "number": "12",
+    "variant_key": "SN74HC00N-PDIP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "4B",
+    "number": "13",
+    "variant_key": "SN74HC00N-PDIP14-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "VCC",
+    "number": "14",
+    "variant_key": "SN74HC00N-PDIP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "1B",
+    "number": "2",
+    "variant_key": "SN74HC00N-PDIP14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "1Y",
+    "number": "3",
+    "variant_key": "SN74HC00N-PDIP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "2A",
+    "number": "4",
+    "variant_key": "SN74HC00N-PDIP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "2B",
+    "number": "5",
+    "variant_key": "SN74HC00N-PDIP14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "2Y",
+    "number": "6",
+    "variant_key": "SN74HC00N-PDIP14-TI"
+  },
+  {
+    "electrical": "power_return",
+    "name": "GND",
+    "number": "7",
+    "variant_key": "SN74HC00N-PDIP14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "3Y",
+    "number": "8",
+    "variant_key": "SN74HC00N-PDIP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "3A",
+    "number": "9",
+    "variant_key": "SN74HC00N-PDIP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "1A",
+    "number": "1",
+    "variant_key": "SN74HC00NS-SO14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "3B",
+    "number": "10",
+    "variant_key": "SN74HC00NS-SO14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "4Y",
+    "number": "11",
+    "variant_key": "SN74HC00NS-SO14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "4A",
+    "number": "12",
+    "variant_key": "SN74HC00NS-SO14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "4B",
+    "number": "13",
+    "variant_key": "SN74HC00NS-SO14-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "VCC",
+    "number": "14",
+    "variant_key": "SN74HC00NS-SO14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "1B",
+    "number": "2",
+    "variant_key": "SN74HC00NS-SO14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "1Y",
+    "number": "3",
+    "variant_key": "SN74HC00NS-SO14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "2A",
+    "number": "4",
+    "variant_key": "SN74HC00NS-SO14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "2B",
+    "number": "5",
+    "variant_key": "SN74HC00NS-SO14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "2Y",
+    "number": "6",
+    "variant_key": "SN74HC00NS-SO14-TI"
+  },
+  {
+    "electrical": "power_return",
+    "name": "GND",
+    "number": "7",
+    "variant_key": "SN74HC00NS-SO14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "3Y",
+    "number": "8",
+    "variant_key": "SN74HC00NS-SO14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "3A",
+    "number": "9",
+    "variant_key": "SN74HC00NS-SO14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "1A",
+    "number": "1",
+    "variant_key": "SN74HC00PW-TSSOP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "3B",
+    "number": "10",
+    "variant_key": "SN74HC00PW-TSSOP14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "4Y",
+    "number": "11",
+    "variant_key": "SN74HC00PW-TSSOP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "4A",
+    "number": "12",
+    "variant_key": "SN74HC00PW-TSSOP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "4B",
+    "number": "13",
+    "variant_key": "SN74HC00PW-TSSOP14-TI"
+  },
+  {
+    "electrical": "power",
+    "name": "VCC",
+    "number": "14",
+    "variant_key": "SN74HC00PW-TSSOP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "1B",
+    "number": "2",
+    "variant_key": "SN74HC00PW-TSSOP14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "1Y",
+    "number": "3",
+    "variant_key": "SN74HC00PW-TSSOP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "2A",
+    "number": "4",
+    "variant_key": "SN74HC00PW-TSSOP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "2B",
+    "number": "5",
+    "variant_key": "SN74HC00PW-TSSOP14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "2Y",
+    "number": "6",
+    "variant_key": "SN74HC00PW-TSSOP14-TI"
+  },
+  {
+    "electrical": "power_return",
+    "name": "GND",
+    "number": "7",
+    "variant_key": "SN74HC00PW-TSSOP14-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "3Y",
+    "number": "8",
+    "variant_key": "SN74HC00PW-TSSOP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "3A",
+    "number": "9",
+    "variant_key": "SN74HC00PW-TSSOP14-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "B",
+    "number": "1",
+    "variant_key": "TIP120-TO220AB-ONSEMI"
+  },
+  {
+    "electrical": "passive",
+    "name": "C",
+    "number": "2",
+    "variant_key": "TIP120-TO220AB-ONSEMI"
+  },
+  {
+    "electrical": "passive",
+    "name": "E",
+    "number": "3",
+    "variant_key": "TIP120-TO220AB-ONSEMI"
+  },
+  {
+    "electrical": "output",
+    "name": "1OUT",
+    "number": "1",
+    "variant_key": "TL072CDR-SOIC8-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "1IN-",
+    "number": "2",
+    "variant_key": "TL072CDR-SOIC8-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "1IN+",
+    "number": "3",
+    "variant_key": "TL072CDR-SOIC8-TI"
+  },
+  {
+    "electrical": "power_in",
+    "name": "VCC-",
+    "number": "4",
+    "variant_key": "TL072CDR-SOIC8-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "2IN+",
+    "number": "5",
+    "variant_key": "TL072CDR-SOIC8-TI"
+  },
+  {
+    "electrical": "input",
+    "name": "2IN-",
+    "number": "6",
+    "variant_key": "TL072CDR-SOIC8-TI"
+  },
+  {
+    "electrical": "output",
+    "name": "2OUT",
+    "number": "7",
+    "variant_key": "TL072CDR-SOIC8-TI"
+  },
+  {
+    "electrical": "power_in",
+    "name": "VCC+",
+    "number": "8",
+    "variant_key": "TL072CDR-SOIC8-TI"
+  }
+]

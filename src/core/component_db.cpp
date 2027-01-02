@@ -158,7 +158,24 @@ DbStats ComponentDatabase::stats() {
     s.openplcBoards = queryCount(db_, "openplc_boards");
     s.powerStdTypes = queryCount(db_, "power_std_types");
     s.opendssProperties = queryCount(db_, "opendss_properties");
-    s.thermalSpecs = queryCount(db_, "component_thermal_specs");
+    s.thermalSpecs = 0;
+    s.catalogCount = queryCount(db_, "component_catalog");
+    s.variantCount = queryCount(db_, "component_variants");
+    s.specCount = queryCount(db_, "component_specifications");
+    s.packagePinCount = queryCount(db_, "component_package_pins");
+    s.pinLimitCount = queryCount(db_, "component_pin_limits");
+    s.deratingPointCount = queryCount(db_, "component_derating_points");
+    s.thermalNetworkCount = queryCount(db_, "component_thermal_networks");
+    s.thermalTransientCount = queryCount(db_, "component_thermal_transient_points");
+    s.soaPointCount = queryCount(db_, "component_soa_points");
+    s.datasheetSourceCount = queryCount(db_, "datasheet_sources");
+    s.genericTemplateCount = queryCount(db_, "generic_component_templates");
+    s.componentSourcesCount = queryCount(db_, "component_sources");
+    s.supplierOffersCount = queryCount(db_, "component_supplier_offers");
+    s.spiceMetadataCount = queryCount(db_, "component_spice_metadata");
+    s.librepcbAssetsCount = queryCount(db_, "component_librepcb_assets");
+    s.svdRegistersCount = queryCount(db_, "svd_registers");
+    s.svdBitfieldsCount = queryCount(db_, "svd_bitfields");
     return s;
 }
 
@@ -288,11 +305,9 @@ std::vector<DbPartSummary> ComponentDatabase::searchParts(const std::string& que
     if (all || sourceFilter == "SPICE") {
         StmtGuard g;
         const char* sql =
-            "SELECT n.library, n.part, COALESCE(m.description,''), n.mna_class, n.pin_count, "
-            "COALESCE(t.tj_max_c,150.0), COALESCE(t.rth_ja_c_per_w,120.0), COALESCE(t.pd_max_w,0.5) "
+            "SELECT n.library, n.part, COALESCE(m.description,''), n.mna_class, n.pin_count "
             "FROM component_spice_normalized n "
             "LEFT JOIN spice_models m ON m.library=n.library AND m.part=n.part "
-            "LEFT JOIN component_thermal_specs t ON t.part_key = ('SPICE:' || n.library || ':' || n.part) "
             "WHERE n.part LIKE ?1 OR n.library LIKE ?1 OR m.description LIKE ?1 OR n.mna_class LIKE ?1 "
             "LIMIT ?2";
         if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
@@ -307,9 +322,6 @@ std::vector<DbPartSummary> ComponentDatabase::searchParts(const std::string& que
                 p.description = colStr(g.stmt, 2);
                 p.mnaClass = colStr(g.stmt, 3);
                 p.pinCount = colInt(g.stmt, 4, 2);
-                p.tjMaxC = colDbl(g.stmt, 5, 150.0);
-                p.rthJa = colDbl(g.stmt, 6, 120.0);
-                p.pdMaxW = colDbl(g.stmt, 7, 0.5);
                 out.push_back(std::move(p));
             }
         }
@@ -469,10 +481,8 @@ std::vector<DbPartSummary> ComponentDatabase::searchParts(const std::string& que
     if ((all || sourceFilter == "KICAD") && static_cast<int>(out.size()) < limit) {
         StmtGuard g;
         const char* sql =
-            "SELECT k.library, k.symbol, COALESCE(k.description,''), COALESCE(k.pin_count,2), "
-            "COALESCE(t.tj_max_c,150.0), COALESCE(t.rth_ja_c_per_w,120.0), COALESCE(t.pd_max_w,0.5) "
+            "SELECT k.library, k.symbol, COALESCE(k.description,''), COALESCE(k.pin_count,2) "
             "FROM kicad_symbols k "
-            "LEFT JOIN component_thermal_specs t ON t.part_key = ('KICAD:' || k.library || ':' || k.symbol) "
             "WHERE k.symbol LIKE ?1 OR k.library LIKE ?1 OR k.description LIKE ?1 "
             "LIMIT ?2";
         if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
@@ -487,9 +497,6 @@ std::vector<DbPartSummary> ComponentDatabase::searchParts(const std::string& que
                 p.description = colStr(g.stmt, 2);
                 p.mnaClass = "kicad_symbol";
                 p.pinCount = std::clamp(colInt(g.stmt, 3, 2), 1, 4);
-                p.tjMaxC = colDbl(g.stmt, 4, 150.0);
-                p.rthJa = colDbl(g.stmt, 5, 120.0);
-                p.pdMaxW = colDbl(g.stmt, 6, 0.5);
                 out.push_back(std::move(p));
             }
         }
@@ -503,37 +510,43 @@ DbThermalSpec ComponentDatabase::getThermalSpec(const std::string& partKeyOrName
     if (!db_) open();
     if (!db_ || partKeyOrName.empty()) return spec;
 
-    StmtGuard g;
-    const char* sql =
-        "SELECT part_key, source_table, library, part_name, package, "
-        "rth_ja_c_per_w, rth_jc_c_per_w, tj_max_c, t_amb_min_c, t_amb_max_c, "
-        "pd_max_w, v_max_v, i_max_a, thermal_cap_j_per_c, data_source, datasheet_url "
-        "FROM component_thermal_specs "
-        "WHERE part_key = ?1 OR part_name = ?1 OR part_name LIKE ?2 "
-        "ORDER BY CASE WHEN part_key = ?1 THEN 0 WHEN part_name = ?1 THEN 1 ELSE 2 END "
-        "LIMIT 1";
-    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
-        std::string like = "%" + partKeyOrName + "%";
-        sqlite3_bind_text(g.stmt, 1, partKeyOrName.c_str(), -1, SQLITE_TRANSIENT);
-        sqlite3_bind_text(g.stmt, 2, like.c_str(), -1, SQLITE_TRANSIENT);
-        if (sqlite3_step(g.stmt) == SQLITE_ROW) {
-            spec.found = true;
-            spec.partKey = colStr(g.stmt, 0);
-            spec.sourceTable = colStr(g.stmt, 1);
-            spec.library = colStr(g.stmt, 2);
-            spec.partName = colStr(g.stmt, 3);
-            spec.package = colStr(g.stmt, 4);
-            spec.rthJa = colDbl(g.stmt, 5, 120.0);
-            spec.rthJc = colDbl(g.stmt, 6, 40.0);
-            spec.tjMaxC = colDbl(g.stmt, 7, 150.0);
-            spec.tAmbMinC = colDbl(g.stmt, 8, -40.0);
-            spec.tAmbMaxC = colDbl(g.stmt, 9, 85.0);
-            spec.pdMaxW = colDbl(g.stmt, 10, 0.5);
-            spec.vMaxV = colDbl(g.stmt, 11, 30.0);
-            spec.iMaxA = colDbl(g.stmt, 12, 1.0);
-            spec.thermalCap = colDbl(g.stmt, 13, 0.5);
-            spec.dataSource = colStr(g.stmt, 14);
-            spec.datasheetUrl = colStr(g.stmt, 15);
+    // Extract base part name if caller passed "SRC:LIB:PART"
+    std::string lookup = partKeyOrName;
+    size_t colon = lookup.rfind(':');
+    if (colon != std::string::npos && colon + 1 < lookup.size()) {
+        lookup = lookup.substr(colon + 1);
+    }
+
+    auto variants = getVariantsForPart(lookup);
+    if (variants.empty()) {
+        variants = getVariantsForPart(partKeyOrName);
+    }
+    if (variants.empty()) return spec;
+
+    const auto& v = variants.front();
+    auto specs = getSpecifications(v.variantId);
+    spec.found = true;
+    spec.partKey = v.variantId;
+    spec.sourceTable = "component_variants";
+    spec.library = v.manufacturer;
+    spec.partName = v.canonicalPartNumber;
+    spec.package = v.package;
+    spec.dataSource = v.verificationStatus + " (" + v.sourceId + ")";
+    auto src = getDatasheetSource(v.sourceId);
+    spec.datasheetUrl = src.canonicalUrl;
+
+    for (const auto& sp : specs) {
+        double val = sp.valueNum.has_value() ? *sp.valueNum : (sp.maxValue.has_value() ? *sp.maxValue : 0.0);
+        if (!sp.valueNum.has_value() && !sp.maxValue.has_value()) continue;
+        std::string code = sp.parameterCode;
+        if (code == "RTH_JA" || code == "R_TH_JA" || code == "RTHJA") spec.rthJa = val;
+        else if (code == "RTH_JC" || code == "RTH_JC_TOP" || code == "R_TH_JC" || code == "RTHJC") spec.rthJc = val;
+        else if (code == "TJ_MAX" || code == "TJ") spec.tjMaxC = val;
+        else if (code == "PD_MAX" || code == "PD" || code == "PTOT") spec.pdMaxW = val;
+        else if (code == "VDS" || code == "VDSS" || code == "VRRM" || code == "VR" || code == "VCES") {
+            if (val > spec.vMaxV) spec.vMaxV = val;
+        } else if (code == "ID" || code == "ID_CONT" || code == "IC" || code == "IF_CONT" || code == "IF_AV") {
+            if (val > spec.iMaxA) spec.iMaxA = val;
         }
     }
     return spec;
@@ -681,111 +694,47 @@ static std::optional<double> colOptDbl(sqlite3_stmt* s, int col) {
 DbFullRatings ComponentDatabase::getFullRatings(const std::string& partKeyOrName) {
     DbFullRatings r;
     if (!db_) open();
-    if (!db_) return r;
+    if (!db_ || partKeyOrName.empty()) return r;
 
-    StmtGuard g;
-    const char* sql =
-        "SELECT part_key,source_table,library,part_name,ui_category,mna_class,package,is_generic,"
-        "p_avg_w,i_peak_a,i_rms_a,v_peak_v,v_rms_v,t_amb_min_c,t_amb_max_c,p_max_w,t_max_c,"
-        "rth_ja_c_per_w,rth_jc_c_per_w,thermal_derating_w_per_c,v_max_working_v,surge_pulse_power_w,"
-        "piv_or_vbr_v,v_forward_drop_v,"
-        "v_dss_v,v_gs_th_v,v_gs_max_v,r_ds_on_ohm,sw_turn_on_ns,sw_turn_off_ns,e_as_mj,soa_notes,"
-        "i_f_a,i_fsm_a,"
-        "trafo_va_rating,pri_current_limit_a,sec_current_limit_a,b_sat_tesla,volt_second_vs,insulation_class,dielectric_breakdown_v,"
-        "i_sat_a,i_rms_thermal_a,dcr_ohm,"
-        "cap_rated_dc_v,cap_rated_ac_v,cap_i_ripple_a,cap_esr_ohm,cap_self_heat_dt_c,"
-        "fuse_amp_rating_a,fuse_i2t_a2s,fuse_breaking_cap_a,"
-        "pot_max_wiper_i_a,pot_track_power_w,pot_taper_type,"
-        "varcap_breakdown_v,varcap_max_rf_i_a,"
-        "relay_contact_i_ac_a,relay_contact_i_dc_a,relay_max_sw_v,relay_coil_nom_v,relay_coil_power_w,relay_contact_r_ohm,relay_inrush_weld_i_a,"
-        "wire_ampacity_a,xtal_max_drive_uw,opto_i_f_a,opto_v_ceo_v,opto_isolation_vrms,"
-        "reg_v_do_v,bat_max_discharge_c_rate,bat_max_discharge_a,bat_internal_r_ohm,"
-        "tvs_v_clamp_v,tvs_i_pp_a,therm_diss_const_mw_per_c,data_source,notes "
-        "FROM component_full_ratings WHERE part_key = ?1 OR part_name = ?1 LIMIT 1";
-    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
-        sqlite3_bind_text(g.stmt, 1, partKeyOrName.c_str(), -1, SQLITE_TRANSIENT);
-        if (sqlite3_step(g.stmt) == SQLITE_ROW) {
-            int c = 0;
-            r.found = true;
-            r.partKey = colStr(g.stmt, c++);
-            r.sourceTable = colStr(g.stmt, c++);
-            r.library = colStr(g.stmt, c++);
-            r.partName = colStr(g.stmt, c++);
-            r.uiCategory = colStr(g.stmt, c++);
-            r.mnaClass = colStr(g.stmt, c++);
-            r.package = colStr(g.stmt, c++);
-            r.isGeneric = sqlite3_column_int(g.stmt, c++) != 0;
-            r.pAvgW = colOptDbl(g.stmt, c++);
-            r.iPeakA = colOptDbl(g.stmt, c++);
-            r.iRmsA = colOptDbl(g.stmt, c++);
-            r.vPeakV = colOptDbl(g.stmt, c++);
-            r.vRmsV = colOptDbl(g.stmt, c++);
-            r.tAmbMinC = colOptDbl(g.stmt, c++);
-            r.tAmbMaxC = colOptDbl(g.stmt, c++);
-            r.pMaxW = colOptDbl(g.stmt, c++);
-            r.tMaxC = colOptDbl(g.stmt, c++);
-            r.rthJaCPerW = colOptDbl(g.stmt, c++);
-            r.rthJcCPerW = colOptDbl(g.stmt, c++);
-            r.thermalDeratingWPerC = colOptDbl(g.stmt, c++);
-            r.vMaxWorkingV = colOptDbl(g.stmt, c++);
-            r.surgePulsePowerW = colOptDbl(g.stmt, c++);
-            r.pivOrVbrV = colOptDbl(g.stmt, c++);
-            r.vForwardDropV = colOptDbl(g.stmt, c++);
-            r.vDssV = colOptDbl(g.stmt, c++);
-            r.vGsThV = colOptDbl(g.stmt, c++);
-            r.vGsMaxV = colOptDbl(g.stmt, c++);
-            r.rDsOnOhm = colOptDbl(g.stmt, c++);
-            r.swTurnOnNs = colOptDbl(g.stmt, c++);
-            r.swTurnOffNs = colOptDbl(g.stmt, c++);
-            r.eAsMj = colOptDbl(g.stmt, c++);
-            r.soaNotes = colStr(g.stmt, c++);
-            r.iFA = colOptDbl(g.stmt, c++);
-            r.iFsmA = colOptDbl(g.stmt, c++);
-            r.trafoVaRating = colOptDbl(g.stmt, c++);
-            r.priCurrentLimitA = colOptDbl(g.stmt, c++);
-            r.secCurrentLimitA = colOptDbl(g.stmt, c++);
-            r.bSatTesla = colOptDbl(g.stmt, c++);
-            r.voltSecondVs = colOptDbl(g.stmt, c++);
-            r.insulationClass = colStr(g.stmt, c++);
-            r.dielectricBreakdownV = colOptDbl(g.stmt, c++);
-            r.iSatA = colOptDbl(g.stmt, c++);
-            r.iRmsThermalA = colOptDbl(g.stmt, c++);
-            r.dcrOhm = colOptDbl(g.stmt, c++);
-            r.capRatedDcV = colOptDbl(g.stmt, c++);
-            r.capRatedAcV = colOptDbl(g.stmt, c++);
-            r.capIRippleA = colOptDbl(g.stmt, c++);
-            r.capEsrOhm = colOptDbl(g.stmt, c++);
-            r.capSelfHeatDtC = colOptDbl(g.stmt, c++);
-            r.fuseAmpRatingA = colOptDbl(g.stmt, c++);
-            r.fuseI2tA2s = colOptDbl(g.stmt, c++);
-            r.fuseBreakingCapA = colOptDbl(g.stmt, c++);
-            r.potMaxWiperIA = colOptDbl(g.stmt, c++);
-            r.potTrackPowerW = colOptDbl(g.stmt, c++);
-            r.potTaperType = colStr(g.stmt, c++);
-            r.varcapBreakdownV = colOptDbl(g.stmt, c++);
-            r.varcapMaxRfIA = colOptDbl(g.stmt, c++);
-            r.relayContactIAcA = colOptDbl(g.stmt, c++);
-            r.relayContactIDcA = colOptDbl(g.stmt, c++);
-            r.relayMaxSwV = colOptDbl(g.stmt, c++);
-            r.relayCoilNomV = colOptDbl(g.stmt, c++);
-            r.relayCoilPowerW = colOptDbl(g.stmt, c++);
-            r.relayContactROhm = colOptDbl(g.stmt, c++);
-            r.relayInrushWeldIA = colOptDbl(g.stmt, c++);
-            r.wireAmpacityA = colOptDbl(g.stmt, c++);
-            r.xtalMaxDriveUw = colOptDbl(g.stmt, c++);
-            r.optoIFA = colOptDbl(g.stmt, c++);
-            r.optoVCeoV = colOptDbl(g.stmt, c++);
-            r.optoIsolationVrms = colOptDbl(g.stmt, c++);
-            r.regVDoV = colOptDbl(g.stmt, c++);
-            r.batMaxDischargeCRate = colOptDbl(g.stmt, c++);
-            r.batMaxDischargeA = colOptDbl(g.stmt, c++);
-            r.batInternalROhm = colOptDbl(g.stmt, c++);
-            r.tvsVClampV = colOptDbl(g.stmt, c++);
-            r.tvsIPpA = colOptDbl(g.stmt, c++);
-            r.thermDissConstMwPerC = colOptDbl(g.stmt, c++);
-            r.dataSource = colStr(g.stmt, c++);
-            r.notes = colStr(g.stmt, c++);
-        }
+    std::string lookup = partKeyOrName;
+    size_t colon = lookup.rfind(':');
+    if (colon != std::string::npos && colon + 1 < lookup.size()) {
+        lookup = lookup.substr(colon + 1);
+    }
+
+    auto variants = getVariantsForPart(lookup);
+    if (variants.empty()) variants = getVariantsForPart(partKeyOrName);
+    if (variants.empty()) return r;
+
+    const auto& v = variants.front();
+    auto specs = getSpecifications(v.variantId);
+    r.found = true;
+    r.partKey = v.variantId;
+    r.sourceTable = "component_variants";
+    r.library = v.manufacturer;
+    r.partName = v.canonicalPartNumber;
+    r.package = v.package;
+    r.isGeneric = false;
+    r.dataSource = v.verificationStatus + " (" + v.sourceId + ")";
+    r.notes = v.notes;
+
+    for (const auto& sp : specs) {
+        std::optional<double> val = sp.valueNum.has_value() ? sp.valueNum : sp.maxValue;
+        if (!val.has_value()) continue;
+        const std::string& code = sp.parameterCode;
+        if (code == "RTH_JA" || code == "R_TH_JA" || code == "RTHJA") r.rthJaCPerW = val;
+        else if (code == "RTH_JC" || code == "RTH_JC_TOP" || code == "R_TH_JC" || code == "RTHJC") r.rthJcCPerW = val;
+        else if (code == "TJ_MAX" || code == "TJ") r.tMaxC = val;
+        else if (code == "PD_MAX" || code == "PD" || code == "PTOT") r.pMaxW = val;
+        else if (code == "VDS" || code == "VDSS") { r.vDssV = val; r.vMaxWorkingV = val; }
+        else if (code == "VGS" || code == "VGS_MAX") r.vGsMaxV = val;
+        else if (code == "VGS_TH") r.vGsThV = val;
+        else if (code == "RDS_ON" || code == "RDSON") r.rDsOnOhm = val;
+        else if (code == "VRRM" || code == "VR") { r.pivOrVbrV = val; r.vMaxWorkingV = val; }
+        else if (code == "IF_AV" || code == "IF_CONT") { r.iFA = val; r.iRmsA = val; }
+        else if (code == "IFSM") { r.iFsmA = val; r.iPeakA = val; }
+        else if (code == "ID" || code == "ID_CONT") r.iRmsA = val;
+        else if (code == "IDM" || code == "ID_PULSE") r.iPeakA = val;
     }
     return r;
 }
@@ -862,6 +811,65 @@ DbMcuSpec ComponentDatabase::getMcuSpec(const std::string& mcuId) {
         }
     }
     return m;
+}
+
+std::vector<DbMcuSpec> ComponentDatabase::getAllMcuSpecs() {
+    std::vector<DbMcuSpec> out;
+    if (!db_) open();
+    if (!db_) return out;
+
+    StmtGuard g;
+    const char* sql = "SELECT mcu_id,name,aliases,vendor,family,core,arch_group,bit_width,clock_mhz,clock_max_mhz,flash_kb,sram_kb,"
+                      "vdd_min_v,vdd_max_v,vdd_nom_v,t_amb_min_c,t_amb_max_c,t_j_max_c,t_throttle_warn_c,t_throttle_start_c,t_thermal_shutdown_c,"
+                      "rth_ja_c_per_w,rth_jc_c_per_w,pd_max_w,engine_name,emulation_tier,has_fpu,has_dsp,has_mpu,"
+                      "interrupt_controller,max_irq_count,operating_modes,spsr_count,has_iftm_bitfield,svd_url,peripherals,notes "
+                      "FROM mcu_specs ORDER BY name COLLATE NOCASE";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        while (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            DbMcuSpec m;
+            int c = 0;
+            m.found = true;
+            m.mcuId = colStr(g.stmt, c++);
+            m.name = colStr(g.stmt, c++);
+            m.aliases = colStr(g.stmt, c++);
+            m.vendor = colStr(g.stmt, c++);
+            m.family = colStr(g.stmt, c++);
+            m.core = colStr(g.stmt, c++);
+            m.archGroup = colStr(g.stmt, c++);
+            m.bitWidth = sqlite3_column_int(g.stmt, c++);
+            m.clockMhz = sqlite3_column_double(g.stmt, c++);
+            m.clockMaxMhz = sqlite3_column_double(g.stmt, c++);
+            m.flashKb = sqlite3_column_int(g.stmt, c++);
+            m.sramKb = sqlite3_column_int(g.stmt, c++);
+            m.vddMinV = sqlite3_column_double(g.stmt, c++);
+            m.vddMaxV = sqlite3_column_double(g.stmt, c++);
+            m.vddNomV = sqlite3_column_double(g.stmt, c++);
+            m.tAmbMinC = sqlite3_column_double(g.stmt, c++);
+            m.tAmbMaxC = sqlite3_column_double(g.stmt, c++);
+            m.tJMaxC = sqlite3_column_double(g.stmt, c++);
+            m.tThrottleWarnC = sqlite3_column_double(g.stmt, c++);
+            m.tThrottleStartC = sqlite3_column_double(g.stmt, c++);
+            m.tThermalShutdownC = sqlite3_column_double(g.stmt, c++);
+            m.rthJaCPerW = sqlite3_column_double(g.stmt, c++);
+            m.rthJcCPerW = sqlite3_column_double(g.stmt, c++);
+            m.pdMaxW = sqlite3_column_double(g.stmt, c++);
+            m.engineName = colStr(g.stmt, c++);
+            m.emulationTier = sqlite3_column_int(g.stmt, c++);
+            m.hasFpu = sqlite3_column_int(g.stmt, c++) != 0;
+            m.hasDsp = sqlite3_column_int(g.stmt, c++) != 0;
+            m.hasMpu = sqlite3_column_int(g.stmt, c++) != 0;
+            m.interruptController = colStr(g.stmt, c++);
+            m.maxIrqCount = sqlite3_column_int(g.stmt, c++);
+            m.operatingModes = colStr(g.stmt, c++);
+            m.spsrCount = sqlite3_column_int(g.stmt, c++);
+            m.hasIftmBitfield = sqlite3_column_int(g.stmt, c++) != 0;
+            m.svdUrl = colStr(g.stmt, c++);
+            m.peripherals = colStr(g.stmt, c++);
+            m.notes = colStr(g.stmt, c++);
+            out.push_back(std::move(m));
+        }
+    }
+    return out;
 }
 
 std::vector<DbMcuRegister> ComponentDatabase::getMcuRegisters(const std::string& mcuId) {
@@ -971,6 +979,870 @@ DbMcuStartupCode ComponentDatabase::getMcuStartupCode(const std::string& mcuId) 
         }
     }
     return out;
+}
+
+namespace {
+
+std::string toLowerAsciiDb(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
+    return s;
+}
+
+bool containsIgnoreCaseDb(const std::string& hay, const std::string& needle) {
+    if (needle.empty()) return true;
+    return toLowerAsciiDb(hay).find(toLowerAsciiDb(needle)) != std::string::npos;
+}
+
+DbVariant rowToVariant(sqlite3_stmt* s) {
+    DbVariant v;
+    int c = 0;
+    v.variantId = colStr(s, c++);
+    v.canonicalPartNumber = colStr(s, c++);
+    v.orderablePartNumber = colStr(s, c++);
+    v.manufacturer = colStr(s, c++);
+    v.package = colStr(s, c++);
+    v.pinCount = colInt(s, c++, 0);
+    v.exactPartScope = colStr(s, c++);
+    v.sourceId = colStr(s, c++);
+    v.pinMapStatus = colStr(s, c++);
+    v.verificationStatus = colStr(s, c++);
+    v.verifiedOn = colStr(s, c++);
+    v.notes = colStr(s, c++);
+    return v;
+}
+
+// Parse engineering query hints like "10k resistor", "60V 30A MOSFET", "VDS > 100V", "RDS(on) < 50m", "TO-220"
+struct ParsedQuery {
+    std::vector<std::string> keywords;
+    std::string inferredClass;
+    std::string inferredPackage;
+    std::optional<double> minVoltageV;
+    std::optional<double> minCurrentA;
+    std::optional<double> maxRdsOnOhm;
+    bool wantsGenericHint = false;
+    bool wantsValueHint = false;
+    double parsedValue = 0.0;
+    std::string parsedValueUnit;
+};
+
+ParsedQuery parseEngineeringQuery(const std::string& rawQuery) {
+    ParsedQuery pq;
+    std::string q = toLowerAsciiDb(rawQuery);
+    if (q.empty()) return pq;
+
+    // Package hints
+    const char* pkgs[] = {"to-220", "to-247", "to-252", "dpak", "to-92", "soic-8", "soic-14",
+                          "so-8", "so-14", "tssop-8", "tssop-14", "ssop-14", "vssop-8",
+                          "pdip-8", "pdip-14", "dip-8", "tqfp-32", "tqfp", "qfn", "lfpak33",
+                          "do-35", "do-41", "sot-23", "0603", "0805", "0402"};
+    for (const char* pkg : pkgs) {
+        if (q.find(pkg) != std::string::npos) {
+            pq.inferredPackage = pkg;
+            break;
+        }
+    }
+
+    // Class / device type hints
+    if (q.find("n-channel") != std::string::npos || q.find("nmos") != std::string::npos) {
+        pq.inferredClass = "mosfet_n";
+    } else if (q.find("p-channel") != std::string::npos || q.find("pmos") != std::string::npos) {
+        pq.inferredClass = "mosfet_p";
+    } else if (q.find("op-amp") != std::string::npos || q.find("opamp") != std::string::npos) {
+        pq.inferredClass = "opamp";
+    }
+
+    // Tokenize loosely on whitespace & commas
+    std::string tok;
+    auto flushTok = [&](const std::string& t) {
+        if (t.empty()) return;
+        // Skip pure comparison words
+        if (t == "with" || t == "low" || t == "high" || t == "for" || t == "and" || t == "the" ||
+            t == "channel" || t == "power" || t == "n-channel" || t == "p-channel" ||
+            t == "op-amp" || t == "opamp" || t == "vds" || t == "rds(on)" || t == "rdson" ||
+            t == ">" || t == ">=" || t == "<" || t == "<=" || t == "=") {
+            return;
+        }
+        // Check engineering value like 10k, 100uF, 60V, 30A, 50mΩ, 4.7k
+        char* endp = nullptr;
+        double num = std::strtod(t.c_str(), &endp);
+        if (endp != t.c_str() && endp && *endp != '\0') {
+            std::string unit(endp);
+            double mult = 1.0;
+            bool isEng = true;
+            if (unit == "v" || unit == "volts" || unit == "volt") {
+                pq.minVoltageV = num;
+            } else if (unit == "a" || unit == "amp" || unit == "amps") {
+                pq.minCurrentA = num;
+            } else if (unit == "ma") {
+                pq.minCurrentA = num * 1e-3;
+            } else if (unit == "m" || unit == "mohm" || unit == "mr") {
+                pq.maxRdsOnOhm = num * 1e-3;
+            } else if (unit == "k" || unit == "kohm" || unit == "kr") {
+                pq.wantsValueHint = true; pq.parsedValue = num * 1e3; pq.parsedValueUnit = "Ohm";
+            } else if (unit == "meg" || unit == "mohms") {
+                pq.wantsValueHint = true; pq.parsedValue = num * 1e6; pq.parsedValueUnit = "Ohm";
+            } else if (unit == "r" || unit == "ohm" || unit == "ohms") {
+                pq.wantsValueHint = true; pq.parsedValue = num; pq.parsedValueUnit = "Ohm";
+            } else if (unit == "uf" || unit == "mf" || unit == "nf" || unit == "pf") {
+                if (unit == "uf") mult = 1e-6;
+                else if (unit == "mf") mult = 1e-3;
+                else if (unit == "nf") mult = 1e-9;
+                else if (unit == "pf") mult = 1e-12;
+                pq.wantsValueHint = true; pq.parsedValue = num * mult; pq.parsedValueUnit = "F";
+            } else if (unit == "uh" || unit == "mh" || unit == "nh") {
+                if (unit == "uh") mult = 1e-6;
+                else if (unit == "mh") mult = 1e-3;
+                else if (unit == "nh") mult = 1e-9;
+                pq.wantsValueHint = true; pq.parsedValue = num * mult; pq.parsedValueUnit = "H";
+            } else {
+                isEng = false;
+            }
+            if (isEng) return;
+        }
+        if (pq.inferredPackage == t) return;
+        pq.keywords.push_back(t);
+    };
+
+    for (size_t i = 0; i <= q.size(); ++i) {
+        char c = (i < q.size()) ? q[i] : ' ';
+        if (c == ' ' || c == '\t' || c == ',' || c == ';') {
+            flushTok(tok);
+            tok.clear();
+        } else {
+            tok.push_back(c);
+        }
+    }
+    if (pq.wantsValueHint) {
+        for (const auto& kw : pq.keywords) {
+            if (kw == "resistor" || kw == "res" || kw == "r" ||
+                kw == "capacitor" || kw == "cap" || kw == "c" ||
+                kw == "inductor" || kw == "ind" || kw == "l") {
+                pq.wantsGenericHint = true;
+            }
+        }
+    }
+    return pq;
+}
+
+} // namespace
+
+std::vector<std::string> ComponentDatabase::getSubfamiliesForCategory(const std::string& category) {
+    std::vector<std::string> out;
+    if (!db_) open();
+    if (!db_) return out;
+
+    StmtGuard g;
+    const char* sqlAll =
+        "SELECT mna_class FROM component_catalog WHERE mna_class IS NOT NULL AND mna_class != '' "
+        "GROUP BY mna_class ORDER BY COUNT(*) DESC LIMIT 40";
+    const char* sqlCat =
+        "SELECT mna_class FROM component_catalog WHERE ui_category = ?1 AND mna_class IS NOT NULL AND mna_class != '' "
+        "GROUP BY mna_class ORDER BY COUNT(*) DESC LIMIT 40";
+    bool all = category.empty() || category == "ALL" || category == "All";
+    if (sqlite3_prepare_v2(db_, all ? sqlAll : sqlCat, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        if (!all) sqlite3_bind_text(g.stmt, 1, category.c_str(), -1, SQLITE_TRANSIENT);
+        while (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            std::string mc = colStr(g.stmt, 0);
+            if (!mc.empty()) out.push_back(std::move(mc));
+        }
+    }
+    return out;
+}
+
+std::vector<DbVariant> ComponentDatabase::getAllVerifiedVariants() {
+    std::vector<DbVariant> out;
+    if (!db_) open();
+    if (!db_) return out;
+
+    StmtGuard g;
+    const char* sql =
+        "SELECT variant_id, canonical_part_number, COALESCE(orderable_part_number,''), manufacturer, "
+        "package, COALESCE(pin_count,0), COALESCE(exact_part_scope,''), source_id, pin_map_status, "
+        "verification_status, verified_on, COALESCE(notes,'') "
+        "FROM component_variants ORDER BY canonical_part_number ASC, package ASC";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        while (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            out.push_back(rowToVariant(g.stmt));
+        }
+    }
+    return out;
+}
+
+std::vector<DbVariant> ComponentDatabase::getVariantsForPart(const std::string& partNameOrId) {
+    std::vector<DbVariant> out;
+    if (!db_) open();
+    if (!db_ || partNameOrId.empty()) return out;
+
+    StmtGuard g;
+    // Spec §3 #1 & §8 #4: Exact match only — never substring/prefix match across packages
+    // (prevents 1N4148W inheriting DO-35 ratings or IRFZ44NS inheriting TO-220AB ratings).
+    const char* sql =
+        "SELECT variant_id, canonical_part_number, COALESCE(orderable_part_number,''), manufacturer, "
+        "package, COALESCE(pin_count,0), COALESCE(exact_part_scope,''), source_id, pin_map_status, "
+        "verification_status, verified_on, COALESCE(notes,'') "
+        "FROM component_variants "
+        "WHERE LOWER(variant_id) = LOWER(?1) "
+        "   OR LOWER(canonical_part_number) = LOWER(?1) "
+        "   OR LOWER(COALESCE(orderable_part_number,'')) = LOWER(?1) "
+        "ORDER BY CASE WHEN LOWER(variant_id) = LOWER(?1) THEN 0 "
+        "              WHEN LOWER(COALESCE(orderable_part_number,'')) = LOWER(?1) THEN 1 "
+        "              ELSE 2 END, package ASC";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(g.stmt, 1, partNameOrId.c_str(), -1, SQLITE_TRANSIENT);
+        while (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            out.push_back(rowToVariant(g.stmt));
+        }
+    }
+    return out;
+}
+
+DbVariant ComponentDatabase::getVariantById(const std::string& variantId) {
+    DbVariant v;
+    if (!db_) open();
+    if (!db_ || variantId.empty()) return v;
+
+    StmtGuard g;
+    const char* sql =
+        "SELECT variant_id, canonical_part_number, COALESCE(orderable_part_number,''), manufacturer, "
+        "package, COALESCE(pin_count,0), COALESCE(exact_part_scope,''), source_id, pin_map_status, "
+        "verification_status, verified_on, COALESCE(notes,'') "
+        "FROM component_variants WHERE variant_id = ?1 LIMIT 1";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(g.stmt, 1, variantId.c_str(), -1, SQLITE_TRANSIENT);
+        if (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            return rowToVariant(g.stmt);
+        }
+    }
+    return v;
+}
+
+bool ComponentDatabase::isPartVerified(const std::string& partName) {
+    return !getVariantsForPart(partName).empty();
+}
+
+std::vector<DbSpecification> ComponentDatabase::getSpecifications(const std::string& variantId) {
+    std::vector<DbSpecification> out;
+    if (!db_) open();
+    if (!db_ || variantId.empty()) return out;
+
+    StmtGuard g;
+    const char* sql =
+        "SELECT spec_id, variant_id, parameter_code, parameter_name, value_num, min_value, max_value, "
+        "COALESCE(unit,''), value_qualifier, rating_class, scope, COALESCE(test_conditions,''), "
+        "ambient_temp_c, case_temp_c, lead_temp_c, junction_temp_c, pulse_duration_s, duty_cycle_pct, "
+        "source_id, COALESCE(source_page,''), COALESCE(source_section,''), COALESCE(notes,'') "
+        "FROM component_specifications WHERE variant_id = ?1 ORDER BY rating_class ASC, parameter_code ASC";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(g.stmt, 1, variantId.c_str(), -1, SQLITE_TRANSIENT);
+        while (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            DbSpecification sp;
+            int c = 0;
+            sp.specId = colInt(g.stmt, c++, 0);
+            sp.variantId = colStr(g.stmt, c++);
+            sp.parameterCode = colStr(g.stmt, c++);
+            sp.parameterName = colStr(g.stmt, c++);
+            sp.valueNum = colOptDbl(g.stmt, c++);
+            sp.minValue = colOptDbl(g.stmt, c++);
+            sp.maxValue = colOptDbl(g.stmt, c++);
+            sp.unit = colStr(g.stmt, c++);
+            sp.valueQualifier = colStr(g.stmt, c++);
+            sp.ratingClass = colStr(g.stmt, c++);
+            sp.scope = colStr(g.stmt, c++);
+            sp.testConditions = colStr(g.stmt, c++);
+            sp.ambientTempC = colOptDbl(g.stmt, c++);
+            sp.caseTempC = colOptDbl(g.stmt, c++);
+            sp.leadTempC = colOptDbl(g.stmt, c++);
+            sp.junctionTempC = colOptDbl(g.stmt, c++);
+            sp.pulseDurationS = colOptDbl(g.stmt, c++);
+            sp.dutyCyclePct = colOptDbl(g.stmt, c++);
+            sp.sourceId = colStr(g.stmt, c++);
+            sp.sourcePage = colStr(g.stmt, c++);
+            sp.sourceSection = colStr(g.stmt, c++);
+            sp.notes = colStr(g.stmt, c++);
+            out.push_back(std::move(sp));
+        }
+    }
+    return out;
+}
+
+std::vector<DbPackagePin> ComponentDatabase::getPackagePins(const std::string& variantId) {
+    std::vector<DbPackagePin> out;
+    if (!db_) open();
+    if (!db_ || variantId.empty()) return out;
+
+    StmtGuard g;
+    const char* sql =
+        "SELECT variant_id, pin_number, pin_name, COALESCE(function,''), COALESCE(electrical_type,''), "
+        "is_exposed_pad, source_id, COALESCE(source_page,'') "
+        "FROM component_package_pins WHERE variant_id = ?1 "
+        "ORDER BY CAST(pin_number AS INTEGER) ASC, pin_number ASC";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(g.stmt, 1, variantId.c_str(), -1, SQLITE_TRANSIENT);
+        while (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            DbPackagePin pp;
+            pp.variantId = colStr(g.stmt, 0);
+            pp.pinNumber = colStr(g.stmt, 1);
+            pp.pinName = colStr(g.stmt, 2);
+            pp.function = colStr(g.stmt, 3);
+            pp.electricalType = colStr(g.stmt, 4);
+            pp.isExposedPad = colInt(g.stmt, 5, 0) != 0;
+            pp.sourceId = colStr(g.stmt, 6);
+            pp.sourcePage = colStr(g.stmt, 7);
+            out.push_back(std::move(pp));
+        }
+    }
+    return out;
+}
+
+std::vector<DbPinLimit> ComponentDatabase::getPinLimits(const std::string& variantId) {
+    std::vector<DbPinLimit> out;
+    if (!db_) open();
+    if (!db_ || variantId.empty()) return out;
+
+    StmtGuard g;
+    const char* sql =
+        "SELECT pin_limit_id, variant_id, COALESCE(pin_number,''), COALESCE(pin_name,''), parameter_code, "
+        "value_num, min_value, max_value, COALESCE(unit,''), rating_class, COALESCE(test_conditions,''), "
+        "source_id, COALESCE(source_page,''), COALESCE(notes,''), pulse_duration_s, duty_cycle_pct, "
+        "ambient_temp_c, case_temp_c, junction_temp_c, COALESCE(reference_node,''), COALESCE(pulse_shape,''), "
+        "COALESCE(source_method,'') "
+        "FROM component_pin_limits WHERE variant_id = ?1 ORDER BY pin_limit_id ASC";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(g.stmt, 1, variantId.c_str(), -1, SQLITE_TRANSIENT);
+        while (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            DbPinLimit pl;
+            int c = 0;
+            pl.pinLimitId = colInt(g.stmt, c++, 0);
+            pl.variantId = colStr(g.stmt, c++);
+            pl.pinNumber = colStr(g.stmt, c++);
+            pl.pinName = colStr(g.stmt, c++);
+            pl.parameterCode = colStr(g.stmt, c++);
+            pl.valueNum = colOptDbl(g.stmt, c++);
+            pl.minValue = colOptDbl(g.stmt, c++);
+            pl.maxValue = colOptDbl(g.stmt, c++);
+            pl.unit = colStr(g.stmt, c++);
+            pl.ratingClass = colStr(g.stmt, c++);
+            pl.testConditions = colStr(g.stmt, c++);
+            pl.sourceId = colStr(g.stmt, c++);
+            pl.sourcePage = colStr(g.stmt, c++);
+            pl.notes = colStr(g.stmt, c++);
+            pl.pulseDurationS = colOptDbl(g.stmt, c++);
+            pl.dutyCyclePct = colOptDbl(g.stmt, c++);
+            pl.ambientTempC = colOptDbl(g.stmt, c++);
+            pl.caseTempC = colOptDbl(g.stmt, c++);
+            pl.junctionTempC = colOptDbl(g.stmt, c++);
+            pl.referenceNode = colStr(g.stmt, c++);
+            pl.pulseShape = colStr(g.stmt, c++);
+            pl.sourceMethod = colStr(g.stmt, c++);
+            out.push_back(std::move(pl));
+        }
+    }
+    return out;
+}
+
+std::vector<DbThermalNetworkElement> ComponentDatabase::getThermalNetworks(const std::string& variantId) {
+    std::vector<DbThermalNetworkElement> out;
+    if (!db_) open();
+    if (!db_ || variantId.empty()) return out;
+
+    StmtGuard g;
+    const char* sql =
+        "SELECT thermal_network_id, variant_id, network_type, network_order, resistance_c_per_w, "
+        "capacitance_j_per_c, time_constant_s, COALESCE(reference_node,''), COALESCE(test_conditions,''), "
+        "source_id, COALESCE(source_page,''), COALESCE(notes,''), COALESCE(coefficient_origin,'') "
+        "FROM component_thermal_networks WHERE variant_id = ?1 ORDER BY network_order ASC";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(g.stmt, 1, variantId.c_str(), -1, SQLITE_TRANSIENT);
+        while (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            DbThermalNetworkElement el;
+            int c = 0;
+            el.thermalNetworkId = colInt(g.stmt, c++, 0);
+            el.variantId = colStr(g.stmt, c++);
+            el.networkType = colStr(g.stmt, c++);
+            el.networkOrder = colInt(g.stmt, c++, 0);
+            el.resistanceCPerW = colDbl(g.stmt, c++, 0.0);
+            el.capacitanceJPerC = colDbl(g.stmt, c++, 0.0);
+            el.timeConstantS = colOptDbl(g.stmt, c++);
+            el.referenceNode = colStr(g.stmt, c++);
+            el.testConditions = colStr(g.stmt, c++);
+            el.sourceId = colStr(g.stmt, c++);
+            el.sourcePage = colStr(g.stmt, c++);
+            el.notes = colStr(g.stmt, c++);
+            el.coefficientOrigin = colStr(g.stmt, c++);
+            out.push_back(std::move(el));
+        }
+    }
+    return out;
+}
+
+std::vector<DbThermalTransientPoint> ComponentDatabase::getThermalTransients(const std::string& variantId, int maxPoints) {
+    std::vector<DbThermalTransientPoint> out;
+    if (!db_) open();
+    if (!db_ || variantId.empty()) return out;
+
+    StmtGuard g;
+    const char* sql =
+        "SELECT variant_id, curve_id, time_s, zth_c_per_w, pulse_duty_pct, initial_temp_c, "
+        "COALESCE(boundary_condition,''), source_id, COALESCE(source_page,''), COALESCE(notes,''), "
+        "COALESCE(source_method,''), COALESCE(model_expression,'') "
+        "FROM component_thermal_transient_points WHERE variant_id = ?1 ORDER BY curve_id ASC, time_s ASC LIMIT ?2";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(g.stmt, 1, variantId.c_str(), -1, SQLITE_TRANSIENT);
+        sqlite3_bind_int(g.stmt, 2, maxPoints);
+        while (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            DbThermalTransientPoint pt;
+            int c = 0;
+            pt.variantId = colStr(g.stmt, c++);
+            pt.curveId = colStr(g.stmt, c++);
+            pt.timeS = colDbl(g.stmt, c++, 0.0);
+            pt.zthCPerW = colDbl(g.stmt, c++, 0.0);
+            pt.pulseDutyPct = colOptDbl(g.stmt, c++);
+            pt.initialTempC = colOptDbl(g.stmt, c++);
+            pt.boundaryCondition = colStr(g.stmt, c++);
+            pt.sourceId = colStr(g.stmt, c++);
+            pt.sourcePage = colStr(g.stmt, c++);
+            pt.notes = colStr(g.stmt, c++);
+            pt.sourceMethod = colStr(g.stmt, c++);
+            pt.modelExpression = colStr(g.stmt, c++);
+            out.push_back(std::move(pt));
+        }
+    }
+    return out;
+}
+
+std::vector<DbDeratingPoint> ComponentDatabase::getDeratingPoints(const std::string& variantId) {
+    std::vector<DbDeratingPoint> out;
+    if (!db_) open();
+    if (!db_ || variantId.empty()) return out;
+
+    StmtGuard g;
+    const char* sql =
+        "SELECT variant_id, curve_id, x_parameter, x_value, x_unit, y_parameter, y_value, y_unit, "
+        "COALESCE(test_conditions,''), source_id, COALESCE(source_page,''), COALESCE(notes,''), "
+        "COALESCE(formula_expression,''), COALESCE(source_method,'') "
+        "FROM component_derating_points WHERE variant_id = ?1 ORDER BY curve_id ASC, x_value ASC";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(g.stmt, 1, variantId.c_str(), -1, SQLITE_TRANSIENT);
+        while (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            DbDeratingPoint pt;
+            int c = 0;
+            pt.variantId = colStr(g.stmt, c++);
+            pt.curveId = colStr(g.stmt, c++);
+            pt.xParameter = colStr(g.stmt, c++);
+            pt.xValue = colDbl(g.stmt, c++, 0.0);
+            pt.xUnit = colStr(g.stmt, c++);
+            pt.yParameter = colStr(g.stmt, c++);
+            pt.yValue = colDbl(g.stmt, c++, 0.0);
+            pt.yUnit = colStr(g.stmt, c++);
+            pt.testConditions = colStr(g.stmt, c++);
+            pt.sourceId = colStr(g.stmt, c++);
+            pt.sourcePage = colStr(g.stmt, c++);
+            pt.notes = colStr(g.stmt, c++);
+            pt.formulaExpression = colStr(g.stmt, c++);
+            pt.sourceMethod = colStr(g.stmt, c++);
+            out.push_back(std::move(pt));
+        }
+    }
+    return out;
+}
+
+std::vector<DbSoaPoint> ComponentDatabase::getSoaPoints(const std::string& variantId) {
+    std::vector<DbSoaPoint> out;
+    if (!db_) open();
+    if (!db_ || variantId.empty()) return out;
+
+    StmtGuard g;
+    const char* sql =
+        "SELECT variant_id, curve_id, pulse_width_s, drain_collector_voltage_v, current_a, "
+        "case_temp_c, duty_cycle_pct, COALESCE(curve_kind,''), source_id, COALESCE(source_page,''), "
+        "COALESCE(notes,''), COALESCE(source_figure,''), COALESCE(point_origin,''), "
+        "coordinate_uncertainty_pct, COALESCE(pulse_shape,'') "
+        "FROM component_soa_points WHERE variant_id = ?1 ORDER BY curve_id ASC, drain_collector_voltage_v ASC";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(g.stmt, 1, variantId.c_str(), -1, SQLITE_TRANSIENT);
+        while (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            DbSoaPoint pt;
+            int c = 0;
+            pt.variantId = colStr(g.stmt, c++);
+            pt.curveId = colStr(g.stmt, c++);
+            pt.pulseWidthS = colOptDbl(g.stmt, c++);
+            pt.drainCollectorVoltageV = colDbl(g.stmt, c++, 0.0);
+            pt.currentA = colDbl(g.stmt, c++, 0.0);
+            pt.caseTempC = colOptDbl(g.stmt, c++);
+            pt.dutyCyclePct = colOptDbl(g.stmt, c++);
+            pt.curveKind = colStr(g.stmt, c++);
+            pt.sourceId = colStr(g.stmt, c++);
+            pt.sourcePage = colStr(g.stmt, c++);
+            pt.notes = colStr(g.stmt, c++);
+            pt.sourceFigure = colStr(g.stmt, c++);
+            pt.pointOrigin = colStr(g.stmt, c++);
+            pt.coordinateUncertaintyPct = colOptDbl(g.stmt, c++);
+            pt.pulseShape = colStr(g.stmt, c++);
+            out.push_back(std::move(pt));
+        }
+    }
+    return out;
+}
+
+std::vector<DbDatasheetSource> ComponentDatabase::getDatasheetSources() {
+    std::vector<DbDatasheetSource> out;
+    if (!db_) open();
+    if (!db_) return out;
+
+    StmtGuard g;
+    const char* sql =
+        "SELECT source_id, manufacturer, document_title, COALESCE(document_number,''), "
+        "COALESCE(revision,''), COALESCE(publication_date,''), canonical_url, "
+        "document_kind, verified_access_date, COALESCE(source_notes,'') "
+        "FROM datasheet_sources ORDER BY manufacturer ASC, document_title ASC";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        while (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            DbDatasheetSource s;
+            int c = 0;
+            s.sourceId = colStr(g.stmt, c++);
+            s.manufacturer = colStr(g.stmt, c++);
+            s.documentTitle = colStr(g.stmt, c++);
+            s.documentNumber = colStr(g.stmt, c++);
+            s.revision = colStr(g.stmt, c++);
+            s.publicationDate = colStr(g.stmt, c++);
+            s.canonicalUrl = colStr(g.stmt, c++);
+            s.documentKind = colStr(g.stmt, c++);
+            s.verifiedAccessDate = colStr(g.stmt, c++);
+            s.sourceNotes = colStr(g.stmt, c++);
+            out.push_back(std::move(s));
+        }
+    }
+    return out;
+}
+
+DbDatasheetSource ComponentDatabase::getDatasheetSource(const std::string& sourceId) {
+    DbDatasheetSource s;
+    if (!db_) open();
+    if (!db_ || sourceId.empty()) return s;
+
+    StmtGuard g;
+    const char* sql =
+        "SELECT source_id, manufacturer, document_title, COALESCE(document_number,''), "
+        "COALESCE(revision,''), COALESCE(publication_date,''), canonical_url, "
+        "document_kind, verified_access_date, COALESCE(source_notes,'') "
+        "FROM datasheet_sources WHERE source_id = ?1 LIMIT 1";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(g.stmt, 1, sourceId.c_str(), -1, SQLITE_TRANSIENT);
+        if (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            int c = 0;
+            s.sourceId = colStr(g.stmt, c++);
+            s.manufacturer = colStr(g.stmt, c++);
+            s.documentTitle = colStr(g.stmt, c++);
+            s.documentNumber = colStr(g.stmt, c++);
+            s.revision = colStr(g.stmt, c++);
+            s.publicationDate = colStr(g.stmt, c++);
+            s.canonicalUrl = colStr(g.stmt, c++);
+            s.documentKind = colStr(g.stmt, c++);
+            s.verifiedAccessDate = colStr(g.stmt, c++);
+            s.sourceNotes = colStr(g.stmt, c++);
+        }
+    }
+    return s;
+}
+
+DbSimulationSuitability ComponentDatabase::getSimulationSuitability(const std::string& variantId,
+                                                                    const std::string& partName) {
+    DbSimulationSuitability suit;
+    if (!db_) open();
+    if (!db_) return suit;
+
+    std::string targetVar = variantId;
+    if (targetVar.empty() && !partName.empty()) {
+        auto vars = getVariantsForPart(partName);
+        suit.variantCount = static_cast<int>(vars.size());
+        if (!vars.empty()) targetVar = vars.front().variantId;
+    } else if (!targetVar.empty()) {
+        suit.variantCount = 1;
+    }
+
+    if (!targetVar.empty()) {
+        auto specs = getSpecifications(targetVar);
+        suit.hasElectricalSpecs = !specs.empty();
+        for (const auto& sp : specs) {
+            if (sp.parameterCode.find("RTH") != std::string::npos ||
+                sp.parameterCode.find("R_TH") != std::string::npos ||
+                sp.parameterCode.find("PSI") != std::string::npos ||
+                sp.parameterCode == "TJ_MAX" || sp.parameterCode == "TJ") {
+                suit.hasThermalMetrics = true;
+                break;
+            }
+        }
+        suit.hasThermalRcNetwork = !getThermalNetworks(targetVar).empty();
+        suit.hasThermalTransient = !getThermalTransients(targetVar, 1).empty();
+        suit.hasDerating = !getDeratingPoints(targetVar).empty();
+        suit.hasPinLimits = !getPinLimits(targetVar).empty();
+        suit.hasSoaNumeric = !getSoaPoints(targetVar).empty();
+    }
+
+    std::string spiceLookup = partName;
+    if (spiceLookup.empty() && !targetVar.empty()) {
+        auto v = getVariantById(targetVar);
+        spiceLookup = v.canonicalPartNumber;
+    }
+    if (!spiceLookup.empty()) {
+        auto sm = findSpiceModelByName(spiceLookup);
+        suit.hasSpiceModel = sm.found;
+    }
+    return suit;
+}
+
+std::vector<DbPartSummary> ComponentDatabase::searchPartsAdvanced(const DbSearchFilter& filter) {
+    std::vector<DbPartSummary> out;
+    if (!db_) open();
+    if (!db_) return out;
+
+    ParsedQuery pq = parseEngineeringQuery(filter.query);
+
+    // Build list of verified canonical part names once for fast badge tagging
+    std::unordered_map<std::string, DbVariant> verifiedByPart;
+    for (const auto& v : getAllVerifiedVariants()) {
+        std::string key = toLowerAsciiDb(v.canonicalPartNumber);
+        if (verifiedByPart.find(key) == verifiedByPart.end()) {
+            verifiedByPart[key] = v;
+        }
+    }
+
+    auto findVerifiedMatch = [&](const std::string& name) -> const DbVariant* {
+        std::string ln = toLowerAsciiDb(name);
+        auto it = verifiedByPart.find(ln);
+        if (it != verifiedByPart.end()) return &it->second;
+        for (const auto& kv : verifiedByPart) {
+            if (kv.first.size() >= 4 && (ln == kv.first || ln.find(kv.first) == 0 || kv.first.find(ln) == 0)) {
+                return &kv.second;
+            }
+        }
+        return nullptr;
+    };
+
+    // Fast path for VerifiedOnly scope: return exact datasheet-verified variants directly
+    if (filter.scope == SearchScope::VerifiedOnly || filter.verifiedOnly) {
+        auto vars = getAllVerifiedVariants();
+        for (const auto& v : vars) {
+            std::string hay = v.canonicalPartNumber + " " + v.orderablePartNumber + " " +
+                              v.manufacturer + " " + v.package + " " + v.variantId + " " + v.notes;
+            bool matchKw = true;
+            for (const auto& kw : pq.keywords) {
+                if (!containsIgnoreCaseDb(hay, kw)) { matchKw = false; break; }
+            }
+            if (!matchKw) continue;
+            if (!filter.packageContains.empty() && !containsIgnoreCaseDb(v.package, filter.packageContains)) continue;
+            if (!pq.inferredPackage.empty() && !containsIgnoreCaseDb(v.package, pq.inferredPackage)) continue;
+
+            // Check numerical filters from component_specifications
+            auto minV = filter.minVoltageV.has_value() ? filter.minVoltageV : pq.minVoltageV;
+            auto minI = filter.minCurrentA.has_value() ? filter.minCurrentA : pq.minCurrentA;
+            auto maxR = filter.maxRdsOnOhm.has_value() ? filter.maxRdsOnOhm : pq.maxRdsOnOhm;
+            if (minV.has_value() || minI.has_value() || maxR.has_value()) {
+                auto specs = getSpecifications(v.variantId);
+                double bestV = -1.0, bestI = -1.0, bestR = 1e9;
+                for (const auto& sp : specs) {
+                    double val = sp.valueNum.has_value() ? *sp.valueNum : (sp.maxValue.has_value() ? *sp.maxValue : -1.0);
+                    if (val < 0.0) continue;
+                    std::string c = sp.parameterCode;
+                    if (c == "VDS" || c == "VDSS" || c == "VRRM" || c == "VR" || c == "VCES") bestV = std::max(bestV, val);
+                    if (c == "ID" || c == "ID_CONT" || c == "IC" || c == "IF_CONT" || c == "IF_AV") bestI = std::max(bestI, val);
+                    if (c == "RDS_ON" || c == "RDSON") bestR = std::min(bestR, val);
+                }
+                if (minV.has_value() && bestV < *minV) continue;
+                if (minI.has_value() && bestI < *minI) continue;
+                if (maxR.has_value() && bestR > *maxR) continue;
+            }
+
+            DbPartSummary p;
+            p.partKey = "VAR:" + v.variantId;
+            p.sourceTable = "component_variants";
+            p.library = v.manufacturer;
+            p.name = v.canonicalPartNumber;
+            p.displayName = v.canonicalPartNumber + " (" + v.package + ")";
+            p.description = v.manufacturer + " | " + v.package + " | " + v.verificationStatus;
+            p.uiCategory = "Verified";
+            p.mnaClass = "verified_variant";
+            p.pinCount = std::max(1, v.pinCount);
+            p.isCore = false;
+            p.isVerified = true;
+            p.manufacturer = v.manufacturer;
+            p.package = v.package;
+            out.push_back(std::move(p));
+            if (static_cast<int>(out.size()) >= filter.limit) break;
+        }
+        return out;
+    }
+
+    // Build dynamic SQL against component_catalog
+    std::string sql =
+        "SELECT part_key, source_table, library, name, display_name, COALESCE(description,''), "
+        "ui_category, mna_class, pin_count, pin_names_json, default_value, COALESCE(value_unit,''), "
+        "COALESCE(value_label,''), has_editable_value, COALESCE(spice_prefix,'X'), is_core, "
+        "tj_max_c, rth_ja_c_per_w, pd_max_w "
+        "FROM component_catalog WHERE 1=1";
+
+    std::vector<std::string> binds;
+    if (filter.scope == SearchScope::GenericModels) {
+        sql += " AND is_core = 1";
+    } else if (filter.scope == SearchScope::ManufacturerParts) {
+        sql += " AND is_core = 0";
+    }
+    if (!filter.category.empty() && filter.category != "ALL" && filter.category != "All") {
+        sql += " AND ui_category = ?";
+        binds.push_back(filter.category);
+    }
+    std::string effectiveClass = !filter.mnaClass.empty() ? filter.mnaClass : pq.inferredClass;
+    if (!effectiveClass.empty() && effectiveClass != "ALL") {
+        sql += " AND mna_class = ?";
+        binds.push_back(effectiveClass);
+    }
+    if (filter.hasSpiceOnly) {
+        sql += " AND source_table = 'spice_models'";
+    }
+    if (!filter.packageContains.empty()) {
+        sql += " AND (name LIKE ? OR display_name LIKE ? OR description LIKE ?)";
+        std::string lk = "%" + filter.packageContains + "%";
+        binds.push_back(lk); binds.push_back(lk); binds.push_back(lk);
+    }
+    for (const auto& kw : pq.keywords) {
+        sql += " AND (name LIKE ? OR display_name LIKE ? OR library LIKE ? OR description LIKE ? OR mna_class LIKE ?)";
+        std::string lk = "%" + kw + "%";
+        binds.push_back(lk); binds.push_back(lk); binds.push_back(lk); binds.push_back(lk); binds.push_back(lk);
+    }
+
+    sql += " ORDER BY is_core DESC, sort_order ASC, name ASC LIMIT ?";
+
+    StmtGuard g;
+    if (sqlite3_prepare_v2(db_, sql.c_str(), -1, &g.stmt, nullptr) == SQLITE_OK) {
+        int idx = 1;
+        for (const auto& b : binds) {
+            sqlite3_bind_text(g.stmt, idx++, b.c_str(), -1, SQLITE_TRANSIENT);
+        }
+        sqlite3_bind_int(g.stmt, idx, filter.limit);
+        while (sqlite3_step(g.stmt) == SQLITE_ROW && static_cast<int>(out.size()) < filter.limit) {
+            DbPartSummary p = rowToCatalogPart(g.stmt, parseJsonStringArray);
+            if (p.isCore && pq.wantsValueHint && p.valueUnit == pq.parsedValueUnit) {
+                p.defaultValue = pq.parsedValue;
+            }
+            if (!p.isCore) {
+                if (const DbVariant* v = findVerifiedMatch(p.name)) {
+                    p.isVerified = true;
+                    p.manufacturer = v->manufacturer;
+                    p.package = v->package;
+                }
+            }
+            out.push_back(std::move(p));
+        }
+    }
+
+    // If user typed a value + family like "10k resistor" and we're in All scope,
+    // make sure the configurable generic resistor appears first even if no keyword matched.
+    if (filter.scope == SearchScope::All && pq.wantsValueHint && pq.wantsGenericHint) {
+        for (auto& p : out) {
+            if (p.isCore && p.valueUnit == pq.parsedValueUnit) {
+                p.defaultValue = pq.parsedValue;
+            }
+        }
+    }
+    return out;
+}
+
+std::vector<DbSourceRecord> ComponentDatabase::getComponentSources() {
+    std::vector<DbSourceRecord> out;
+    if (!db_) open();
+    if (!db_) return out;
+    StmtGuard g;
+    const char* sql =
+        "SELECT source_id, source_name, source_kind, COALESCE(repository_url,''), "
+        "COALESCE(license_spdx,''), COALESCE(redistribution_notes,''), "
+        "acquisition_status, record_count, COALESCE(last_ingested_at,'') "
+        "FROM component_sources ORDER BY source_kind, source_id";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        while (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            DbSourceRecord r;
+            r.sourceId = colStr(g.stmt, 0);
+            r.sourceName = colStr(g.stmt, 1);
+            r.sourceKind = colStr(g.stmt, 2);
+            r.repositoryUrl = colStr(g.stmt, 3);
+            r.licenseSpdx = colStr(g.stmt, 4);
+            r.redistributionNotes = colStr(g.stmt, 5);
+            r.acquisitionStatus = colStr(g.stmt, 6);
+            r.recordCount = colInt(g.stmt, 7, 0);
+            r.lastIngestedAt = colStr(g.stmt, 8);
+            out.push_back(std::move(r));
+        }
+    }
+    return out;
+}
+
+std::vector<DbSupplierOffer> ComponentDatabase::getSupplierOffersForPart(const std::string& mpnOrPartKey, int limit) {
+    std::vector<DbSupplierOffer> out;
+    if (!db_) open();
+    if (!db_ || mpnOrPartKey.empty()) return out;
+    StmtGuard g;
+    const char* sql =
+        "SELECT supplier, supplier_part_number, COALESCE(manufacturer,''), COALESCE(mpn,''), "
+        "COALESCE(package,''), COALESCE(category,''), COALESCE(library_type,''), "
+        "is_basic, is_preferred, COALESCE(stock,0), COALESCE(datasheet_url,''), "
+        "COALESCE(attributes_json,'{}'), source_id "
+        "FROM component_supplier_offers "
+        "WHERE part_key = ? OR LOWER(mpn) LIKE LOWER(?) OR LOWER(supplier_part_number) = LOWER(?) "
+        "ORDER BY is_basic DESC, is_preferred DESC, stock DESC LIMIT ?";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        std::string lk = "%" + mpnOrPartKey + "%";
+        sqlite3_bind_text(g.stmt, 1, mpnOrPartKey.c_str(), -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(g.stmt, 2, lk.c_str(), -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(g.stmt, 3, mpnOrPartKey.c_str(), -1, SQLITE_TRANSIENT);
+        sqlite3_bind_int(g.stmt, 4, limit);
+        while (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            DbSupplierOffer o;
+            o.supplier = colStr(g.stmt, 0);
+            o.supplierPartNumber = colStr(g.stmt, 1);
+            o.manufacturer = colStr(g.stmt, 2);
+            o.mpn = colStr(g.stmt, 3);
+            o.package = colStr(g.stmt, 4);
+            o.category = colStr(g.stmt, 5);
+            o.libraryType = colStr(g.stmt, 6);
+            o.isBasic = colInt(g.stmt, 7, 0) != 0;
+            o.isPreferred = colInt(g.stmt, 8, 0) != 0;
+            o.stock = colInt(g.stmt, 9, 0);
+            o.datasheetUrl = colStr(g.stmt, 10);
+            o.attributesJson = colStr(g.stmt, 11);
+            o.sourceId = colStr(g.stmt, 12);
+            out.push_back(std::move(o));
+        }
+    }
+    return out;
+}
+
+DbSpiceMetadata ComponentDatabase::getSpiceMetadata(const std::string& library, const std::string& part) {
+    DbSpiceMetadata m;
+    if (!db_) open();
+    if (!db_ || part.empty()) return m;
+    StmtGuard g;
+    const char* sql =
+        "SELECT library, part, source_id, COALESCE(dialect,''), COALESCE(model_kind,''), "
+        "COALESCE(pin_count,0), syntax_status, sim_validation_status, COALESCE(license_note,'') "
+        "FROM component_spice_metadata WHERE library = ? AND part = ? LIMIT 1";
+    if (sqlite3_prepare_v2(db_, sql, -1, &g.stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(g.stmt, 1, library.c_str(), -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(g.stmt, 2, part.c_str(), -1, SQLITE_TRANSIENT);
+        if (sqlite3_step(g.stmt) == SQLITE_ROW) {
+            m.found = true;
+            m.library = colStr(g.stmt, 0);
+            m.part = colStr(g.stmt, 1);
+            m.sourceId = colStr(g.stmt, 2);
+            m.dialect = colStr(g.stmt, 3);
+            m.modelKind = colStr(g.stmt, 4);
+            m.pinCount = colInt(g.stmt, 5, 0);
+            m.syntaxStatus = colStr(g.stmt, 6);
+            m.simValidationStatus = colStr(g.stmt, 7);
+            m.licenseNote = colStr(g.stmt, 8);
+        }
+    }
+    return m;
 }
 
 } // namespace bopcore

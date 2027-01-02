@@ -5,7 +5,7 @@
     <Property Id="MSIFASTINSTALL" Value="6" />
 
     <MajorUpgrade Schedule="afterInstallValidate" AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
-    <MediaTemplate EmbedCab="yes" CompressionLevel="mszip" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <!-- Application Icon & Control Panel Branding -->
     <Icon Id="AppIcon.ico" SourceFile="windows\installer\resources\app_icon.ico"/>

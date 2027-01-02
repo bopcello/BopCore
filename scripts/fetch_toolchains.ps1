@@ -85,6 +85,27 @@ if (-not (Test-Path "$ngDir\Spice64_dll\dll-vs\ngspice.dll")) {
     $sh = Get-ChildItem -Recurse $ngDir -Filter "sharedspice.h" | Select-Object -First 1
     if ($sh) { Copy-Item $sh.FullName "$repoRoot\third_party\include\sharedspice.h" -Force }
 }
+# Ensure runtime audio DLLs imported by ngspice.dll (sndfile.dll, samplerate.dll) are present
+$ngDllDir = "$ngDir\Spice64_dll\dll-vs"
+if (-not (Test-Path "$ngDllDir\sndfile.dll") -or -not (Test-Path "$ngDllDir\samplerate.dll")) {
+    Write-Host "[4b/4] Fetching sndfile.dll & samplerate.dll required by ngspice.dll..."
+    $sevenZr = "$cacheDir\7zr.exe"
+    if (-not (Test-Path $sevenZr)) {
+        & curl.exe -fsSL "https://www.7-zip.org/a/7zr.exe" -o $sevenZr
+    }
+    $ngFull7z = "$cacheDir\ngspice-47_64.7z"
+    if (-not (Test-Path $ngFull7z)) {
+        Invoke-WebRequest -Uri "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/47/ngspice-47_64.7z/download" -UserAgent "Wget/1.21.4" -OutFile $ngFull7z
+    }
+    $tmpNgFull = "$cacheDir\tmp_ngfull"
+    Remove-Item $tmpNgFull -Recurse -Force -ErrorAction SilentlyContinue
+    & $sevenZr e $ngFull7z "-o$tmpNgFull" "Spice64\bin\sndfile.dll" "Spice64\bin\samplerate.dll" -y | Out-Null
+    foreach ($d in @("sndfile.dll", "samplerate.dll")) {
+        $found = Get-ChildItem -Recurse $tmpNgFull -Filter $d -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($found) { Copy-Item $found.FullName "$ngDllDir\$d" -Force }
+    }
+    Remove-Item $tmpNgFull -Recurse -Force -ErrorAction SilentlyContinue
+}
 
 Write-Host "=== Bundled Toolchains Ready ==="
 & "$tccDir\tcc.exe" -v
